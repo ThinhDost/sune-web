@@ -1,0 +1,33 @@
+# Sune
+
+An anime-inspired frontend prototype for a Minecraft server assistant powered by MCP.
+
+The website lives in [`sune-preview/`](sune-preview/). It uses plain HTML, CSS and JavaScript, with local fonts, character artwork and a six-track music player. No npm install or build step is required.
+
+## Run locally
+
+Install Python 3, then run from the repository root:
+
+```sh
+python sune-preview/preview-server.py --port 4173 --directory sune-preview
+```
+
+Open **http://127.0.0.1:4173/**. On Windows you can also run:
+
+```powershell
+.\sune-preview\Start-Preview.ps1
+```
+
+See the [website documentation](sune-preview/README.md) for routes and playlist updates.
+
+## Current scope
+
+- Anime landing page with three selectable hero scenes.
+- Minecraft administration dashboard and companion interactions using demo data.
+- Sign-in, registration and recovery interface previews.
+- English/Vietnamese and light/dark/system preferences.
+- Music playback with playlist, seeking, volume and persistent preferences.
+
+MCP connections, Minecraft commands, authentication and automation are interface demonstrations. They do not connect to a live server or create accounts. Music playback uses the bundled audio files and starts only after user interaction.
+
+Font licenses are included under `sune-preview/assets/fonts/`. No project-wide license is assigned by this repository.
