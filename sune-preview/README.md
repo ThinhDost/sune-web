@@ -51,3 +51,7 @@ You can supply another source directory to copy tracks into `assets/music/`. Wit
 - `preview-server.py`: local HTTP preview with range support.
 
 The anime scenery currently uses CSS atmosphere. Geist, Geist Mono and Newsreader include their SIL Open Font License files under `assets/fonts/`.
+
+## Hero artwork
+
+The main hero uses `assets/mascots/fubuki-hero-v2.png`, a transparent cutout prepared from the supplied square artwork. `hero.css` places the character behind the copy and applies a vertical CSS mask to fade the lower body into the background. Mobile uses a separate composition with the face above the text. The scene controls remain manual; the fade does not depend on scrolling.
