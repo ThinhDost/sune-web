@@ -49,12 +49,15 @@ Below the hero, try the guided maintenance scenario. It reads a fixed sample sna
 
 The MCP diagram plays one request/response journey when visible, then stays on the result. Use Replay flow to repeat it. With the operating system's reduced-motion preference enabled, the diagram is static and the guided scenario advances directly to approval, then to the result after approval.
 
+The landing page's TPS chart drifts slowly from right to left, with its grid and sample snapshot fixed. The trace is illustrative, not live telemetry. It follows the same visual pause preference, stops outside the viewport or in a hidden tab, and stays static with reduced motion enabled.
+
 ## Structure
 
 - `app.js`: routing, shared demo data, themes, language, dialogs and notifications.
 - `marketing.js`: landing page and hero scenes.
 - `living-motion.js`, `living-motion.css`: hero effects, motion preference and finite MCP diagram.
 - `living-workflow.js`, `living-workflow.css`: guided maintenance simulation and approval state.
+- `status-trend.js`, `status-trend.css`: scrolling illustrative TPS trace.
 - `dashboard.js`, `auth.js`: dashboard and account views.
 - `music-player.js`, `music-player.css`: shared audio controls outside the route renderer.
 - `assets/`: local fonts, character cutouts and playlist.

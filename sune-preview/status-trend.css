@@ -1,0 +1,11 @@
+/* A quiet, clipped history: the line drifts; grid and snapshot stay fixed. */
+#status-feature .living-trend-svg { overflow: hidden; }
+#status-feature .living-trend-drift { display: none; pointer-events: none; }
+#status-feature .living-trend-ready .living-trend-drift { display: block; }
+#status-feature .living-trend-ready .living-trend-static { visibility: hidden; }
+#status-feature .living-trend-reduced .living-trend-static { visibility: visible; }
+#status-feature .living-trend-reduced .living-trend-drift { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  #status-feature .living-trend-drift { display: none !important; }
+  #status-feature .living-trend-static { visibility: visible !important; }
+}
