@@ -38,6 +38,12 @@
   document.body.classList.add('has-music');
   const $ = selector => root.querySelector(selector);
   const launcher = $('[data-music-open]'), panel = $('.music-panel'), seek = $('#music-seek'), volume = $('#music-volume');
+  const shell = document.createElement('div');
+  shell.className = 'music-morph-shell'; shell.hidden = true; shell.setAttribute('aria-hidden', 'true');
+  root.prepend(shell);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let morph;
+  const motionAllowed = () => window.gsap && !reduced.matches && !window.SunePreview?.state.livingMotion?.paused;
   const t = (en, vi) => document.documentElement.lang === 'vi' ? vi : en;
   const time = value => Number.isFinite(value) ? `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}` : '—:—';
   tracks.forEach((track, index) => {
@@ -95,11 +101,54 @@
     progress();
   }
   function show(open, restoreFocus = false) {
-    opened = open; panel.hidden = !open; launcher.setAttribute('aria-expanded', String(open));
+    if (open === opened && !morph) return;
+    const wasHidden = panel.hidden;
+    morph?.kill(); morph = null;
+    opened = open; launcher.setAttribute('aria-expanded', String(open));
+    panel.inert = !open;
+    panel.setAttribute('aria-hidden', String(!open));
     document.body.classList.toggle('music-panel-open', open); update();
-    if (open) $('[data-music-play]').focus({ preventScroll: true });
-    else if (restoreFocus) launcher.focus({ preventScroll: true });
+    if (!open && (restoreFocus || panel.contains(document.activeElement))) launcher.focus({ preventScroll: true });
+    const finish = () => {
+      morph = null;
+      panel.hidden = !opened; shell.hidden = true;
+      root.classList.remove('music-is-morphing');
+      if (window.gsap) gsap.set([panel, shell, launcher], { clearProps: 'transform,opacity,visibility,borderRadius' });
+    };
+    if (!motionAllowed() || !open && wasHidden) {
+      finish();
+      if (open) $('[data-music-play]').focus({ preventScroll: true });
+      return;
+    }
+    panel.hidden = false;
+    const panelBox = panel.getBoundingClientRect(), buttonBox = launcher.getBoundingClientRect();
+    // Only the empty surface scales. Controls and text enter at their natural size.
+    shell.style.width = `${panelBox.width}px`; shell.style.height = `${panelBox.height}px`;
+    shell.style.bottom = getComputedStyle(panel).bottom;
+    const collapsed = { x: buttonBox.left - panelBox.left, y: buttonBox.top - panelBox.top + Number(gsap.getProperty(panel, 'y')),
+      scaleX: buttonBox.width / panelBox.width, scaleY: buttonBox.height / panelBox.height, borderRadius: '28px' };
+    if (wasHidden) {
+      gsap.set(shell, { ...collapsed, transformOrigin: '0 0' });
+      gsap.set(panel, { autoAlpha: 0, y: 10 });
+    } else if (shell.hidden) gsap.set(shell, { x: 0, y: 0, scaleX: 1, scaleY: 1, borderRadius: '16px', transformOrigin: '0 0' });
+    shell.hidden = false;
+    root.classList.add('music-is-morphing');
+    morph = gsap.timeline({ onComplete: finish, defaults: { ease: 'power3.inOut' } });
+    if (open) {
+      morph.to(shell, { x: 0, y: 0, scaleX: 1, scaleY: 1, borderRadius: '16px', duration: .6 }, 0)
+        .to(panel, { autoAlpha: 1, y: 0, duration: .32, ease: 'power2.out' }, .22)
+        .call(() => { if (opened && document.activeElement === launcher) $('[data-music-play]').focus({ preventScroll: true }); }, [], .26);
+      // Focus without scrolling the page; no playback is initiated by opening.
+      $('[data-music-play]').focus({ preventScroll: true });
+    } else {
+      morph.to(panel, { autoAlpha: 0, y: 8, duration: .16, ease: 'power1.in' }, 0)
+        .to(shell, { ...collapsed, duration: .45 }, .05);
+    }
   }
+  const settleMorph = () => { if (morph) { morph.progress(1); } };
+  reduced.addEventListener('change', () => { if (reduced.matches) settleMorph(); });
+  window.addEventListener('sune:motionchange', () => { if (!motionAllowed()) settleMorph(); });
+  window.addEventListener('resize', settleMorph);
   async function play() {
     const version = ++requestVersion;
     requested = true; loading = true;

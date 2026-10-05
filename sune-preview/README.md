@@ -31,7 +31,7 @@ English/Vietnamese and light/dark/system preferences persist in the browser. Ser
 
 ## Music
 
-Open the Music button at the bottom right and press Play or choose a track. Playback starts only after interaction. Controls include pause, previous/next, seeking, mute, volume and a looping playlist. Music continues across routes, language, theme and hero scenes. Track, volume and mute preferences persist; a page reload starts paused. Intro voice is not included.
+Open the Music button at the bottom right and press Play or choose a track. The panel surface morphs from the launcher using GSAP; its contents enter separately without stretching. Closing reverses the transition, including rapid repeated clicks. Reduced motion or the visual pause preference makes opening/closing immediate. Playback starts only after interaction. Controls include pause, previous/next, seeking, mute, volume and a looping playlist. Music continues across routes, language, theme and hero scenes. Track, volume and mute preferences persist; a page reload starts paused. Intro voice is not included.
 
 To update the bundled playlist on Windows:
 
@@ -45,9 +45,11 @@ You can supply another source directory to copy tracks into `assets/music/`. Wit
 
 The hero includes a gentle mascot float, aura and sparse particles. Use the visual motion button to pause or resume effects; this preference persists and does not affect music. Hero effects pause outside the viewport or while the tab is hidden.
 
-Below the hero, try the guided maintenance scenario. It reads a fixed sample snapshot (19.9 TPS, three players), proposes `save-all`, and waits for your approval or cancellation. Approval shows a simulated result and audit. Nothing is sent to a server, and the dashboard's sample data is unchanged. Progress survives language, theme and hero scene changes; timers pause outside the viewport or in a hidden tab.
+Below the hero, a GSAP walkthrough starts automatically when its detail area enters the viewport. It reads a sample snapshot (19.9 TPS, three players), proposes `save-all`, illustrates an example owner's approval, simulates a save and reviews the audit. Counters, a continuous progress rail and brief content transitions accompany the five stages. Autoplay never records actual user approval. Choose “Try it yourself” to restart in manual mode, which waits for your approval or cancellation. Replay demo restarts autoplay. Nothing is sent to a server, and the dashboard's sample data is unchanged. Phase and progress survive language, theme and hero scene changes; playback pauses outside the viewport, in a hidden tab or when visual motion is paused.
 
-The MCP diagram plays one request/response journey when visible, then stays on the result. Use Replay flow to repeat it. With the operating system's reduced-motion preference enabled, the diagram is static and the guided scenario advances directly to approval, then to the result after approval.
+The MCP diagram plays one request/response journey when visible, then stays on the result. Use Replay flow to repeat it. With reduced motion enabled, the diagram is static and autoplay shows the completed example immediately. Manual mode still waits for approval, then shows the result immediately.
+
+GSAP ScrollTrigger adds a small scroll progress line, desktop hero depth, section entrances, staggered console/architecture/player rows and sample metric count-ups. Scrolling uses the native browser scroll; touch, keyboard and the custom scrollbar remain available. Keyboard focus immediately reveals its section. Motion respects reduced-motion and the visual pause control. Scoped GSAP contexts and observers are disposed on route changes. GSAP 3.13.0 core and ScrollTrigger are served locally from `assets/vendor/gsap/`, with original license notices retained.
 
 The landing page's TPS chart drifts slowly from right to left, with its grid and sample snapshot fixed. The trace is illustrative, not live telemetry. It follows the same visual pause preference, stops outside the viewport or in a hidden tab, and stays static with reduced motion enabled.
 
@@ -60,6 +62,7 @@ The landing page's TPS chart drifts slowly from right to left, with its grid and
 - `marketing.js`: landing page and hero scenes.
 - `living-motion.js`, `living-motion.css`: hero effects, motion preference and finite MCP diagram.
 - `living-workflow.js`, `living-workflow.css`: guided maintenance simulation and approval state.
+- `scroll-motion.js`, `scroll-motion.css`: scoped GSAP ScrollTrigger entrances, hero depth and metric counters.
 - `status-trend.js`, `status-trend.css`: scrolling illustrative TPS trace.
 - `dashboard.js`, `auth.js`: dashboard and account views.
 - `music-player.js`, `music-player.css`: shared audio controls outside the route renderer.

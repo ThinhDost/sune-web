@@ -35,6 +35,10 @@
 [data-workflow-phase="complete"] .living-workflow-command>span:last-child{color:var(--online)}
 .living-workflow-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:23px;min-height:46px}
 .living-workflow-actions .button{font-size:12px;padding-inline:16px}
+.living-workflow-progress{height:2px;background:var(--border);margin:0 34px}
+.living-workflow-progress>span{display:block;height:100%;background:var(--action);transform:scaleX(0);transform-origin:0 50%}
+.living-workflow-evidence dd{font-variant-numeric:tabular-nums}
+@media(max-width:520px){.living-workflow-progress{margin-inline:20px}.living-workflow-status{min-height:130px}}
 .living-workflow-evidence{border-left:1px solid var(--border);padding-left:34px}
 .living-workflow-evidence dl{display:flex;gap:40px;margin:15px 0 23px}
 .living-workflow-evidence dt{font-size:11px;color:var(--muted)}

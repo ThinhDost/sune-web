@@ -26,7 +26,7 @@ The initial copy-feedback test checked before the asynchronous clipboard promise
 
 ## Performance and limits
 
-Synthetic cold landing load at 1.6 Mbps, 150 ms latency and 4× CPU slowdown, 1280×720 viewport:
+Historical measurement before the GSAP update below: synthetic cold landing load at 1.6 Mbps, 150 ms latency and 4× CPU slowdown, 1280×720 viewport:
 
 | Metric | Before final optimization | Final |
 |---|---:|---:|
@@ -35,3 +35,19 @@ Synthetic cold landing load at 1.6 Mbps, 150 ms latency and 4× CPU slowdown, 12
 | Cumulative layout shift | 0.00092 | 0.00080 |
 
 Slow-network first load remains a limitation. These local measurements are not a production Core Web Vitals certification or a Lighthouse score. Production hosting compression, caching and real-device measurements remain to be evaluated. Safari/Firefox and actual screen-reader testing were not performed.
+
+## GSAP scrolling, autoplay and music morph — 2026-10-06
+
+GSAP 3.13.0 and ScrollTrigger are served locally, preserving their original license headers. The two distributions add 116,592 bytes before hosting compression. The earlier performance figures do not include this update; no new production performance score is claimed.
+
+Headless Chrome checks: 12 integration cases and 4 targeted checks passed. Desktop 1440×900 and 1280×720; mobile 390×844 and 360×740; EN/VI, light/dark and reduced motion were exercised. Four desktop/mobile screenshots were inspected.
+
+- Native scrolling drives the hero depth and page progress line. Sections and console/architecture/player rows enter with GSAP timelines. Status values interpolate to 19.9 TPS, 3 players, 4.2 GB, 34% CPU and 42 ms.
+- The maintenance demo starts only when its detail area is visible, progresses through all five stages, and records autoplay approval as an example rather than actual user consent. Manual mode waits for a click; cancellation, restarting after cancellation and approval pass.
+- Demo phase/progress survive language and theme rerenders. Offscreen, hidden-tab and global visual-pause states stop the clock and resume it without restarting. Reduced motion shows the autoplay result immediately and preserves manual approval.
+- Music opens from the launcher with a separate animated surface so controls are not scaled. Rapid reversals, Escape, focus restoration, inert closing controls and resize during closing settle correctly.
+- Opening the player does not request or play audio. Explicit playback continues across route changes. ScrollTrigger instances are removed when leaving the landing page.
+- Product anchor navigation and keyboard focus reveal their target content. The 360px player width includes space for the scrollbar and stays inside the viewport.
+- No JavaScript errors or unexpected HTTP failures occurred in the final integration run.
+
+The hidden-tab clock test uses a controlled `document.hidden` getter and a real visibility event. Safari/Firefox, physical mobile devices and sustained FPS measurements were not tested.
