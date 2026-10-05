@@ -1,12 +1,14 @@
 # Kiến trúc backend/MCP đề xuất
 
-Trạng thái: proposal v0.1, 2026-10-05. Chưa triển khai; chưa chọn host Minecraft, nhà cung cấp identity, model AI hoặc nền tảng deploy. Căn cứ mã nguồn nằm trong [SOURCE_SURVEY.md](SOURCE_SURVEY.md); hợp đồng ở [API_CONTRACT.md](API_CONTRACT.md).
+Trạng thái: proposal v0.2, 2026-10-05. Người dùng đã có Minecraft và MCP server trên host PikaMC, dự định host web bằng Cloudflare. Backend Sune chưa triển khai; quyền chạy dịch vụ trên host, tool catalog MCP, identity provider và vị trí backend chưa được xác nhận. Căn cứ mã nguồn nằm trong [SOURCE_SURVEY.md](SOURCE_SURVEY.md); hợp đồng ở [API_CONTRACT.md](API_CONTRACT.md); topology cụ thể ở [PIKAMC_CLOUDFLARE.md](PIKAMC_CLOUDFLARE.md).
 
 ## Quyết định đề xuất
 
 Xây modular monolith bằng TypeScript, Node.js LTS được hỗ trợ lúc triển khai, Fastify và PostgreSQL. Đây là lựa chọn mới, không phải dependency đã có trong repo. Một codebase chứa HTTP API, domain services, MCP facade và worker; API và worker có thể chạy thành hai process riêng. Dùng schema validation ở boundary và migration SQL có version. Chốt version thư viện/SDK, lockfile và lệnh test khi tạo skeleton, không cài dependency trong đợt khảo sát.
 
 PostgreSQL giữ cấu hình, policy, approval, operation, idempotency và audit; dùng transactional outbox cùng bảng jobs có lease cho worker. Chưa cần Redis hoặc microservices. Adapter gần Minecraft là boundary riêng vì nó cần quyền host và mạng khác với web application. Bắt đầu bằng read-only adapter cho một máy chủ thật do người dùng chọn; adapter giả lập chỉ chạy trong test/development, luôn có provenance riêng.
+
+Với MCP PikaMC đã có, adapter Sune cần **MCP client outbound** tới upstream đó và explicit mapping vào tool registry. Public facade `/mcp` của Sune là vai trò inbound khác, triển khai sau; protocol baseline của facade không tự trở thành protocol upstream. Đề xuất Cloudflare Workers Static Assets phục vụ frontend cùng Worker proxy same-origin, còn Node/Fastify/PostgreSQL/worker giữ trên host cho phép chạy dịch vụ riêng. Đây là lựa chọn hybrid có điều kiện, chờ xác nhận quyền host và mong muốn vị trí backend; chưa coi Minecraft hosting là bằng chứng có SSH/root.
 
 ```mermaid
 flowchart LR
@@ -70,7 +72,7 @@ Cancel trước dispatch là thao tác backend explicit và có thể đảm b�
 
 Đăng ký URL không tự tạo server online. Connection check thực hiện discovery đã xác thực và read health, trả capabilities, bound server identity, timestamp và lỗi có cấu trúc. Completion phải dùng check thành công chưa quá 5 phút và cùng endpoint/credential/binding; verify lại read-only khi activate. Binding một connection vào một server; thay binding làm mất hiệu lực approval đang chờ.
 
-MVP chỉ cho endpoint HTTPS đã có trong allowlist deployment hoặc private connector được enroll bởi admin. Https syntactic validation của demo chưa đủ chống SSRF. Chặn userinfo/query/fragment, port ngoài cấu hình, redirect, loopback/link-local/metadata/private targets trên đường public; resolve và pin địa chỉ tại lần gọi để chống DNS rebinding. Private LAN chỉ được đi qua connector/network profile riêng với explicit allowlist, không qua URL tùy ý. Cùng quy tắc áp dụng với URLs lấy từ discovery/auth metadata; không forward app/MCP bearer token sang adapter.
+MVP chỉ cho endpoint HTTPS đã có trong allowlist deployment hoặc private connector được enroll bởi admin. Https syntactic validation của demo chưa đủ chống SSRF. Chặn userinfo/query/fragment, port ngoài cấu hình, redirect, loopback/link-local/metadata/private targets trên đường public; resolve và pin địa chỉ tại lần gọi để chống DNS rebinding. Private LAN/loopback chỉ được đi qua server-managed connector/network profile riêng với explicit allowlist, không qua URL tùy ý hoặc wizard user input. HTTP loopback là lựa chọn nội bộ khi connector chạy cùng host có quyền, không là ngoại lệ cho public HTTP Bearer endpoint. Cùng quy tắc áp dụng với URLs lấy từ discovery/auth metadata; không forward app/MCP bearer token sang adapter.
 
 RCON chỉ có command/status hạn chế tùy host, không mặc định TPS/RAM/CPU/lifecycle/log stream. Bất kỳ field không có capability đều null/unsupported, không điền số liệu demo. Phân biệt Minecraft offline với adapter unreachable; freshness có timestamp, không biến lần đọc lỗi thành offline giả. UI live cần bỏ fallback mẫu, handle server list rỗng, thiếu số liệu và null player roles/ping/session.
 
@@ -98,4 +100,4 @@ Tool write trả operation `awaiting_approval`/status, không hứa command đã
 
 Mỗi phần có một chủ sở hữu manifest/lockfile/schema; chỉ song song khi contract predecessor đã được chấp nhận. Review read-only bởi tác nhân khác, main kiểm tra diff thật rồi stage tệp cụ thể. Từng phần hoàn tất kiểm chứng được commit/push riêng, giữ các thay đổi sẵn có ngoài commit. Runtime không thuộc đợt 0.
 
-Đầu vào cần trước read-only live: host/path muốn hỗ trợ trước, adapter có sẵn hay cần viết, địa chỉ mạng private/public, khả năng quan sát thực tế và credential provisioning. Trước public auth/MCP cần identity/authorization provider và domain TLS. Các lựa chọn này không cản trở việc hoàn tất proposal hiện tại.
+Đầu vào đã có: Minecraft và MCP upstream trên PikaMC, hướng host web Cloudflare. Đầu vào còn cần trước read-only live: transport/revision và tool schemas của upstream, Minecraft instance identity, quyền đọc thực tế, HTTPS/private route và credential provisioning. Cần xác nhận PikaMC cho chạy Node/PostgreSQL/cloudflared hay chỉ quản lý container Minecraft; nếu muốn backend trên Workers thì thay runtime/queue design trước skeleton. Trước public auth/MCP cần identity/authorization provider và domain TLS. Có thể xây domain contract và fixtures không chứa credential trong lúc chốt các đầu vào này.

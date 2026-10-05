@@ -1,6 +1,6 @@
-# Hợp đồng API Sune v1 — proposal v0.1
+# Hợp đồng API Sune v1 — proposal v0.2
 
-Ngày: 2026-10-05. Đây là hợp đồng đề xuất cho triển khai sau, không phải mô tả endpoint đang chạy. [Kiến trúc](ARCHITECTURE.md) và [khảo sát nguồn](SOURCE_SURVEY.md) là phần liên quan. v1 là namespace; v0.1 là mức trưởng thành của tài liệu. Trước runtime cần chuyển DTO/endpoint dưới đây thành OpenAPI 3.1 và JSON Schema, kiểm chứng request/response examples và dùng chung validators với MCP.
+Ngày: 2026-10-05. Đây là hợp đồng đề xuất cho triển khai sau, không phải mô tả endpoint đang chạy. [Kiến trúc](ARCHITECTURE.md), [khảo sát nguồn](SOURCE_SURVEY.md) và [PikaMC/Cloudflare](PIKAMC_CLOUDFLARE.md) là phần liên quan. v1 là namespace; v0.2 là mức trưởng thành của tài liệu. Trước runtime cần chuyển DTO/endpoint dưới đây thành OpenAPI 3.1 và JSON Schema, kiểm chứng request/response examples và dùng chung validators với MCP.
 
 ## Quy ước chung
 
@@ -185,6 +185,8 @@ Automation actor là service principal ràng buộc creator/workspace; audit ghi
 App SSE có `id` cursor workspace/server scope, `event` status.updated/players.updated/console.appended/operation.updated/approval.updated/policy.updated, JSON `data:{eventId,serverId,sequence,occurredAt,resourceId,revision}`. Đây là invalidation notice, client refetch authorized REST resource; không broadcast secret/console content cho người không có logs permission. Snapshot/player notifications cũng lọc đúng policy. Reconnect replay cursor giữ 15 phút; cursor cũ trả 410 `CURSOR_EXPIRED` trước mở stream, client lấy snapshot/list mới rồi subscribe. Event at-least-once, dedupe eventId, dùng revision để bỏ event cũ. Revoke membership/session đóng stream; thay policy cập nhật filter ngay, không đợi tab reload. HTTP polling có backoff là fallback. App SSE này hoàn toàn độc lập với transport MCP.
 
 ## MCP mapping
+
+MCP mapping bên dưới mô tả **facade inbound Sune**, không phải names/schema đã xác minh ở MCP PikaMC. Với upstream hiện có, backend dùng MCP client adapter, discovery qua đường TLS/private, rồi explicit allowlist mapping từng tool. `ping` trong README tham chiếu không chứng minh đủ capability status/players/logs; transport và revision upstream phải pin riêng. Xem [kế hoạch discovery](PIKAMC_CLOUDFLARE.md). Token upstream không xuất hiện trong DTO/API response/browser; không đưa public HTTP endpoint vào wizard HTTPS.
 
 MCP tool input bổ sung `workspaceId,serverId` vào typed arguments; caller token vẫn phải có scope objects ấy. Tool write bắt buộc thêm `idempotencyKey` cùng constraints như REST, namespace `(workspace, principal, tool, key)`, fingerprint gồm server + canonical arguments. Retry cùng key/intent trả operation ID cũ, intent khác trả conflict; JSON-RPC request ID không là dedupe key. Tool schema phải hướng dẫn client giữ key qua retry; không tạo key mới khi outcome chưa rõ. Domain check auth/scope trước replay như REST. `get_operation` nhận `workspaceId,operationId`. Tools read trả cùng DTO REST, write trả operation/approval reference + đường dẫn app relative `/approvals/{approvalId}` (frontend approval route cần xây ở milestone integration). Request ID, policy, freshness và provenance giữ nguyên qua facade. Không có tool decide approval.
 
