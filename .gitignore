@@ -1,8 +1,11 @@
-# Publish only the standalone website and repository documentation.
+# Publish the standalone website and selected repository documentation.
 /*
 !/.gitignore
 !/README.md
 !/sune-preview/
+!/docs/
+/docs/*
+!/docs/backend/
 /sune-preview/qa-*.cjs
 **/__pycache__/
 **/*.pyc

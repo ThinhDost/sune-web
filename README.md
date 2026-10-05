@@ -34,4 +34,8 @@ See the [website documentation](sune-preview/README.md) for routes and playlist 
 
 MCP connections, Minecraft commands, authentication and automation are interface demonstrations. They do not connect to a live server or create accounts. Music playback uses the bundled audio files and starts only after user interaction.
 
+## Backend proposal
+
+The [backend discovery and API contract](docs/backend/README.md) map the existing demo data to a proposed REST API, shared MCP services, persisted approvals and scoped Minecraft adapters. This is a design proposal; no backend or live connection is implemented yet. The current frontend remains unchanged.
+
 Font licenses are included under `sune-preview/assets/fonts/`. No project-wide license is assigned by this repository.
