@@ -6,31 +6,41 @@
   <meta name="theme-color" content="#F7FAFC">
   <meta name="description" content="Sune — an anime companion for Minecraft server care. Connect through MCP, explore server health and stay in control. Interactive design preview.">
   <title>Sune — Your world. In good hands.</title>
-  <link rel="icon" type="image/png" href="assets/brand/logo01.png">
+  <script>
+    // Discover the landing artwork before the route scripts finish downloading.
+    if (!location.hash.startsWith('#/') || location.hash.split('?')[0] === '#/') {
+      const heroPreload = document.createElement('link');
+      heroPreload.rel = 'preload'; heroPreload.as = 'image';
+      heroPreload.type = 'image/webp'; heroPreload.fetchPriority = 'high';
+      heroPreload.href = 'assets/mascots/fubuki-hero-v2.webp';
+      document.head.appendChild(heroPreload);
+    }
+  </script>
+  <link rel="preload" href="assets/fonts/sune-font-1.woff" as="font" type="font/woff" crossorigin>
+  <link rel="icon" type="image/png" href="assets/brand/logo01-icon.png">
   <link rel="stylesheet" href="assets/fonts/fonts.css">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="dashboard.css">
-  <link rel="stylesheet" href="auth.css">
   <link rel="stylesheet" href="anime.css">
   <link rel="stylesheet" href="hero.css">
   <link rel="stylesheet" href="living-motion.css">
   <link rel="stylesheet" href="living-workflow.css">
   <link rel="stylesheet" href="status-trend.css">
+  <link rel="stylesheet" href="public-shell.css">
   <link rel="stylesheet" href="music-player.css">
+  <link rel="stylesheet" href="frontend-polish.css">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
   <div id="app"></div>
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
   <dialog id="confirmation" class="confirmation"></dialog>
-  <script src="living-motion.js"></script>
-  <script src="living-workflow.js"></script>
-  <script src="status-trend.js"></script>
-  <script src="marketing.js"></script>
-  <script src="dashboard.js"></script>
-  <script src="auth.js"></script>
-  <script src="app.js"></script>
-  <script src="assets/music/playlist.js"></script>
-  <script src="music-player.js"></script>
+  <script defer src="living-motion.js"></script>
+  <script defer src="living-workflow.js"></script>
+  <script defer src="status-trend.js"></script>
+  <script defer src="public-shell.js"></script>
+  <script defer src="marketing.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="assets/music/playlist.js"></script>
+  <script defer src="music-player.js"></script>
 </body>
 </html>

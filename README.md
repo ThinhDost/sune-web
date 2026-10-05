@@ -25,6 +25,9 @@ See the [website documentation](sune-preview/README.md) for routes and playlist 
 - Anime landing page with three selectable hero scenes.
 - Subtle hero motion, a replayable MCP diagram and a guided maintenance demo with manual approval.
 - Minecraft administration dashboard and companion interactions using demo data.
+- Four-step connection preview with retryable sample errors, permission review and named demo servers.
+- Documentation, connection guides, pricing status, integrations and project information pages.
+- Per-server demo policies, approval dialogs, offline startup and a 404 route.
 - Sign-in, registration and recovery interface previews.
 - English/Vietnamese and light/dark/system preferences.
 - Music playback with playlist, seeking, volume and persistent preferences.

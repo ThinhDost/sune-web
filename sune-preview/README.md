@@ -54,6 +54,9 @@ The landing page's TPS chart drifts slowly from right to left, with its grid and
 ## Structure
 
 - `app.js`: routing, shared demo data, themes, language, dialogs and notifications.
+- `public-shell.js`, `public-shell.css`: shared navigation, mobile menu, footer and 404 page.
+- `connect.js`, `connect.css`: four-step simulated host setup, connection outcomes and permission review.
+- `resources.js`, `resources.css`: documentation, pricing status, connection paths and project information.
 - `marketing.js`: landing page and hero scenes.
 - `living-motion.js`, `living-motion.css`: hero effects, motion preference and finite MCP diagram.
 - `living-workflow.js`, `living-workflow.css`: guided maintenance simulation and approval state.
@@ -63,8 +66,20 @@ The landing page's TPS chart drifts slowly from right to left, with its grid and
 - `assets/`: local fonts, character cutouts and playlist.
 - `preview-server.py`: local HTTP preview with range support.
 
-The anime scenery currently uses CSS atmosphere. Geist, Geist Mono and Newsreader include their SIL Open Font License files under `assets/fonts/`.
+The anime scenery currently uses CSS atmosphere. Geist, Geist Mono and Newsreader serve compressed WOFF variants with unchanged font tables; original TTF files and their SIL Open Font License files are retained under `assets/fonts/`.
+
+Dashboard, account, connection and resource modules load on demand with their stylesheets. Loading failures offer a retry and a path home; leaving a loading route prevents its callback from replacing the new page. The landing artwork is discovered early, and audio remains unloaded until playback is requested.
 
 ## Hero artwork
 
-The main hero uses `assets/mascots/fubuki-hero-v2.png`, a transparent cutout prepared from the supplied square artwork. `hero.css` places the character behind the copy and applies a vertical CSS mask to fade the lower body into the background. Mobile uses a separate composition with the face above the text. The scene controls remain manual; the fade does not depend on scrolling.
+The main hero serves `assets/mascots/fubuki-hero-v2.webp`, an optimized copy of the transparent cutout prepared from the supplied square artwork. Original PNG artwork is retained. Small WebP thumbnails and separate logo/icon sizes reduce initial downloads. `hero.css` places the character behind the copy and applies a vertical CSS mask to fade the lower body into the background. Mobile uses a separate composition with the face above the text. The scene controls remain manual; the fade does not depend on scrolling.
+
+## Complete frontend journey
+
+Open `#/connect` to choose a panel, VPS or console/RCON path, enter a demo server name and an HTTPS adapter URL, simulate a connection check, and review tool permissions. Choose a sample success, timeout or permission-denied outcome to exercise recovery. The URL is never contacted; passwords and API tokens are not requested. The completed connection adds a named sample server to the dashboard.
+
+New connections allow read checks and block messages and save commands by default. Enabling either requires approval. Administrative operations require confirmation, file deletion stays blocked, and policies apply separately to each sample server. Offline startup has a cancellable loading state; an approved stop changes the sample state to offline.
+
+The public routes are `#/docs`, `#/docs/connect`, `#/docs/permissions`, `#/docs/troubleshooting`, `#/pricing`, `#/integrations` and `#/about`. Unknown application routes show a 404 page. Pricing states that commercial service is not available and prices are unannounced.
+
+Signup enters the connection guide and carries the demo workspace name into the dashboard. Account form drafts survive a theme/language change on the same page, remain in memory only, and clear on navigation. No account, authentication, password reset email, AI request, payment or host operation is performed. Refreshing the page resets demo servers and drafts; language, theme, music and visual preferences can persist locally.

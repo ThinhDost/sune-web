@@ -1,6 +1,10 @@
 (function () {
   'use strict';
-  const ui = { resetSent: false, motionPaused: false, reducedMotion: false };
+  const ui = { resetSent: false, motionPaused: false, reducedMotion: false, draft: null };
+  const authRoute = () => {
+    const hash = location.hash.slice(1);
+    return hash.startsWith('/') ? hash.split('?')[0] : '/';
+  };
   function head(state, api) {
     const t = api.t, e = api.escape;
     return `<header class="auth-header"><a class="auth-brand" href="#/" data-auth-route="/" aria-label="Sune">${api.mark || api.icon('activity', 26)}<span>Sune</span></a><div class="auth-header-actions"><div class="auth-language" aria-label="${e(t('Language', 'Ngôn ngữ'))}"><button type="button" data-auth-lang="en" class="${state.lang === 'en' ? 'selected' : ''}" aria-pressed="${state.lang === 'en'}">EN</button><button type="button" data-auth-lang="vi" class="${state.lang === 'vi' ? 'selected' : ''}" aria-pressed="${state.lang === 'vi'}">VI</button></div><label class="auth-theme-label">${api.icon('sun', 17)}<select data-auth-theme aria-label="${e(t('Appearance', 'Giao diện'))}">${['light', 'dark', 'system'].map((mode, i) => `<option value="${mode}" ${state.theme === mode ? 'selected' : ''}>${[t('Light', 'Sáng'), t('Dark', 'Tối'), t('System', 'Hệ thống')][i]}</option>`).join('')}</select></label><a href="#/" data-auth-route="/" class="auth-back">${t('Back to website', 'Về trang chủ')}${api.icon('arrow', 16)}</a></div></header>`;
@@ -15,7 +19,7 @@
     const intro = forgot ? t('Enter your account email to preview the reset flow.', 'Nhập email tài khoản để xem luồng đặt lại mật khẩu.') : creating ? t('A clear place for your servers, players, and AI tools.', 'Một nơi rõ ràng để quản lý máy chủ, người chơi và công cụ AI.') : t('Your servers, your tools, your control.', 'Máy chủ, công cụ và quyền kiểm soát của bạn.');
     let form = '';
     if (forgot && ui.resetSent) {
-      form = `<div class="auth-reset-success" role="status">${api.icon('mail', 30)}<h2>${t('Check your inbox', 'Kiểm tra hộp thư')}</h2><p>${t('If an account exists for this email, a reset link would arrive shortly.', 'Nếu email này có tài khoản, liên kết đặt lại mật khẩu sẽ được gửi đến trong giây lát.')}</p><div class="auth-demo-note">${t('This is a preview. No email has been sent.', 'Đây là bản xem trước. Chưa có email nào được gửi.')}</div><button type="button" class="button secondary" data-auth-reset>${t('Try another email', 'Thử email khác')}</button></div>`;
+      form = `<div class="auth-reset-success" role="status" tabindex="-1">${api.icon('mail', 30)}<h2>${t('Check your inbox', 'Kiểm tra hộp thư')}</h2><p>${t('If an account exists for this email, a reset link would arrive shortly.', 'Nếu email này có tài khoản, liên kết đặt lại mật khẩu sẽ được gửi đến trong giây lát.')}</p><div class="auth-demo-note">${t('This is a preview. No email has been sent.', 'Đây là bản xem trước. Chưa có email nào được gửi.')}</div><button type="button" class="button secondary" data-auth-reset>${t('Try another email', 'Thử email khác')}</button></div>`;
     } else {
       form = `<form class="auth-form" data-auth-form novalidate>${creating ? field(api, 'name', t('Your name', 'Tên của bạn'), 'text', t('Alex Nguyen', 'Alex Nguyễn'), 'name') : ''}${field(api, 'email', t('Email address', 'Địa chỉ email'), 'email', 'you@example.com', 'email')}${!forgot ? field(api, 'password', t('Password', 'Mật khẩu'), 'password', creating ? t('At least 8 characters', 'Ít nhất 8 ký tự') : t('Enter your password', 'Nhập mật khẩu'), creating ? 'new-password' : 'current-password') : ''}${creating ? field(api, 'workspace', t('Workspace name', 'Tên không gian làm việc'), 'text', 'Northern Studio', 'organization') : ''}${!creating && !forgot ? `<div class="auth-options"><label class="auth-checkbox"><input type="checkbox" name="remember">${t('Remember me', 'Ghi nhớ đăng nhập')}</label><a href="#/forgot" data-auth-route="/forgot">${t('Forgot password?', 'Quên mật khẩu?')}</a></div>` : ''}${creating ? `<label class="auth-checkbox auth-terms"><input type="checkbox" name="terms" required>${t('I understand this preview does not create a real account.', 'Tôi hiểu bản xem trước này không tạo tài khoản thật.')}</label>` : ''}<p id="auth-form-error" class="auth-error" role="alert" aria-live="polite"></p><button type="submit" class="button primary auth-submit">${forgot ? t('Preview reset link', 'Xem bước đặt lại') : creating ? t('Create demo workspace', 'Tạo không gian minh họa') : t('Enter demo workspace', 'Vào không gian minh họa')}${api.icon('arrow', 18)}</button></form>`;
     }
@@ -53,32 +57,160 @@
     return `<div class="design-page">${head(state,api)}<main id="main-content" class="auth-wide" tabindex="-1"><div class="eyebrow">${t('FROSTED INFRASTRUCTURE / DESIGN SYSTEM','HẠ TẦNG BĂNG TUYẾT / HỆ THỐNG THIẾT KẾ')}</div><h1>${t('Calm by design. Precise in use.','Thiết kế bình tĩnh. Sử dụng chính xác.')}</h1><p class="auth-wide-intro">${t('Editorial on the outside. Operational at its core. Sune borrows visual discipline, then builds its own identity around routing and real server tools.','Editorial bên ngoài, vận hành ở cốt lõi. Sune học tính kỷ luật thị giác và tạo bản sắc riêng bằng định tuyến cùng công cụ máy chủ thực tế.')}</p><section class="auth-design-section"><div class="auth-design-heading"><h2>${t('One palette, two environments.','Một bảng màu, hai môi trường.')}</h2><span class="mono">${t('LIGHT / DARK','SÁNG / TỐI')}</span></div><div class="auth-token-grid">${colors.map(c=>`<div class="auth-token"><div class="auth-color-pair"><span style="background:${c[1]}"></span><span style="background:${c[2]}"></span></div><strong>${role[c[0]]}</strong><code>${c[1]} / ${c[2]}</code></div>`).join('')}</div></section><section class="auth-design-section auth-type-section"><div><span class="eyebrow">NEWSREADER / 400</span><div class="auth-serif-sample">${t('Your server, clearly in view.','Máy chủ của bạn, rõ ràng trong tầm mắt.')}</div><p>${t('Marketing: 64/68px desktop, 48/52px tablet, 40/44px mobile. Section headings: 44/48px.','Marketing: 64/68px desktop, 48/52px tablet, 40/44px mobile. Tiêu đề phần: 44/48px.')}</p></div><div><span class="eyebrow">GEIST / 400 · 500 · 600</span><h3>${t('Operations stay readable.','Vận hành luôn dễ đọc.')}</h3><p>${t('Body 16/24px. UI 14/20px. Functional headings 28/36px. Flexible labels support English and Vietnamese.','Nội dung 16/24px. Giao diện 14/20px. Tiêu đề thao tác 28/36px. Nhãn linh hoạt hỗ trợ tiếng Anh và tiếng Việt.')}</p><span class="eyebrow">GEIST MONO / 400</span><pre class="auth-code-sample">14:32:08 INFO  Saved the game.\nget_online_players() → 3</pre></div></section><section class="auth-design-section"><h2>${t('Space and structure.','Khoảng cách và cấu trúc.')}</h2><div class="auth-spacing-row">${[4,8,12,16,24,32,48,64,96].map(n=>`<div><span style="height:${n}px"></span><code>${n}</code></div>`).join('')}</div><p class="auth-spec-help">${t('Radius 4 / 8 / 16px. Pill for compact controls. Borders 1px. Focus 2px + 2px offset. Controls at least 44px; mobile inputs 48px.','Bo góc 4 / 8 / 16px. Dạng viên cho điều khiển gọn. Viền 1px. Tiêu điểm 2px + khoảng cách 2px. Điều khiển tối thiểu 44px; ô nhập mobile 48px.')}</p></section><section class="auth-design-section"><div class="auth-design-heading"><h2>${t('Motion follows the operation.','Chuyển động đi theo thao tác.')}</h2><button class="button secondary" type="button" data-auth-motion>${api.icon(ui.motionPaused?'play':'pause',16)}${ui.motionPaused?t('Play','Phát'):t('Pause','Tạm dừng')}</button></div>${flow(api)}<div class="auth-motion-phases">${phases.map((p,i)=>`<article><span class="mono">0${i+1} / ${p[0]}</span><h3>${p[1]}</h3><p>${p[2]}</p></article>`).join('')}</div><label class="auth-checkbox auth-reduced-control"><input type="checkbox" data-auth-reduced ${ui.reducedMotion?'checked':''}>${t('Preview reduced motion: preserve the route, pause the packet.','Xem giảm chuyển động: giữ đường định tuyến, dừng gói dữ liệu.')}</label><p class="auth-spec-help">${t('UI 160–220ms · Panel 300ms · Story 700ms · Ambient 8s. System reduced-motion preference also disables ambient movement.','Giao diện 160–220ms · Panel 300ms · Câu chuyện 700ms · Nền 8s. Tùy chọn giảm chuyển động của hệ thống cũng tắt chuyển động nền.')}</p></section><section class="auth-design-section"><h2>${t('A continuous scroll story.','Câu chuyện cuộn liên tục.')}</h2><div class="auth-transform-list">${[[t('Living hero → Architecture','Hero sống → Kiến trúc'),t('The Sune anchor remains; the network resolves into four clear layers.','Điểm neo Sune được giữ; mạng chuyển thành bốn lớp rõ ràng.')],[t('Architecture → Product','Kiến trúc → Sản phẩm'),t('Console, status, and players branch out, then assemble into the dashboard.','Console, trạng thái và người chơi phân nhánh rồi ráp thành trang quản trị.')],[t('Dashboard → Permissions','Trang quản trị → Quyền truy cập'),t('Administrative paths meet explicit approval boundaries.','Đường thao tác quản trị gặp ranh giới phê duyệt rõ ràng.')],[t('Permissions → Final CTA','Quyền truy cập → CTA cuối'),t('The network simplifies into one clean Sune connection.','Mạng đơn giản hóa thành một kết nối Sune rõ ràng.')]].map((r,i)=>`<div><span class="mono">0${i+1}</span><strong>${r[0]}</strong><p>${r[1]}</p></div>`).join('')}</div><p class="auth-spec-help">${t('This storyboard specifies the complete scroll transformation. The preview demonstrates routing and section reveals; it does not implement every storyboard transition.','Storyboard này mô tả toàn bộ phép chuyển đổi khi cuộn. Bản xem trước thể hiện định tuyến và hiện nội dung; chưa triển khai mọi chuyển cảnh trong storyboard.')}</p></section><section class="auth-design-section"><h2>${t('Responsive, not simply smaller.','Thích ứng, không chỉ thu nhỏ.')}</h2><div class="auth-responsive-grid">${[['1440',t('Two-column marketing, spacious sidebar dashboard.','Marketing hai cột, trang quản trị có thanh bên rộng.')],['1280',t('Smaller gutters; preserve hero and console hierarchy.','Giảm lề; giữ thứ bậc hero và console.')],['768',t('Stack the hero. Reflow metrics. Navigation becomes a drawer.','Xếp dọc hero. Sắp lại chỉ số. Điều hướng chuyển thành ngăn mở.')],['390',t('Four-node route, usable console input, compact player rows.','Luồng bốn nút, ô nhập console dễ dùng, hàng người chơi gọn.')]].map(p=>`<article><div class="auth-breakpoint">${p[0]}<small>px</small></div><p>${p[1]}</p></article>`).join('')}</div></section>${specimens(state,api)}<footer class="auth-design-footer"><a class="button secondary" href="#/states" data-auth-route="/states">${t('Explore product states','Xem trạng thái sản phẩm')}${api.icon('arrow',18)}</a><a class="button ghost" href="#/" data-auth-route="/">${t('Back to Sune','Quay lại Sune')}</a></footer></main></div>`;
   }
   function bind(root, state, api) {
-    const t=api.t;
-    root.querySelectorAll('[data-auth-route]').forEach(el=>el.addEventListener('click',ev=>{ev.preventDefault();ui.resetSent=false;api.navigate(el.dataset.authRoute);}));
-    root.querySelectorAll('[data-auth-lang]').forEach(el=>el.addEventListener('click',()=>api.setLang(el.dataset.authLang)));
-    root.querySelectorAll('[data-auth-theme]').forEach(el=>el.addEventListener('change',()=>api.setTheme(el.value)));
-    const passwordToggle=root.querySelector('[data-auth-password]');
-    if(passwordToggle)passwordToggle.addEventListener('click',()=>{const input=root.querySelector('[name="password"]');const visible=input.type==='password';input.type=visible?'text':'password';passwordToggle.setAttribute('aria-pressed',String(visible));passwordToggle.setAttribute('aria-label',visible?t('Hide password','Ẩn mật khẩu'):t('Show password','Hiện mật khẩu'));});
-    const form=root.querySelector('[data-auth-form]');
-    if(form)form.addEventListener('submit',ev=>{
-      ev.preventDefault();const error=form.querySelector('.auth-error');error.textContent='';form.querySelectorAll('[aria-invalid]').forEach(el=>el.removeAttribute('aria-invalid'));
-      const email=form.querySelector('[name="email"]');let invalid=null,message='';
-      for(const input of form.querySelectorAll('input[required]')){if(input.type==='checkbox'&&!input.checked){invalid=input;message=t('Please confirm that this is a demo workspace.','Vui lòng xác nhận đây là không gian minh họa.');break;}if(input.type!=='checkbox'&&!input.value.trim()){invalid=input;message=t('Please fill in all required fields.','Vui lòng điền đầy đủ các trường bắt buộc.');break;}}
-      if(!invalid&&!email.validity.valid){invalid=email;message=t('Enter a valid email address.','Nhập địa chỉ email hợp lệ.');}
-      const password=form.querySelector('[name="password"]');if(!invalid&&password&&state.route==='/create'&&password.value.length<8){invalid=password;message=t('Use at least 8 characters for your password.','Mật khẩu cần ít nhất 8 ký tự.');}
-      if(invalid){error.textContent=message;invalid.setAttribute('aria-invalid','true');invalid.focus();return;}
-      const submit=form.querySelector('[type="submit"]');submit.disabled=true;submit.setAttribute('aria-busy','true');submit.textContent=t('Opening preview…','Đang mở bản xem trước…');
-      window.setTimeout(()=>{if(!form.isConnected)return;if(state.route==='/forgot'){ui.resetSent=true;api.rerender();}else{api.toast(t('Demo workspace opened. No account was created.','Đã mở không gian minh họa. Chưa tạo tài khoản thật.'),'success');api.navigate('/dashboard/overview');}},450);
-    });
-    const reset=root.querySelector('[data-auth-reset]');if(reset)reset.addEventListener('click',()=>{ui.resetSent=false;api.rerender();});
-    root.querySelectorAll('[data-auth-state]').forEach(el=>el.addEventListener('click',()=>{const kind=el.dataset.authState;if(kind==='signin')api.navigate('/signin');else if(kind==='console')api.navigate('/dashboard/console');else if(kind==='connect')api.navigate('/dashboard/servers');else if(kind==='access')api.navigate('/dashboard/permissions');else if(kind==='start')api.confirm({title:t('Start Boreal Survival?','Khởi động Boreal Survival?'),body:t('This is a sample offline state. No server command will be sent.','Đây là trạng thái ngoại tuyến minh họa. Không gửi lệnh máy chủ thật.'),confirmLabel:t('Preview start','Xem khởi động'),onConfirm:()=>api.toast(t('Demo start request recorded.','Đã ghi nhận yêu cầu khởi động minh họa.'),'success')});else if(kind==='inspect')api.toast(t('HOST_TIMEOUT: host did not respond. Review connection before retrying.','HOST_TIMEOUT: host chưa phản hồi. Kiểm tra kết nối trước khi thử lại.'),'error');else api.toast(t('Preview updated. Sample data remains available.','Đã cập nhật bản xem trước. Dữ liệu minh họa vẫn sẵn sàng.'),'success');}));
-    root.querySelectorAll('[data-auth-spec]').forEach(el=>el.addEventListener('click',()=>api.toast(t('Demo health check: Online · 19.9 TPS · 3 players.','Kiểm tra minh họa: Trực tuyến · 19.9 TPS · 3 người chơi.'),'success')));
-    root.querySelectorAll('[data-auth-toast]').forEach(el=>el.addEventListener('click',()=>api.toast(t('Permissions updated in this preview.','Đã cập nhật quyền trong bản xem trước.'),'success')));
-    root.querySelectorAll('[data-auth-confirm]').forEach(el=>el.addEventListener('click',()=>api.confirm({title:t('Restart Boreal Survival?','Khởi động lại Boreal Survival?'),body:t('3 players are currently online. Restarting will disconnect Frostbyte, Nova, and RedstoneFox. This preview sends no real command.','Hiện có 3 người chơi trực tuyến. Khởi động lại sẽ ngắt Frostbyte, Nova và RedstoneFox. Bản xem trước không gửi lệnh thật.'),confirmLabel:t('Restart server','Khởi động lại máy chủ'),danger:true,onConfirm:()=>api.toast(t('Demo restart approved. No live server was affected.','Đã phê duyệt khởi động lại minh họa. Không ảnh hưởng máy chủ thật.'),'success')})));
-    root.querySelectorAll('[data-auth-server]').forEach(el=>el.addEventListener('change',()=>api.toast(t('Sample server selected: ','Đã chọn máy chủ mẫu: ')+el.value,'success')));
-    root.querySelectorAll('[data-auth-player-menu]').forEach(el=>{const menu=el.parentElement.querySelector('[data-auth-menu]');el.addEventListener('click',()=>{menu.hidden=!menu.hidden;el.setAttribute('aria-expanded',String(!menu.hidden));if(!menu.hidden)menu.querySelector('button').focus();});menu.addEventListener('keydown',ev=>{if(ev.key==='Escape'){menu.hidden=true;el.setAttribute('aria-expanded','false');el.focus();}});menu.querySelectorAll('[data-auth-player-action]').forEach(action=>action.addEventListener('click',()=>{menu.hidden=true;el.setAttribute('aria-expanded','false');if(['kick','ban'].includes(action.dataset.authPlayerAction)){api.confirm({title:action.dataset.authPlayerAction==='kick'?t('Kick Frostbyte?','Mời Frostbyte ra?'):t('Ban Frostbyte?','Cấm Frostbyte?'),body:t('Administrative action requires explicit approval. This is a demonstration; no player will be affected.','Thao tác quản trị cần phê duyệt rõ ràng. Đây là minh họa; không ảnh hưởng người chơi thật.'),confirmLabel:t('Approve demo action','Phê duyệt minh họa'),danger:true,onConfirm:()=>api.toast(t('Demo action approved.','Đã phê duyệt thao tác minh họa.'),'success')});}else api.toast(action.dataset.authPlayerAction==='message'?t('Demo message composer ready.','Ô soạn tin nhắn minh họa đã sẵn sàng.'):t('Frostbyte · Admin · 2h 14m · 28ms','Frostbyte · Quản trị viên · 2g 14p · 28ms'),'success');}));});
-    const motion=root.querySelector('[data-auth-motion]');if(motion)motion.addEventListener('click',()=>{ui.motionPaused=!ui.motionPaused;api.rerender();});
-    const reduced=root.querySelector('[data-auth-reduced]');if(reduced)reduced.addEventListener('change',()=>{ui.reducedMotion=reduced.checked;api.rerender();});
+    const t = api.t;
+    const route = state.route;
+    const form = root.querySelector('[data-auth-form]');
+    let disposed = false;
+    let completed = false;
+    let pending = false;
+    let submitTimer;
+    const active = () => !disposed && state.route === route && authRoute() === route;
+
+    const captureDraft = () => {
+      if (!form || completed) return;
+      const values = {};
+      form.querySelectorAll('input[name]').forEach(input => { values[input.name] = input.type === 'checkbox' ? input.checked : input.value; });
+      ui.draft = { route, values, passwordVisible: form.querySelector('[name="password"]')?.type === 'text' };
+    };
+    if (form && ui.draft?.route === route) {
+      form.querySelectorAll('input[name]').forEach(input => {
+        if (!(input.name in ui.draft.values)) return;
+        if (input.type === 'checkbox') input.checked = ui.draft.values[input.name];
+        else input.value = ui.draft.values[input.name];
+      });
+      if (ui.draft.passwordVisible) {
+        const password = form.querySelector('[name="password"]');
+        const toggle = form.querySelector('[data-auth-password]');
+        if (password) password.type = 'text';
+        toggle?.setAttribute('aria-pressed', 'true');
+        toggle?.setAttribute('aria-label', t('Hide password','Ẩn mật khẩu'));
+      }
+    } else if (ui.draft?.route !== route) ui.draft = null;
+
+    const submit = event => {
+      if (event.target !== form) return;
+      event.preventDefault();
+      if (!active() || pending) return;
+      const error = form.querySelector('.auth-error');
+      error.textContent = '';
+      form.querySelectorAll('[aria-invalid]').forEach(input => input.removeAttribute('aria-invalid'));
+      const email = form.querySelector('[name="email"]');
+      let invalid = null;
+      let message = '';
+      for (const input of form.querySelectorAll('input[required]')) {
+        if (input.type === 'checkbox' && !input.checked) { invalid = input; message = t('Please confirm that this is a demo workspace.','Vui lòng xác nhận đây là không gian minh họa.'); break; }
+        if (input.type !== 'checkbox' && !input.value.trim()) { invalid = input; message = t('Please fill in all required fields.','Vui lòng điền đầy đủ các trường bắt buộc.'); break; }
+      }
+      if (!invalid && !email.validity.valid) { invalid = email; message = t('Enter a valid email address.','Nhập địa chỉ email hợp lệ.'); }
+      const password = form.querySelector('[name="password"]');
+      if (!invalid && password && route === '/create' && password.value.length < 8) { invalid = password; message = t('Use at least 8 characters for your password.','Mật khẩu cần ít nhất 8 ký tự.'); }
+      if (invalid) { error.textContent = message; invalid.setAttribute('aria-invalid','true'); invalid.focus(); return; }
+      captureDraft();
+      pending = true;
+      const button = form.querySelector('[type="submit"]');
+      button.disabled = true;
+      button.setAttribute('aria-busy','true');
+      button.textContent = t('Opening preview…','Đang mở bản xem trước…');
+      submitTimer = window.setTimeout(() => {
+        submitTimer = null;
+        if (!active() || !form.isConnected) return;
+        completed = true;
+        ui.draft = null;
+        if (route === '/forgot') {
+          ui.resetSent = true;
+          api.rerender();
+          root.querySelector('.auth-reset-success')?.focus({preventScroll:true});
+        } else {
+          if (route === '/create') state.workspaceName = form.querySelector('[name="workspace"]').value.trim();
+          api.toast(t('Demo workspace opened. No account was created.','Đã mở không gian minh họa. Chưa tạo tài khoản thật.'),'success');
+          api.navigate(route === '/create' ? '/connect' : '/dashboard/overview');
+        }
+      }, 450);
+    };
+
+    const input = event => {
+      if (!form?.contains(event.target)) return;
+      if (event.target.hasAttribute('aria-invalid')) {
+        event.target.removeAttribute('aria-invalid');
+        form.querySelector('.auth-error').textContent = '';
+      }
+      captureDraft();
+    };
+
+    const click = event => {
+      if (!active()) return;
+      let target = event.target.closest('[data-auth-route]');
+      if (target) { event.preventDefault(); if (target.dataset.authRoute !== route) { ui.draft = null; ui.resetSent = false; } api.navigate(target.dataset.authRoute); return; }
+      target = event.target.closest('[data-auth-lang]');
+      if (target) { api.setLang(target.dataset.authLang); return; }
+      target = event.target.closest('[data-auth-password]');
+      if (target) {
+        const password = form.querySelector('[name="password"]');
+        const visible = password.type === 'password';
+        password.type = visible ? 'text' : 'password';
+        target.setAttribute('aria-pressed', String(visible));
+        target.setAttribute('aria-label', visible ? t('Hide password','Ẩn mật khẩu') : t('Show password','Hiện mật khẩu'));
+        captureDraft(); return;
+      }
+      if (event.target.closest('[data-auth-reset]')) { ui.resetSent = false; ui.draft = null; api.rerender(); root.querySelector('#auth-email')?.focus({preventScroll:true}); return; }
+      target = event.target.closest('[data-auth-state]');
+      if (target) {
+        const kind = target.dataset.authState;
+        const destinations = {signin:'/signin',console:'/dashboard/console',connect:'/connect',retry:'/connect',reconnect:'/docs/connect',access:'/dashboard/permissions',inspect:'/docs/troubleshooting'};
+        if (destinations[kind]) api.navigate(destinations[kind]);
+        else if (kind === 'start') api.confirm({title:t('Start Boreal Survival?','Khởi động Boreal Survival?'),body:t('This is a sample offline state. No server command will be sent.','Đây là trạng thái ngoại tuyến minh họa. Không gửi lệnh máy chủ thật.'),confirmLabel:t('Preview start','Xem khởi động'),onConfirm:() => { if (active()) api.toast(t('Demo start request recorded.','Đã ghi nhận yêu cầu khởi động minh họa.'),'success'); }});
+        else if (kind === 'refresh') api.toast(t('Sample player list refreshed. No live server was contacted.','Đã làm mới danh sách người chơi mẫu. Chưa liên hệ máy chủ thật.'),'success');
+        return;
+      }
+      if (event.target.closest('[data-auth-spec]')) { api.toast(t('Demo health check: Online · 19.9 TPS · 3 players.','Kiểm tra minh họa: Trực tuyến · 19.9 TPS · 3 người chơi.'),'success'); return; }
+      if (event.target.closest('[data-auth-toast]')) { api.toast(t('Permissions updated in this preview.','Đã cập nhật quyền trong bản xem trước.'),'success'); return; }
+      if (event.target.closest('[data-auth-confirm]')) { api.confirm({title:t('Restart Boreal Survival?','Khởi động lại Boreal Survival?'),body:t('3 players are currently online. Restarting will disconnect Frostbyte, Nova, and RedstoneFox. This preview sends no real command.','Hiện có 3 người chơi trực tuyến. Khởi động lại sẽ ngắt Frostbyte, Nova và RedstoneFox. Bản xem trước không gửi lệnh thật.'),confirmLabel:t('Restart server','Khởi động lại máy chủ'),danger:true,onConfirm:() => { if (active()) api.toast(t('Demo restart approved. No live server was affected.','Đã phê duyệt khởi động lại minh họa. Không ảnh hưởng máy chủ thật.'),'success'); }}); return; }
+      target = event.target.closest('[data-auth-player-menu]');
+      if (target) { const menu = target.parentElement.querySelector('[data-auth-menu]'); menu.hidden = !menu.hidden; target.setAttribute('aria-expanded',String(!menu.hidden)); if (!menu.hidden) menu.querySelector('button').focus(); return; }
+      target = event.target.closest('[data-auth-player-action]');
+      if (target) {
+        const wrap = target.closest('.auth-menu-wrap');
+        wrap.querySelector('[data-auth-menu]').hidden = true;
+        wrap.querySelector('[data-auth-player-menu]').setAttribute('aria-expanded','false');
+        const kind = target.dataset.authPlayerAction;
+        if (['kick','ban'].includes(kind)) api.confirm({title:kind === 'kick' ? t('Kick Frostbyte?','Mời Frostbyte ra?') : t('Ban Frostbyte?','Cấm Frostbyte?'),body:t('Administrative action requires explicit approval. This is a demonstration; no player will be affected.','Thao tác quản trị cần phê duyệt rõ ràng. Đây là minh họa; không ảnh hưởng người chơi thật.'),confirmLabel:t('Approve demo action','Phê duyệt minh họa'),danger:true,onConfirm:() => { if (active()) api.toast(t('Demo action approved.','Đã phê duyệt thao tác minh họa.'),'success'); }});
+        else api.toast(kind === 'message' ? t('Demo message composer ready.','Ô soạn tin nhắn minh họa đã sẵn sàng.') : t('Frostbyte · Admin · 2h 14m · 28ms','Frostbyte · Quản trị viên · 2g 14p · 28ms'),'success');
+        return;
+      }
+      if (event.target.closest('[data-auth-motion]')) { ui.motionPaused = !ui.motionPaused; api.rerender(); }
+    };
+    const change = event => {
+      if (!active()) return;
+      if (event.target.matches('[data-auth-theme]')) { api.setTheme(event.target.value); return; }
+      if (event.target.matches('[data-auth-server]')) { api.toast(t('Sample server selected: ','Đã chọn máy chủ mẫu: ') + event.target.value,'success'); return; }
+      if (event.target.matches('[data-auth-reduced]')) { ui.reducedMotion = event.target.checked; api.rerender(); }
+      else input(event);
+    };
+    const key = event => {
+      if (event.key !== 'Escape') return;
+      const menu = event.target.closest('[data-auth-menu]');
+      if (menu && !menu.hidden) {
+        menu.hidden = true;
+        const toggle = menu.parentElement.querySelector('[data-auth-player-menu]');
+        toggle.setAttribute('aria-expanded','false'); toggle.focus();
+      }
+    };
+    root.addEventListener('click', click);
+    root.addEventListener('change', change);
+    root.addEventListener('input', input);
+    root.addEventListener('keydown', key);
+    root.addEventListener('submit', submit);
+    return () => {
+      disposed = true;
+      if (submitTimer) window.clearTimeout(submitTimer);
+      if (authRoute() === route && !completed) captureDraft();
+      else { ui.draft = null; if (authRoute() !== route) ui.resetSent = false; }
+      root.removeEventListener('click', click);
+      root.removeEventListener('change', change);
+      root.removeEventListener('input', input);
+      root.removeEventListener('keydown', key);
+      root.removeEventListener('submit', submit);
+    };
   }
   window.SuneAuth={render:(state,api)=>state.route==='/states'?states(state,api):state.route==='/design'?design(state,api):auth(state,api),bind};
 }());
