@@ -23,6 +23,7 @@ See the [website documentation](sune-preview/README.md) for routes and playlist 
 ## Current scope
 
 - Anime landing page with three selectable hero scenes.
+- Subtle hero motion, a replayable MCP diagram and a guided maintenance demo with manual approval.
 - Minecraft administration dashboard and companion interactions using demo data.
 - Sign-in, registration and recovery interface previews.
 - English/Vietnamese and light/dark/system preferences.

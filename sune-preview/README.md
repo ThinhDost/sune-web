@@ -41,10 +41,20 @@ To update the bundled playlist on Windows:
 
 You can supply another source directory to copy tracks into `assets/music/`. Without an explicit source, the script uses the workspace's sibling `music/` directory when present, otherwise the bundled tracks. Reload the page after syncing. Supported extensions are MP3, M4A, OGG, WAV and FLAC; playback depends on browser codec support.
 
+## Living motion
+
+The hero includes a gentle mascot float, aura and sparse particles. Use the visual motion button to pause or resume effects; this preference persists and does not affect music. Hero effects pause outside the viewport or while the tab is hidden.
+
+Below the hero, try the guided maintenance scenario. It reads a fixed sample snapshot (19.9 TPS, three players), proposes `save-all`, and waits for your approval or cancellation. Approval shows a simulated result and audit. Nothing is sent to a server, and the dashboard's sample data is unchanged. Progress survives language, theme and hero scene changes; timers pause outside the viewport or in a hidden tab.
+
+The MCP diagram plays one request/response journey when visible, then stays on the result. Use Replay flow to repeat it. With the operating system's reduced-motion preference enabled, the diagram is static and the guided scenario advances directly to approval, then to the result after approval.
+
 ## Structure
 
 - `app.js`: routing, shared demo data, themes, language, dialogs and notifications.
 - `marketing.js`: landing page and hero scenes.
+- `living-motion.js`, `living-motion.css`: hero effects, motion preference and finite MCP diagram.
+- `living-workflow.js`, `living-workflow.css`: guided maintenance simulation and approval state.
 - `dashboard.js`, `auth.js`: dashboard and account views.
 - `music-player.js`, `music-player.css`: shared audio controls outside the route renderer.
 - `assets/`: local fonts, character cutouts and playlist.
