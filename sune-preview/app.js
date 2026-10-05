@@ -27,7 +27,7 @@
     'log-out':'M9 4H3v16h6M12 12h9M17 8l4 4-4 4',external:'M14 3h7v7M21 3l-10 10M10 3H3v18h18v-7',globe:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M3 12h18M12 3a18 18 0 0 1 0 18 18 18 0 0 1 0-18',mail:'M3 5h18v14H3zM3 5l9 7 9-7',lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0'
   };
   const icon = (name,size=18) => `<svg class="icon" width="${Number(size)}" height="${Number(size)}" style="width:${Number(size)}px;height:${Number(size)}px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name] || paths.server}"/></svg>`;
-  const mark = '<svg class="brand-mark" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17 3 4l10 8h6l10-8-2 13c0 7-5 11-11 11S5 24 5 17Z"/><path d="m8 19 3 2m13-2-3 2m-7 3 2 1 2-1"/></svg>';
+  const mark = '<img class="brand-mark sune-logo" src="assets/brand/logo01.png" alt="" width="1254" height="1254" decoding="async" aria-hidden="true">';
   const escape = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const system = matchMedia('(prefers-color-scheme: dark)');
   let cleanup;

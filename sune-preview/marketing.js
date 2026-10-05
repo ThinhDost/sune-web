@@ -2,10 +2,10 @@
   'use strict';
   let activeScene = 0;
   let activeConnector = 'panel';
-  const foxMark = '<svg class="anime-fox-mark" viewBox="0 0 44 40" fill="none" aria-hidden="true"><path d="M5 27 11 5l10 11M23 16 33 5l7 22M6 28l15 7 17-7M13 23l6 3m12-3-6 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="m19 31 3 3 3-3" stroke="#8DEFFF" stroke-width="2" stroke-linecap="round"/></svg>';
+  const logoMark = '<img class="brand-mark sune-logo" src="assets/brand/logo01.png" alt="" width="1254" height="1254" decoding="async" aria-hidden="true">';
     window.SuneMarketing = {
     render(state, api) {
-      const t = api.t, i = api.icon, mark = api.mark || foxMark;
+      const t = api.t, i = api.icon, mark = api.mark || logoMark;
       const scenes = [
         { key:'health', label:t('Server health','Tình trạng máy chủ'), title:t('Your world.<br>In good hands.','Thế giới của bạn.<br>Sune chăm sóc.'), copy:t('An AI companion for your Minecraft server. Keep playing. Let Sune care for the rest.','Người bạn AI cho máy chủ Minecraft. Bạn cứ chơi, phần còn lại để Sune chăm sóc.'), image:'assets/mascots/fubuki-hero-v2.png', note:t('All good. Your world is ready.','Ổn rồi. Thế giới của bạn đã sẵn sàng.'), status:t('Online · 19.9 TPS · 3 / 50 players','Trực tuyến · 19.9 TPS · 3 / 50 người chơi'), detail:t('Sample health snapshot','Tình trạng mẫu') },
         { key:'modcare', label:t('Mod care','Chăm sóc mod'), title:t('Mod plans.<br>Your approval.','Chăm sóc mod.<br>Bạn phê duyệt.'), copy:t('Plan changes with an assistant. Inspect logs, review your maintenance checklist, and approve administrative actions. This is a workflow preview.','Lên kế hoạch thay đổi cùng trợ lý. Xem nhật ký, kiểm tra danh sách bảo trì và phê duyệt thao tác quản trị. Đây là quy trình minh họa.'), image:'assets/mascots/fubuki-sad.png', note:t('Let’s check before we change.','Kiểm tra trước khi thay đổi nhé.'), status:t('Maintenance plan · Approval required','Kế hoạch bảo trì · Cần phê duyệt'), detail:t('No mods are installed by this preview','Bản xem trước không cài đặt mod') },
