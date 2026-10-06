@@ -5,6 +5,7 @@
       const section = root.querySelector('#console-feature');
       if (!section) return () => {};
       const terminal = section.querySelector('.terminal-window');
+      const showcase = section.querySelector('.console-showcase') || terminal;
       const rows = [...section.querySelectorAll('[data-console-line]')];
       const texts = rows.map(row => row.querySelector('.console-original').textContent);
       const outputs = rows.map(row => row.querySelector('.console-typed'));
@@ -43,9 +44,9 @@
           timeline = gsap.to(cursor, {
             line: rows.length, duration: rows.length, ease: 'none', onUpdate: paint,
             scrollTrigger: {
-              id: 'sune-console-type', trigger: terminal, start: 'top 104px',
+              id: 'sune-console-type', trigger: showcase, start: 'top 104px', refreshPriority: 1,
               end: () => `+=${innerHeight * (mobile.matches ? 1.7 : 1.5)}`,
-              pin: terminal,
+              pin: showcase,
               scrub: .35, anticipatePin: 1, invalidateOnRefresh: true,
               onRefresh: self => { self.animation?.progress(self.progress); paint(); },
               onLeave: self => { self.animation.progress(1); paint(); },

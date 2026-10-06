@@ -10,11 +10,6 @@
     const x = Math.cos(angle) * radius, y = Math.sin(angle) * radius;
     return `<span class="end-fragment" data-x="${x}" data-y="${y}" style="left:${50 + x * 100}%;top:${50 + y * 100}%"></span>`;
   }).join('');
-  const dividerVoxels = () => Array.from({ length: 72 }, (_, n) => {
-    const column = n % 24, row = Math.floor(n / 24);
-    if ((row === 1 && column % 4 === 1) || (row === 2 && column % 3 !== 0)) return '';
-    return `<span class="end-voxel ${column >= 12 ? 'end-voxel-wide' : ''}" data-voxel-row="${row}" style="--voxel-col:${column};--voxel-row:${row}"></span>`;
-  }).join('');
 
   window.SuneEndPortal = {
     // TODO: Replace with final Minecraft End Portal asset. Null uses procedural placeholders.
@@ -22,7 +17,7 @@
     assets: { portalFrameTexture: null, portalSurfaceTexture: null, particleTexture: null, portalNoiseTexture: null },
     render(state, api, destination) {
       const t = api.t;
-      return `<div class="end-divider" aria-hidden="true"><div class="end-divider-lip"></div><div class="end-voxel-field">${dividerVoxels()}</div></div>
+      return `<div class="end-divider" aria-hidden="true">${grid()}<div class="end-divider-origin"></div></div>
         <section id="end-journey" class="end-journey" aria-labelledby="end-title">
           <div class="end-stage">
             <div class="end-scene">
@@ -144,24 +139,14 @@
           const dividerTimeline = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: {
             trigger: divider, start: 'top bottom', end: 'bottom top', scrub: 1
           }});
-          // The hero edge breaks into voxel tiles, drops, then contracts toward the gate.
-          dividerTimeline.to(divider.querySelector('.end-divider-lip'), { scaleY: 0, duration: .3 }, .08);
-          divider.querySelectorAll('.end-voxel').forEach((voxel, index) => {
-            const row = Number(voxel.dataset.voxelRow);
-            dividerTimeline.to(voxel, {
-              y: () => divider.offsetHeight * (.27 + row * .06),
-              rotation: index % 2 ? 8 : -8, duration: .3, ease: 'power1.in'
-            }, .08 + row * .07).to(voxel, {
-              x: () => (divider.clientWidth / 2 - voxel.offsetLeft - voxel.offsetWidth / 2) * .8,
-              y: () => divider.offsetHeight * .85 - voxel.offsetTop,
-              scale: .06, opacity: 0, rotation: 0, duration: .38, ease: 'power2.in'
-            }, .4 + row * .055);
-          });
+          bend(divider.querySelectorAll('path'), dividerTimeline, 0, 1);
+          dividerTimeline.to(divider.querySelector('.end-divider-origin'), { scale: .12, opacity: 0, duration: .5 }, .5);
           gsap.set(gate, { scale: .025, rotationX: mobile.matches ? 8 : 24, opacity: 0 });
           gsap.set(tunnel, { autoAlpha: 0 });
           gsap.set(destination, { autoAlpha: 0, scale: .82, transformOrigin: '50% 0%' });
           timeline = gsap.timeline({ defaults: { ease: 'none' }, onUpdate: sync, scrollTrigger: {
-            id: 'sune-end-journey', trigger: stage, pin: true, start: 'top top',
+            // Rebuilding after pause/resize must refresh this upstream pin first.
+            id: 'sune-end-journey', trigger: stage, pin: true, start: 'top top', refreshPriority: 2,
             end: () => `+=${height * (mobile.matches ? 2.8 : tablet.matches ? 3.5 : 4)}`,
             scrub: 1, anticipatePin: 1, invalidateOnRefresh: true,
             onRefresh: self => { measure(); self.animation?.progress(resizeProgress ?? self.progress); sync(); },

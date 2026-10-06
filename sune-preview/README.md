@@ -49,7 +49,7 @@ You can supply another source directory to copy tracks into `assets/music/`. Wit
 
 ## Living motion
 
-Immediately after the hero, a 220px Voxel Dissolve divider breaks the existing navy edge into blocks that drop, shrink and converge toward the End origin (170px on phones). Fifty deterministic tiles are used on desktop; phones show twenty-five. The hero background stays unchanged. A pinned near-black scene holds a giant Geist Sune wordmark before a square twelve-block Minecraft End Portal materializes. The two central letters are consumed before the outer letters, voxel fragments and grid contract inward, and the frame expands past every viewport corner. A short canvas void passage exits directly into the existing ecosystem strip, benefits and maintenance workflow. Those sections are rendered once inside the pinned stage and remain in normal flow at release; no arrival section or content clone is added.
+Immediately after the hero, the original technical grid divider blends the navy field into the End void (220px desktop, 170px phones). Its grid bends toward the origin as the page scrolls. The hero background stays unchanged. A pinned near-black scene holds a giant Geist Sune wordmark before a square twelve-block Minecraft End Portal materializes. The two central letters are consumed before the outer letters, voxel fragments and grid contract inward, and the frame expands past every viewport corner. A short canvas void passage exits directly into the existing ecosystem strip, benefits and maintenance workflow. Those sections are rendered once inside the pinned stage and remain in normal flow at release; no arrival section or content clone is added.
 
 GSAP ScrollTrigger uses native scrolling, a one-second scrub and approximately 400vh of travel on desktop, 350vh on tablet and 280vh on phones, plus the divider. Scrolling backward reverses the timeline. The opening scale uses the viewport diagonal with a safety margin. Mobile reduces particle and fragment counts. Canvas stars have three depth/speed groups and redraw on timeline updates and resize rather than a separate endless animation loop. Pin spacing, contexts, resize handlers and observers are disposed on route changes. Reload uses native scroll restoration; breakpoint changes preserve the current phase after the existing motion modules finish refreshing.
 
@@ -61,7 +61,13 @@ The original CSS frame and canvas starfield are replaceable placeholders. See `a
 
 Section 02 pins the console below the navigation while GSAP ScrollTrigger types its seven sample log lines sequentially. Native scroll controls typing and reverse scroll rewinds it. The transcript reserves its full dimensions to prevent layout jumps. Screen readers receive the complete original transcript without character-by-character announcements. Reduced motion, visual pause, missing GSAP or a viewport too short for the terminal displays the full transcript in normal flow.
 
-BMO appears only after the End Portal releases the actual destination, then stays on the right through the footer. Its brief EN/VI summaries follow the section being read. The supplied smiling artwork is retained in `assets/companions/bmo-smile.jpg` and displayed through a circular CSS mask that preserves both eyes and the mouth. BMO floats gently, holds still on hover/focus, supports collapsing and reopening its speech, and temporarily hides while the music panel or mobile navigation is open. The guide remains usable without animation; all triggers, tweens and listeners are cleaned up on navigation. Summaries are authored locally and do not call an AI service.
+BMO appears only after the End Portal releases the actual destination, then stays on the right through the footer. Its brief EN/VI summaries follow the section being read.
+
+At desktop widths of 900px and above, a reserved rail places BMO immediately to the right of Boreal Survival / Console while the whole showcase is pinned. Its diameter is half the console height; elsewhere it follows the viewport at 144px, with an 88px phone/tablet layout.
+
+`bmo-sphere.js` renders a procedural WebGL sphere with surface lighting and the supplied `assets/companions/bmo-smile.jpg` as its face texture. GSAP quickTo smoothly rotates the whole face/body in yaw, pitch and roll toward the pointer, with a smaller independent eye glance. A GLB model is not required for this spherical form. When WebGL is unavailable or its context is lost, the original face remains visible through a shaded circular CSS fallback.
+
+BMO floats gently, holds its floating motion on hover/focus, suspends rendering while hidden, supports collapsing and reopening its speech, and temporarily hides while the music panel or mobile navigation is open. The guide remains usable without animation; all triggers, tweens and listeners are cleaned up on navigation. Summaries are authored locally and do not call an AI service.
 
 The portal sits behind the Sune wordmark. Letters stretch slightly, accelerate toward the opening, shrink and fade at its center; camera entry starts after the final letter is consumed. The hero mascot note retains its original tilted italic lettering without a background panel.
 
@@ -79,7 +85,7 @@ The landing page's TPS chart drifts slowly from right to left, with its grid and
 
 - `app.js`: routing, shared demo data, themes, language, dialogs and notifications.
 - `flat-ui.css`, `flat-motion.js`: shared flat styling, GSAP entrances and control feedback.
-- `end-portal.js`, `end-portal.css`: voxel divider, reversible scroll journey and static fallback.
+- `end-portal.js`, `end-portal.css`: technical grid divider, reversible scroll journey and static fallback.
 - `icons.js`, `assets/icons/phosphor/`: locally bundled official Phosphor Bold icon library.
 - `public-shell.js`, `public-shell.css`: shared navigation, mobile menu, footer and 404 page.
 - `connect.js`, `connect.css`: four-step simulated host setup, connection outcomes and permission review.
