@@ -49,6 +49,10 @@ You can supply another source directory to copy tracks into `assets/music/`. Wit
 
 ## Living motion
 
+Immediately after the hero, an original voxel divider leads into the End Portal journey. A large centered Sune wordmark gives way to a twelve-block frame and star surface; GSAP ScrollTrigger scrubs the expansion, inward star travel and exit frame as the user scrolls. The scene uses native CSS sticky positioning in a 340svh section on desktop, 290svh on phones, then continues to the existing product sections. The navbar fades away inside the tunnel and returns at arrival; the skip control stays available. Scrolling backwards reverses the journey. “Skip journey” jumps to the next content and moves keyboard focus there.
+
+The scenery uses original CSS and a deterministic canvas star field, with no game texture downloads or extra rendering library. Canvas resolution is capped and it redraws with scroll progress/resize rather than an independent animation loop. The flat blue palette leads into teal/stone tones and back to the product background. Reduced motion, visual pause or missing GSAP produces a compact static composition. Scoped animation contexts, resize observers and event listeners are cleaned up on route changes.
+
 The hero includes a gentle mascot float. The flat visual treatment hides the previous aura and particle layers. Use the visual motion button to pause or resume effects; this preference persists and does not affect music. Hero effects pause outside the viewport or while the tab is hidden.
 
 Below the hero, a GSAP walkthrough starts automatically when its detail area enters the viewport. It reads a sample snapshot (19.9 TPS, three players), proposes `save-all`, illustrates an example owner's approval, simulates a save and reviews the audit. Counters, a continuous progress rail and brief content transitions accompany the five stages. Autoplay never records actual user approval. Choose “Try it yourself” to restart in manual mode, which waits for your approval or cancellation. Replay demo restarts autoplay. Nothing is sent to a server, and the dashboard's sample data is unchanged. Phase and progress survive language, theme and hero scene changes; playback pauses outside the viewport, in a hidden tab or when visual motion is paused.
@@ -63,6 +67,7 @@ The landing page's TPS chart drifts slowly from right to left, with its grid and
 
 - `app.js`: routing, shared demo data, themes, language, dialogs and notifications.
 - `flat-ui.css`, `flat-motion.js`: shared flat styling, GSAP entrances and control feedback.
+- `end-portal.js`, `end-portal.css`: voxel divider, reversible scroll journey and static fallback.
 - `icons.js`, `assets/icons/phosphor/`: locally bundled official Phosphor Bold icon library.
 - `public-shell.js`, `public-shell.css`: shared navigation, mobile menu, footer and 404 page.
 - `connect.js`, `connect.css`: four-step simulated host setup, connection outcomes and permission review.

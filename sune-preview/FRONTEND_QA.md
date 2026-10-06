@@ -63,3 +63,13 @@ The solid-background contrast audit checked 1,492 text samples across ten routes
 All 12 GSAP integration checks and four targeted checks passed against the updated preview: automatic five-stage demo, manual approval/cancellation, sample counters, native scroll effects, keyboard reveals, pause/reduced motion, route cleanup, audio persistence, morph reversal, focus restoration and 360px player containment. The counter test waits for its actual animation to begin rather than assuming a fixed delay after scrolling. The mobile pill menu opens and closes with Escape. Changed JavaScript files passed syntax checks.
 
 The preview for this review runs on port 4174 because the existing 4173 service was serving an earlier copy. No production deployment or new performance/FPS measurements were performed. Safari/Firefox and physical-device testing remain outstanding.
+
+## End Portal scroll journey — 2026-10-06
+
+The section follows the hero and includes a stepped voxel divider, centered Sune wordmark, original twelve-block End-inspired frame, star tunnel and an exit frame. ScrollTrigger scrubs transforms/opacity while CSS sticky retains the scene. Native scrolling and existing product anchor navigation remain available; a focusable skip link lands below the journey with room for the floating navbar.
+
+Headless Chrome checks passed for entry/growth, wordmark fade, fullscreen tunnel, exit/arrival and reverse scrolling; light/dark, EN/VI, 1440×900 desktop and 390×844 mobile were exercised. Stage position and horizontal containment were checked at each sampled scroll phase. The navbar hides inside the tunnel and returns at arrival. Skip changes focus to the following content. Reduced motion uses a compact static scene; pause/resume creates/removes the journey trigger and navigation disposes it. No JavaScript or HTTP errors occurred in the final journey run. Desktop and mobile frames, including the static divider, were visually inspected.
+
+The existing 12 GSAP integration checks and 200 route/layout cases passed again after the journey was added. The 200 cases cover five viewport widths, both languages and both themes. The later navbar fade also passed the journey checks and targeted navigation checks.
+
+Initial QA attempts encountered local memory exhaustion while Chrome/the preview server loaded resources. The completed run used a single-process headless renderer to reduce QA resource usage. No browser/FPS or physical-device performance guarantee is claimed.

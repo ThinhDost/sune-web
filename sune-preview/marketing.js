@@ -50,7 +50,8 @@
         <header class="public-header"><nav class="public-nav wrap" aria-label="${t('Main navigation','Điều hướng chính')}"><a class="brand" href="#/">${mark}Sune</a><div class="public-nav-links"><a href="#architecture">${t('Product','Sản phẩm')}</a><a href="#console-feature">${t('Features','Tính năng')}</a><a href="#/connect">${t('Connect','Kết nối')}</a><a href="#/docs">${t('Docs','Tài liệu')}</a><a href="#/pricing">${t('Pricing','Chi phí')}</a></div><div class="nav-controls">${controls}<a class="button ghost sign-in-link" href="#/signin">${t('Sign In','Đăng nhập')}</a><a class="button secondary anime-nav-demo" href="#/dashboard/overview">${t('Open demo','Mở demo')}</a><button class="icon-button mobile-menu" data-menu aria-expanded="false" aria-label="${t('Open navigation','Mở điều hướng')}">${i('menu')}</button></div></nav><div class="mobile-nav-panel" hidden><a href="#architecture">${t('Product','Sản phẩm')}</a><a href="#console-feature">${t('Features','Tính năng')}</a><a href="#/docs">${t('Docs','Tài liệu')}</a><a href="#/connect">${t('Connect','Kết nối')}</a><a href="#/pricing">${t('Pricing','Chi phí')}</a><a href="#/signin">${t('Sign In','Đăng nhập')}</a><a href="#/create">${t('Create demo','Tạo bản mẫu')}</a></div></header>
         <main id="main-content" tabindex="-1">
           ${hero}
-          <div class="ecosystem"><div class="wrap ecosystem-inner"><span>${t('One connection. A clearer way to operate.','Một kết nối. Vận hành rõ ràng hơn.')}</span><div class="ecosystem-items"><span>${i('zap')}MCP clients</span><span>${i('shield')}Host adapters</span><span>${i('server')}Minecraft servers</span></div></div></div>
+          ${window.SuneEndPortal.render(state, api)}
+          <div id="sune-after-portal" class="ecosystem" tabindex="-1"><div class="wrap ecosystem-inner"><span>${t('One connection. A clearer way to operate.','Một kết nối. Vận hành rõ ràng hơn.')}</span><div class="ecosystem-items"><span>${i('zap')}MCP clients</span><span>${i('shield')}Host adapters</span><span>${i('server')}Minecraft servers</span></div></div></div>
           <section class="value-summary" aria-label="${t('Why choose Sune','Vì sao chọn Sune')}"><div class="wrap value-summary-inner">${[
             ['server',t('Keep your host','Giữ host của bạn'),t('Explore VPS, panel and console connection paths.','Khám phá cách kết nối VPS, panel và console.'),'/integrations'],
             ['shield',t('Set clear boundaries','Đặt ranh giới rõ ràng'),t('Read checks first. Approve changes before they run.','Kiểm tra trước. Phê duyệt trước khi thay đổi.'),'/docs/permissions'],
@@ -86,6 +87,7 @@
     bind(root, state, api) {
       const cleanups = [];
       cleanups.push(window.SuneMotion.bind(root, state, api));
+      cleanups.push(window.SuneEndPortal.bind(root, state));
       const trendCleanup = window.SuneTrend?.bind(root, state, api);
       if (trendCleanup) cleanups.push(trendCleanup);
       cleanups.push(window.SuneWorkflow.bind(root, state, api));
