@@ -1,0 +1,31 @@
+.console-command{position:relative;min-width:0}
+.console-typed{display:none}
+.console-scroll-ready .console-original{opacity:0}
+.console-scroll-ready .console-typed{display:block;position:absolute;inset:0 auto auto 0;white-space:inherit}
+.console-scroll-ready .is-typing .console-typed::after{content:'';display:inline-block;width:2px;height:1em;background:var(--action);margin-left:3px;vertical-align:-.1em}
+.console-scroll-progress{font:11px/1.5 var(--mono);color:var(--muted);white-space:nowrap}
+.console-bottom-copy{display:flex;flex-wrap:wrap;gap:16px}
+
+.bmo-guide{position:fixed;right:22px;bottom:112px;z-index:60;color:var(--ink);font-family:var(--sans);isolation:isolate}
+.bmo-guide[hidden],.bmo-speech[hidden]{display:none!important}
+.bmo-avatar-button{position:relative;width:84px;height:84px;border:3px solid #7ec9af;border-radius:50%;padding:0;background:#d8f8d0;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 7px 24px #061a2426;cursor:pointer}
+.bmo-avatar-button img{display:block;width:118%;height:auto;max-width:none;flex-shrink:0;clip-path:inset(0 0 1% 0)}
+.bmo-avatar-button:hover{border-color:#3b9c86}.bmo-avatar-button:focus-visible{outline:3px solid var(--action);outline-offset:5px}
+.bmo-name{display:block;text-align:center;font:750 11px/1.6 var(--sans);letter-spacing:.1em;color:var(--ink);margin-top:8px}
+.bmo-speech{position:absolute;right:104px;bottom:28px;width:250px;padding:16px 18px;border:1px solid var(--border);border-radius:20px 20px 5px 20px;background:var(--surface);box-shadow:0 9px 28px #061a2414}
+.bmo-speech::after{content:'';position:absolute;right:-7px;bottom:15px;width:12px;height:12px;background:var(--surface);border-top:1px solid var(--border);border-right:1px solid var(--border);transform:rotate(45deg)}
+.bmo-speech-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px}
+.bmo-speech-top strong{color:var(--online);font-size:12px}.bmo-section-name{font:10px/1.5 var(--mono);color:var(--muted);text-align:right}
+.bmo-message{font-size:14px;line-height:1.6;margin:0;color:var(--ink);text-wrap:pretty}
+.bmo-collapse{display:block;margin-top:12px;padding:4px 0;border:0;background:transparent;color:var(--muted);font:500 11px var(--sans);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.bmo-collapse:hover{color:var(--action)}.bmo-collapse:focus-visible{outline:2px solid var(--action);outline-offset:3px}
+body:has(.music-panel:not([hidden])) .bmo-guide,#app:has(.mobile-nav-panel:not([hidden])) .bmo-guide{visibility:hidden!important;pointer-events:none}
+@media(max-width:600px){
+  :root #app #console-feature .terminal-logs{font-size:11px;line-height:1.8;padding:20px 14px;overflow-x:hidden}
+  #console-feature .log-row{display:grid;grid-template-columns:57px 32px minmax(0,1fr);gap:7px;white-space:normal;margin-bottom:8px}
+  #console-feature .console-command{white-space:pre-wrap;overflow-wrap:anywhere}
+  .console-scroll-ready .console-typed{inset:0;width:100%}
+  .bmo-guide{right:14px;bottom:84px}.bmo-avatar-button{width:60px;height:60px;border-width:2px}.bmo-name{font-size:10px;margin-top:4px}
+  .bmo-speech{right:0;bottom:86px;width:min(250px,calc(100vw - 40px));padding:14px 16px;border-radius:18px}
+  .bmo-speech::after{right:23px;bottom:-7px;transform:rotate(135deg)}.bmo-message{font-size:13px}
+}
