@@ -97,3 +97,9 @@ Public Chrome checks passed for desktop/mobile startup, portal/skip, hash routes
 Cloudflare Pages initially returned 200 for Range requests, which prevented reliable seeking. A route-scoped Pages audio worker now streams partial responses for the bundled music only. Eleven dependency-free cases passed for chunk boundaries, open/suffix/multipart/invalid ranges, validators, GET and HEAD. Public beginning/middle/suffix requests returned 206 and 1024 bytes; an out-of-range request returned 416. Browser playback succeeded and seeking to 50% reached 181 seconds in a 362-second track without a media error. The worker routes only /assets/music/*; other assets remain static.
 
 Cloudflare OAuth credentials remain in Wrangler's local store, outside Git and the release. Automatic GitHub deployment and custom domains are not configured. Redeploy instructions and Node audio checks are in DEPLOY_CLOUDFLARE.md.
+
+## Portal layering and hero note correction — 2026-10-06
+
+The wordmark now appears in front of the portal throughout materialization and consumption. Each letter briefly stretches, accelerates toward the same opening center, contracts and fades only at the end of the pull. Central letters finish first; camera entry begins at 66% after the outer letters finish. The mascot note uses its original tilted italic style with a transparent background, restored by removing the flat UI override.
+
+Desktop (1440×900) and mobile (390×844) browser checks passed for readable foreground letters, decreasing letter distance/scale during consumption, all letters disappearing before camera entry, reverse scrolling, skip focus, reduced-motion access and route cleanup. Hero and intermediate portal screenshots were inspected. No unexpected JavaScript or HTTP errors occurred. JavaScript syntax and Git whitespace checks passed.

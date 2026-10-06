@@ -6,11 +6,12 @@
 /* The destination remains ONE normal-flow DOM subtree. Pin spacing is owned by GSAP. */
 .end-stage{position:relative;min-height:100svh;background:var(--bg);isolation:isolate}
 .end-scene{position:relative;height:560px;min-height:440px;overflow:clip;background:#060d12;color:#edf5f6;isolation:isolate;display:grid;place-items:center}
-.end-stage-grid{position:absolute;inset:0;pointer-events:none;transform-origin:center}
+.end-stage-grid{position:absolute;inset:0;z-index:0;pointer-events:none;transform-origin:center}
 .end-stage-grid .end-data-grid{opacity:.14}
-:root #app #end-title{position:relative;z-index:2;display:flex;font:750 clamp(100px,27vw,440px)/1 var(--sans);letter-spacing:-.085em;margin:0;text-wrap:nowrap;transform-origin:center}
+:root #app #end-title{position:relative;z-index:3;display:flex;font:750 clamp(100px,27vw,440px)/1 var(--sans);letter-spacing:-.085em;margin:0;text-wrap:nowrap;transform-origin:center}
 .end-letter{display:block;position:relative;transform-origin:center;letter-spacing:inherit}
-.end-gate-position{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;perspective:1200px;z-index:4}
+/* The opening sits behind the word; letters converge into it before camera entry. */
+.end-gate-position{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;perspective:1200px;z-index:1}
 .end-gate{position:relative;width:clamp(250px,26vw,380px);aspect-ratio:1;transform-origin:center;opacity:0;transform-style:preserve-3d}
 .end-portal-core{position:absolute;inset:20%;background:#04090c;overflow:hidden}
 .end-core-stars{width:100%;height:100%;image-rendering:pixelated;display:block}
@@ -24,7 +25,7 @@
 .end-block-3{right:0;top:20%}.end-block-4{right:0;top:40%}.end-block-5{right:0;top:60%}
 .end-block-6{left:60%;bottom:0}.end-block-7{left:40%;bottom:0}.end-block-8{left:20%;bottom:0}
 .end-block-9{left:0;top:60%}.end-block-10{left:0;top:40%}.end-block-11{left:0;top:20%}
-.end-fragments{position:absolute;inset:0;pointer-events:none;z-index:3}
+.end-fragments{position:absolute;inset:0;pointer-events:none;z-index:2}
 .end-fragment{position:absolute;width:5px;height:5px;background:#96b7be;opacity:.45}
 .end-fragment:nth-child(3n){width:9px;height:9px;background:#739b87}
 .end-fragment:nth-child(4n){width:3px;height:3px;background:#d7eaf2}

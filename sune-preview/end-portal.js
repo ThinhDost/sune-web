@@ -103,7 +103,7 @@
         }
         const p = timeline?.progress() || 0;
         camera.progress = p;
-        section.dataset.endPhase = p < .12 ? 'divider' : p < .25 ? 'anticipation' : p < .42 ? 'materialization' : p < .62 ? 'consumption' : p < .78 ? 'suction' : p < .88 ? 'void' : p < .94 ? 'through' : 'exit';
+        section.dataset.endPhase = p < .12 ? 'divider' : p < .25 ? 'anticipation' : p < .42 ? 'materialization' : p < .66 ? 'consumption' : p < .78 ? 'suction' : p < .88 ? 'void' : p < .94 ? 'through' : 'exit';
         revealDestination(p >= .995);
         scene.inert = p >= .995;
         draw();
@@ -162,15 +162,25 @@
             .to(gate, { scale: 1.35, duration: .2, ease: 'power2.in' }, .42)
             .to(surface, { scale: 1.025, duration: .2 }, .42)
             .to(section.querySelector('.end-scroll-cue'), { opacity: 0, duration: .1 }, .35);
-          // D: the two central letters go first; outer letters follow into the same origin.
+          // D: letters stay in front of the gate. Tension, then accelerating inward
+          // travel, makes the word enter the opening instead of being covered by it.
           letters.forEach((letter, index) => {
-            const central = index === 1 || index === 2, start = central ? .42 : .49;
+            const central = index === 1 || index === 2, start = central ? .39 : .44;
+            const duration = central ? .13 : .15;
+            const towardOpening = () => {
+              const title = section.querySelector('#end-title');
+              return title.offsetWidth / 2 - letter.offsetLeft - letter.offsetWidth / 2;
+            };
             timeline.to(letter, {
-              x: () => { const title = section.querySelector('#end-title'); return title.offsetWidth / 2 - letter.offsetLeft - letter.offsetWidth / 2; },
-              y: central ? 10 : -8, scaleX: .06, scaleY: .22,
-              skewX: mobile.matches ? 0 : index < 2 ? -16 : 16,
-              opacity: 0, duration: central ? .14 : .17, ease: 'power2.in'
-            }, start);
+              x: () => towardOpening() * .16, y: 0, scaleX: 1.06, scaleY: .92,
+              skewX: mobile.matches ? 0 : index < 2 ? -6 : 6,
+              duration: .07, ease: 'power1.in'
+            }, start).to(letter, {
+              x: towardOpening, y: 0, scaleX: .015, scaleY: .06, skewX: 0,
+              duration, ease: 'power3.in'
+            }, start + .07).to(letter, {
+              opacity: 0, duration: .035, ease: 'power1.in'
+            }, start + .07 + duration - .035);
           });
           timeline.to(section.querySelector('.end-stage-grid'), { scale: .18, opacity: 0, duration: .32, ease: 'power2.in' }, .36);
           fragments.forEach((fragment, index) => timeline.to(fragment, {
@@ -178,7 +188,7 @@
             scale: .02, rotation: index % 2 ? 35 : -35, opacity: 0, duration: .3, ease: 'power2.in'
           }, .36 + (index % 3) * .025));
           // E / F: the frame passes outside ALL viewport corners before the void takes over.
-          timeline.to(gate, { scale: coverScale, duration: .16, ease: 'power3.in' }, .62)
+          timeline.to(gate, { scale: coverScale, duration: .12, ease: 'power3.in' }, .66)
             .to(tunnel, { autoAlpha: 1, duration: .025 }, .78)
             .to(gate, { opacity: 0, duration: .025 }, .805)
             // G: brief parallax star travel, no vortex or spinning ring.

@@ -57,6 +57,8 @@ The navbar clears the interior and returns during the exit. Skip journey remains
 
 The original CSS frame and canvas starfield are replaceable placeholders. See `assets/sune/portal/README.md` for `portalFrameTexture`, `portalSurfaceTexture`, `particleTexture` and optional noise URLs. Replacing artwork does not require editing the timeline.
 
+The portal sits behind the Sune wordmark. Letters stretch slightly, accelerate toward the opening, shrink and fade at its center; camera entry starts after the final letter is consumed. The hero mascot note retains its original tilted italic lettering without a background panel.
+
 The hero includes a gentle mascot float. The flat visual treatment hides the previous aura and particle layers. Use the visual motion button to pause or resume effects; this preference persists and does not affect music. Hero effects pause outside the viewport or while the tab is hidden.
 
 Below the hero, a GSAP walkthrough starts automatically when its detail area enters the viewport. It reads a sample snapshot (19.9 TPS, three players), proposes `save-all`, illustrates an example owner's approval, simulates a save and reviews the audit. Counters, a continuous progress rail and brief content transitions accompany the five stages. Autoplay never records actual user approval. Choose “Try it yourself” to restart in manual mode, which waits for your approval or cancellation. Replay demo restarts autoplay. Nothing is sent to a server, and the dashboard's sample data is unchanged. Phase and progress survive language, theme and hero scene changes; playback pauses outside the viewport, in a hidden tab or when visual motion is paused.

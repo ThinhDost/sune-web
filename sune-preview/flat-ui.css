@@ -68,7 +68,6 @@ body{font-size:17px;line-height:1.65}
 :root #app .anime-hero .anime-connect:hover{background:#D5EBFF}
 :root #app .anime-hero .anime-demo{background:#193B54;border-color:#65839C;color:#F1F6FC}
 :root #app .anime-mascot{filter:none;animation:none}
-:root #app .anime-handnote{font-family:var(--sans);font-size:15px;font-weight:600;font-style:normal;line-height:1.5;text-shadow:none;transform:none;max-width:190px;color:#E7F4FF;background:#193B54;padding:12px 18px;border-radius:18px}
 :root #app .anime-scene-arrow{background:#193B54;border-color:#65839C;width:48px;height:48px}
 :root #app .anime-scene-arrow[data-anime-prev] .icon{transform:rotate(180deg)}
 :root #app .anime-scene-tab{border-radius:20px;background:#193B54;border-color:#52748E;min-height:96px}
