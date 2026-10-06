@@ -51,3 +51,15 @@ Headless Chrome checks: 12 integration cases and 4 targeted checks passed. Deskt
 - No JavaScript errors or unexpected HTTP failures occurred in the final integration run.
 
 The hidden-tab clock test uses a controlled `document.hidden` getter and a real visibility event. Safari/Firefox, physical mobile devices and sustained FPS measurements were not tested.
+
+## Flat UI, pill navigation and bold icons — 2026-10-06
+
+Flat styling spans landing, connection, documentation, account and dashboard views. The palette uses analogous blue/cyan with cool neutrals, complementary amber attention states and semantic green/red states. Official Phosphor Bold 2.1.1 SVG assets are bundled unchanged as CSS masks with their MIT license. Interface icons use the library; chart/flow SVGs remain data visualizations.
+
+Headless Chrome: 200 layout cases passed across 360/390/768/1280/1440 px, EN/VI and light/dark, covering ten routes. No horizontal overflow, unnamed visible buttons, hand-written `svg.icon` controls, JavaScript errors or HTTP failures occurred. Updated desktop/mobile hero, workflow, music and dashboard screenshots were inspected. Light navigation foregrounds were corrected to remain readable over the hero; mobile artwork receives a stronger contrast overlay.
+
+The solid-background contrast audit checked 1,492 text samples across ten routes in both themes without violations. Background images/gradients, inherited opacity and disabled controls were excluded; this is not a complete WCAG certification.
+
+All 12 GSAP integration checks and four targeted checks passed against the updated preview: automatic five-stage demo, manual approval/cancellation, sample counters, native scroll effects, keyboard reveals, pause/reduced motion, route cleanup, audio persistence, morph reversal, focus restoration and 360px player containment. The counter test waits for its actual animation to begin rather than assuming a fixed delay after scrolling. The mobile pill menu opens and closes with Escape. Changed JavaScript files passed syntax checks.
+
+The preview for this review runs on port 4174 because the existing 4173 service was serving an earlier copy. No production deployment or new performance/FPS measurements were performed. Safari/Firefox and physical-device testing remain outstanding.

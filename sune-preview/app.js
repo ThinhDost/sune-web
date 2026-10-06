@@ -19,14 +19,7 @@
       {id:'archive',name:'Archive Test',online:false,status:'offline',players:[],maxPlayers:10,tps:0,memoryUsed:0,memoryTotal:4,cpu:0,ping:0,uptime:'—',version:'Paper 1.21.4',world:'archive',restart:'—'}
     ]}
   };
-  const paths = {
-    arrow:'M5 12h14M13 6l6 6-6 6',chevron:'m6 9 6 6 6-6',sun:'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4l1.4-1.4M17 7l1.4-1.4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
-    moon:'M20 15.8A8.5 8.5 0 0 1 8.2 4a8.5 8.5 0 1 0 11.8 11.8',system:'M3 4h18v13H3zM8 21h8M12 17v4',menu:'M4 6h16M4 12h16M4 18h16',x:'m6 6 12 12M6 18 18 6',terminal:'M3 4h18v16H3zM7 9l3 3-3 3M13 15h4',server:'M4 3h16v7H4zM4 14h16v7H4zM7 6.5h.1M7 17.5h.1M16 6h2M16 17h2',
-    users:'M15 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0M5 21v-2a7 7 0 0 1 14 0v2M19 4a3 3 0 0 1 0 6M20 14a5 5 0 0 1 3 5',activity:'M3 12h4l3-7 4 14 3-7h4',zap:'m13 2-9 12h7l-1 8 10-13h-7l1-7',shield:'M12 3 3 7v5c0 5 9 9 9 9s9-4 9-9V7l-9-4M8 12l3 3 5-6',history:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2',settings:'M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1 1-3M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
-    plus:'M12 5v14M5 12h14',check:'m5 12 4 4L19 6',copy:'M8 8h13v13H8zM16 8V3H3v13h5',search:'M19 19l-4-4M16 9a7 7 0 1 1-14 0 7 7 0 0 1 14 0',more:'M5 12h.1M12 12h.1M19 12h.1',play:'m8 5 11 7-11 7V5',pause:'M8 5v14M16 5v14',refresh:'M20 7v5h-5M4 17v-5h5M19 12a7 7 0 0 0-12-5M5 12a7 7 0 0 0 12 5',
-    'log-out':'M9 4H3v16h6M12 12h9M17 8l4 4-4 4',external:'M14 3h7v7M21 3l-10 10M10 3H3v18h18v-7',globe:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M3 12h18M12 3a18 18 0 0 1 0 18 18 18 0 0 1 0-18',mail:'M3 5h18v14H3zM3 5l9 7 9-7',lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0'
-  };
-  const icon = (name,size=18) => `<svg class="icon" width="${Number(size)}" height="${Number(size)}" style="width:${Number(size)}px;height:${Number(size)}px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name] || paths.server}"/></svg>`;
+  const icon = (name, size = 20) => window.SuneIcons.render(name, size);
   const mark = '<img class="brand-mark sune-logo" src="assets/brand/logo01-small.png" alt="" width="192" height="192" decoding="async" aria-hidden="true">';
   const escape = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const system = matchMedia('(prefers-color-scheme: dark)');
@@ -35,7 +28,7 @@
     const dark = state.theme === 'dark' || (state.theme === 'system' && system.matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     document.documentElement.lang = state.lang;
-    document.querySelector('meta[name="theme-color"]').content = dark ? '#0E1822' : '#F7FAFC';
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#0C1925' : '#F3F7FB';
     document.querySelector('.skip-link').textContent = state.lang === 'vi' ? 'Đến nội dung chính' : 'Skip to content';
   }
   const api = {
@@ -132,6 +125,8 @@
       });return;
     }
     root.innerHTML=provider.render(state,api);cleanup=provider.bind?.(root,state,api);
+    const pageCleanup=cleanup, flatCleanup=window.SuneFlatMotion?.bind(root,state);
+    cleanup=()=>{pageCleanup?.();flatCleanup?.();};
     root.querySelectorAll('[data-lang]').forEach(el=>el.addEventListener('click',()=>api.setLang(el.dataset.lang)));
     root.querySelectorAll('[data-theme-cycle]').forEach(el=>el.addEventListener('click',()=>{const modes=['light','dark','system'];api.setTheme(modes[(modes.indexOf(state.theme)+1)%3]);}));
     const title=dashboardRoutes.includes(state.route)?api.t('Demo workspace','Không gian mẫu'):state.route==='/connect'?api.t('Connect your server','Kết nối máy chủ'):resourceRoutes.includes(state.route)&&state.route.startsWith('/docs')?api.t('Documentation','Tài liệu'):state.route==='/pricing'?api.t('Pricing','Chi phí'):state.route==='/integrations'?api.t('Connections','Kết nối'):state.route==='/about'?api.t('About Sune','Về Sune'):state.route==='/'?api.t('Your world. In good hands.','Thế giới của bạn. Sune chăm sóc.'):accountRoutes.includes(state.route)?api.t('Account preview','Tài khoản mẫu'):api.t('Page not found','Không tìm thấy trang');

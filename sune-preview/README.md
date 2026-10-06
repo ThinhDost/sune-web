@@ -29,7 +29,13 @@ Open http://127.0.0.1:4173/. The Python preview server supports byte ranges for 
 
 English/Vietnamese and light/dark/system preferences persist in the browser. Server state, commands and companion interactions use local sample data. Authentication forms do not submit credentials or create accounts. MCP setup endpoints are examples.
 
-## Music
+## Flat visual system
+
+The UI uses flat surfaces, a floating pill navigation, rounded panels, bold Geist headings and locally bundled Phosphor Bold icons. Blue and cyan form an analogous palette with cool neutral backgrounds; amber provides a complementary attention color, while green and red retain their success/error meanings. Light and dark modes use separate contrast-adjusted tokens. Official icon assets and their MIT license are retained under `assets/icons/phosphor/`; custom chart and flow SVGs remain data visualizations.
+
+`flat-ui.css` applies the shared styling across landing, account, setup and dashboard views. `flat-motion.js` adds a GSAP hero entrance, subtle button feedback and scroll-linked navigation selection. Existing scroll reveals, automatic sample walkthrough and music morph remain active; reduced motion and the visual pause control suppress decorative transitions. Route cleanup disposes timelines, triggers and listeners.
+
+## Music controls
 
 Open the Music button at the bottom right and press Play or choose a track. The panel surface morphs from the launcher using GSAP; its contents enter separately without stretching. Closing reverses the transition, including rapid repeated clicks. Reduced motion or the visual pause preference makes opening/closing immediate. Playback starts only after interaction. Controls include pause, previous/next, seeking, mute, volume and a looping playlist. Music continues across routes, language, theme and hero scenes. Track, volume and mute preferences persist; a page reload starts paused. Intro voice is not included.
 
@@ -43,7 +49,7 @@ You can supply another source directory to copy tracks into `assets/music/`. Wit
 
 ## Living motion
 
-The hero includes a gentle mascot float, aura and sparse particles. Use the visual motion button to pause or resume effects; this preference persists and does not affect music. Hero effects pause outside the viewport or while the tab is hidden.
+The hero includes a gentle mascot float. The flat visual treatment hides the previous aura and particle layers. Use the visual motion button to pause or resume effects; this preference persists and does not affect music. Hero effects pause outside the viewport or while the tab is hidden.
 
 Below the hero, a GSAP walkthrough starts automatically when its detail area enters the viewport. It reads a sample snapshot (19.9 TPS, three players), proposes `save-all`, illustrates an example owner's approval, simulates a save and reviews the audit. Counters, a continuous progress rail and brief content transitions accompany the five stages. Autoplay never records actual user approval. Choose “Try it yourself” to restart in manual mode, which waits for your approval or cancellation. Replay demo restarts autoplay. Nothing is sent to a server, and the dashboard's sample data is unchanged. Phase and progress survive language, theme and hero scene changes; playback pauses outside the viewport, in a hidden tab or when visual motion is paused.
 
@@ -56,6 +62,8 @@ The landing page's TPS chart drifts slowly from right to left, with its grid and
 ## Structure
 
 - `app.js`: routing, shared demo data, themes, language, dialogs and notifications.
+- `flat-ui.css`, `flat-motion.js`: shared flat styling, GSAP entrances and control feedback.
+- `icons.js`, `assets/icons/phosphor/`: locally bundled official Phosphor Bold icon library.
 - `public-shell.js`, `public-shell.css`: shared navigation, mobile menu, footer and 404 page.
 - `connect.js`, `connect.css`: four-step simulated host setup, connection outcomes and permission review.
 - `resources.js`, `resources.css`: documentation, pricing status, connection paths and project information.
@@ -69,7 +77,7 @@ The landing page's TPS chart drifts slowly from right to left, with its grid and
 - `assets/`: local fonts, character cutouts and playlist.
 - `preview-server.py`: local HTTP preview with range support.
 
-The anime scenery currently uses CSS atmosphere. Geist, Geist Mono and Newsreader serve compressed WOFF variants with unchanged font tables; original TTF files and their SIL Open Font License files are retained under `assets/fonts/`.
+The anime hero uses a flat navy field with masked character artwork. Geist, Geist Mono and Newsreader serve compressed WOFF variants with unchanged font tables; original TTF files and their SIL Open Font License files are retained under `assets/fonts/`. The flat UI uses Geist for display headings.
 
 Dashboard, account, connection and resource modules load on demand with their stylesheets. Loading failures offer a retry and a path home; leaving a loading route prevents its callback from replacing the new page. The landing artwork is discovered early, and audio remains unloaded until playback is requested.
 

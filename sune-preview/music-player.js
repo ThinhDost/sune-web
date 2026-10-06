@@ -12,15 +12,7 @@
   audio.preload = 'none';
   audio.volume = number(read('sune-music-volume', .2), .2, 1);
   audio.muted = read('sune-music-muted', 'false') === 'true';
-  const paths = {
-    music: 'M9 18V5l12-3v13M9 9l12-3M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M21 15a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
-    play: 'm9 5 11 7-11 7V5', pause: 'M8 5v14M16 5v14',
-    next: 'm5 5 10 7-10 7V5M19 5v14', prev: 'm19 5-10 7 10 7V5M5 5v14',
-    volume: 'M11 4 6 8H3v8h3l5 4V4M15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14',
-    mute: 'M11 4 6 8H3v8h3l5 4V4M16 9l6 6M16 15l6-6',
-    close: 'm6 6 12 12M6 18 18 6', check: 'm5 12 4 4L19 6'
-  };
-  const icon = name => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
+  const icon = name => window.SuneIcons.render(name, 22);
   const root = document.createElement('div');
   root.id = 'sune-music';
   root.className = 'sune-music';
@@ -130,12 +122,12 @@
     if (wasHidden) {
       gsap.set(shell, { ...collapsed, transformOrigin: '0 0' });
       gsap.set(panel, { autoAlpha: 0, y: 10 });
-    } else if (shell.hidden) gsap.set(shell, { x: 0, y: 0, scaleX: 1, scaleY: 1, borderRadius: '16px', transformOrigin: '0 0' });
+    } else if (shell.hidden) gsap.set(shell, { x: 0, y: 0, scaleX: 1, scaleY: 1, borderRadius: '24px', transformOrigin: '0 0' });
     shell.hidden = false;
     root.classList.add('music-is-morphing');
     morph = gsap.timeline({ onComplete: finish, defaults: { ease: 'power3.inOut' } });
     if (open) {
-      morph.to(shell, { x: 0, y: 0, scaleX: 1, scaleY: 1, borderRadius: '16px', duration: .6 }, 0)
+      morph.to(shell, { x: 0, y: 0, scaleX: 1, scaleY: 1, borderRadius: '24px', duration: .6 }, 0)
         .to(panel, { autoAlpha: 1, y: 0, duration: .32, ease: 'power2.out' }, .22)
         .call(() => { if (opened && document.activeElement === launcher) $('[data-music-play]').focus({ preventScroll: true }); }, [], .26);
       // Focus without scrolling the page; no playback is initiated by opening.

@@ -197,7 +197,7 @@
           control.querySelector('.living-motion-label').textContent = reduced
             ? t('Reduced motion enabled', 'Đã bật giảm chuyển động')
             : motion.paused ? t('Resume visual motion', 'Bật lại hiệu ứng') : t('Pause visual motion', 'Tạm dừng hiệu ứng');
-          control.querySelector('.living-motion-symbol').textContent = motion.paused || reduced ? '▶' : 'Ⅱ';
+          control.querySelector('.living-motion-symbol').innerHTML = api.icon(motion.paused || reduced ? 'play' : 'pause', 16);
           control.title = t('Visual effects only. Your music keeps playing.', 'Chỉ điều khiển hiệu ứng. Nhạc tiếp tục phát.');
         }
         if (graph && reduced) {
