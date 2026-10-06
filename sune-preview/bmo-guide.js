@@ -1,13 +1,23 @@
 (function () {
   'use strict';
+  const anchors = {
+    '#sune-after-portal': '.ecosystem-inner', '.value-summary': '.value-summary-inner',
+    '#workflow-demo': '.living-workflow-surface', '#architecture': '.anime-routing',
+    '#console-feature': '.terminal-window', '#status-feature': '.status-surface',
+    '#players-feature': '.player-table', '#dashboard-preview': '.product-preview',
+    '#permissions-feature': '.permissions-layout > div:last-child', '#setup': '.config-window',
+    '.closing': '.closing-layout', '.footer': '.footer-grid'
+  };
   window.SuneBMO = {
+    prepare(root) {
+      Object.keys(anchors).forEach(selector => root.querySelector(selector)?.querySelector('.wrap')?.classList.add('bmo-section-wrap'));
+    },
     bind(root, state, api) {
       const portal = root.querySelector('#end-journey');
       const arrival = root.querySelector('#sune-after-portal');
       if (!portal || !arrival) return () => {};
       const t = api.t;
       const terminal = root.querySelector('#console-feature .terminal-window');
-      const slot = root.querySelector('.bmo-console-slot');
       const desktop = matchMedia('(min-width: 900px)');
       const stories = [
         ['#sune-after-portal', t('Welcome', 'Chào bạn'), t('Hi, I’m BMO! We made it through. Let’s see how Sune takes care of your world.', 'Chào bạn, mình là BMO! Qua cổng rồi nè. Cùng xem Sune chăm sóc thế giới của bạn nhé.')],
@@ -22,7 +32,10 @@
         ['#setup', t('07 / Connect', '07 / Kết nối'), t('Choose the connection path for your host. Let’s begin with read-only tools and keep credentials on your host.', 'Chọn cách kết nối phù hợp với host của bạn. Mình bắt đầu chỉ đọc và giữ thông tin truy cập trên host nhé.')],
         ['.closing', t('Your next step', 'Bước tiếp theo'), t('Ready to explore? Try the sample connection guide, or open the docs. I’ll stay right here.', 'Sẵn sàng khám phá chưa? Bạn có thể thử luồng kết nối mẫu hoặc mở tài liệu. Mình vẫn ở đây nè.')],
         ['.footer', t('See you around', 'Hẹn gặp lại'), t('We reached the end! The docs and demo are here whenever you want another look. See you soon!', 'Tới cuối trang rồi! Tài liệu và demo luôn ở đây khi bạn muốn xem thêm. Hẹn gặp lại bạn nhé!')]
-      ].map(([selector, label, message]) => ({ element: root.querySelector(selector), selector, label, message })).filter(story => story.element);
+      ].map(([selector, label, message]) => {
+        const element = root.querySelector(selector);
+        return { element, selector, label, message, anchor: element?.querySelector(anchors[selector]), wrap: element?.querySelector('.wrap') };
+      }).filter(story => story.element && story.anchor);
       const widget = document.createElement('aside');
       widget.className = 'bmo-guide'; widget.hidden = true;
       widget.setAttribute('aria-label', t('BMO section guide', 'BMO hướng dẫn từng phần'));
@@ -36,6 +49,9 @@
       const placement = { x: 0, y: 0, size: 210 };
       const reduced = matchMedia('(prefers-reduced-motion: reduce)');
       let tracker, floatTween, entryTween, messageTween, visible = false, activeCanvas = false, current, disposed = false, frame;
+      let xTo, yTo, placed = false, lastDesktop = desktop.matches;
+      const railGap = 32;
+      const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
       const motion = () => !!window.gsap && !reduced.matches && !state.livingMotion?.paused && !document.hidden;
       function collapse(value) {
         state.bmoCollapsed = value; speech.hidden = value;
@@ -67,23 +83,40 @@
         }
         else { floatTween?.pause(0); if (window.gsap) gsap.set(floating, { y: 0, rotation: 0 }); }
       }
-      function position(story) {
-        const rect = terminal.getBoundingClientRect(), rail = slot.getBoundingClientRect();
-        const docked = desktop.matches && story.selector === '#console-feature';
-        const size = docked ? rect.height / 2 : desktop.matches ? 144 : 88;
-        const x = docked ? rail.left + (rail.width - size) / 2 : innerWidth - size - (desktop.matches ? 28 : 16);
-        const y = docked ? rect.top + (rect.height - size) / 2 : desktop.matches ? innerHeight * .5 - size / 2 : innerHeight - size - 100;
-        widget.classList.toggle('bmo-docked-console', docked);
+      function geometry(story) {
+        const rect = story.anchor.getBoundingClientRect();
+        // A wrap includes the reserved empty rail; a real panel ends before it.
+        const inset = story.anchor === story.wrap ? parseFloat(getComputedStyle(story.wrap).paddingRight) : 0;
+        return { top: rect.top, bottom: rect.bottom, height: rect.height, right: rect.right - inset };
+      }
+      function position(story, rect, size, restingY) {
+        const docked = desktop.matches;
+        const x = docked ? rect.right + railGap : document.documentElement.clientWidth - size - 16;
+        const alignedY = rect.height >= size ? clamp(restingY, rect.top, rect.bottom - size) : rect.top + (rect.height - size) / 2;
+        const y = docked ? clamp(alignedY, 120, innerHeight - size - 140) : innerHeight - size - 130;
+        widget.classList.toggle('bmo-docked-panel', docked);
+        widget.classList.toggle('bmo-speech-above', docked && y + size + 54 + speech.offsetHeight > innerHeight - 140);
         widget.style.setProperty('--bmo-size', `${size}px`);
-        if (window.gsap) gsap.set(widget, { x, y });
+        const changed = current !== story || lastDesktop !== desktop.matches;
+        if (window.gsap && placed && motion()) {
+          if (!xTo) {
+            xTo = gsap.quickTo(widget, 'x', { duration: .4, ease: 'power3.out' });
+            yTo = gsap.quickTo(widget, 'y', { duration: .4, ease: 'power3.out' });
+          }
+          if (changed || xTo.tween.isActive() || yTo.tween.isActive()) { xTo(x); yTo(y); }
+          else gsap.set(widget, { x, y });
+        } else if (window.gsap) { xTo?.tween.pause(); yTo?.tween.pause(); gsap.set(widget, { x, y }); }
         else widget.style.transform = `translate(${x}px,${y}px)`;
+        placed = true; lastDesktop = desktop.matches;
         placement.x = x; placement.y = y; placement.size = size;
         sphere?.resize(size);
       }
       function look(event) {
         if (!activeCanvas || !motion() || event.pointerType === 'touch') return;
-        sphere?.lookAt((event.clientX - placement.x - placement.size / 2) / Math.max(250, innerWidth * .4),
-          (event.clientY - placement.y - placement.size / 2) / Math.max(180, innerHeight * .35));
+        const x = window.gsap ? Number(gsap.getProperty(widget, 'x')) : placement.x;
+        const y = window.gsap ? Number(gsap.getProperty(widget, 'y')) + Number(gsap.getProperty(floating, 'y')) : placement.y;
+        sphere?.lookAt((event.clientX - x - placement.size / 2) / Math.max(250, innerWidth * .4),
+          (event.clientY - y - placement.size / 2) / Math.max(180, innerHeight * .35));
       }
       const resetLook = () => sphere?.reset();
       function update() {
@@ -93,11 +126,19 @@
         const nextVisible = cinematic ? !arrival.closest('.end-destination').inert && !!trigger && scrollY >= trigger.start : arrival.getBoundingClientRect().top < innerHeight * .58;
         setVisible(nextVisible);
         if (!visible) return;
-        let story = stories[0];
-        stories.forEach(candidate => { if (candidate.element.getBoundingClientRect().top <= innerHeight * .5) story = candidate; });
+        const size = desktop.matches ? Math.min(240, terminal.getBoundingClientRect().height / 2) : 88;
+        // Keep the handoff threshold stable when a summary changes or collapses.
+        const captionHeight = 180;
+        const restingY = clamp(innerHeight * .42 - size / 2, 120, innerHeight - size - captionHeight - 194);
+        const boxes = stories.map(story => ({ story, rect: geometry(story) }));
+        let chosen = boxes[0];
+        // Handoff when the next BOX reaches the companion's lower edge, not its
+        // section heading. The same rule works while scrolling back upward.
+        boxes.forEach(candidate => { if (candidate.rect.top <= restingY + size) chosen = candidate; });
+        let story = chosen.story;
         // A short footer cannot reach mid-screen before the document ends.
-        if (scrollY + innerHeight >= document.documentElement.scrollHeight - 4) story = stories[stories.length - 1];
-        position(story);
+        if (scrollY + innerHeight >= document.documentElement.scrollHeight - 4) { chosen = boxes[boxes.length - 1]; story = chosen.story; }
+        position(story, chosen.rect, size, restingY);
         if (current === story) return;
         current = story; widget.dataset.bmoSection = story.selector;
         messageTween?.kill(); label.textContent = story.label; message.textContent = story.message;
@@ -106,8 +147,8 @@
       }
       const queue = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(update); };
       const change = () => { entryTween?.kill(); messageTween?.kill(); presence.style.opacity = '1'; presence.style.transform = 'none'; floatingMotion(); queue(); };
-      const toggle = () => collapse(!state.bmoCollapsed);
-      const minimize = () => { collapse(true); button.focus({ preventScroll: true }); };
+      const toggle = () => { collapse(!state.bmoCollapsed); queue(); };
+      const minimize = () => { collapse(true); queue(); button.focus({ preventScroll: true }); };
       const hold = () => floatTween?.pause();
       const covers = new MutationObserver(floatingMotion);
       // The music player is mounted by the next deferred script on first load.
@@ -129,7 +170,7 @@
       window.addEventListener('sune:motionchange', change); document.addEventListener('visibilitychange', change); reduced.addEventListener('change', change);
       update();
       return () => {
-        disposed = true; cancelAnimationFrame(frame); cancelAnimationFrame(coverFrame); covers.disconnect(); tracker?.kill(); floatTween?.kill(); entryTween?.kill(); messageTween?.kill(); sphere?.dispose(); widget.remove();
+        disposed = true; cancelAnimationFrame(frame); cancelAnimationFrame(coverFrame); covers.disconnect(); tracker?.kill(); floatTween?.kill(); entryTween?.kill(); messageTween?.kill(); xTo?.tween.kill(); yTo?.tween.kill(); sphere?.dispose(); widget.remove();
         window.removeEventListener('pointermove', look); document.removeEventListener('pointerleave', resetLook); window.removeEventListener('blur', resetLook);
         window.removeEventListener('scroll', queue); window.removeEventListener('resize', queue); window.removeEventListener('sune:portalvisibility', queue);
         window.removeEventListener('sune:motionchange', change); document.removeEventListener('visibilitychange', change); reduced.removeEventListener('change', change);

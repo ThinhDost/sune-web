@@ -37,7 +37,7 @@ The UI uses flat surfaces, a floating pill navigation, rounded panels, bold Geis
 
 ## Music controls
 
-Open the Music button at the bottom right and press Play or choose a track. The panel surface morphs from the launcher using GSAP; its contents enter separately without stretching. Closing reverses the transition, including rapid repeated clicks. Reduced motion or the visual pause preference makes opening/closing immediate. Playback starts only after interaction. Controls include pause, previous/next, seeking, mute, volume and a looping playlist. Music continues across routes, language, theme and hero scenes. Track, volume and mute preferences persist; a page reload starts paused. Intro voice is not included.
+Click the supplied dancing BMO GIF at the bottom right to open the playlist, then press Play or choose a track. The original transparent GIF is retained as `assets/companions/bmo-dancing.gif`; opening the panel does not start playback. A canvas still of the current frame replaces the animation while visual motion is paused or reduced motion is enabled. The panel surface morphs from the launcher using GSAP; its contents enter separately without stretching. Closing reverses the transition, including rapid repeated clicks. Reduced motion or the visual pause preference makes opening/closing immediate. Playback starts only after interaction. Controls include pause, previous/next, seeking, mute, volume and a looping playlist. Music continues across routes, language, theme and hero scenes. Track, volume and mute preferences persist; a page reload starts paused. Intro voice is not included.
 
 To update the bundled playlist on Windows:
 
@@ -63,7 +63,7 @@ Section 02 pins the console below the navigation while GSAP ScrollTrigger types 
 
 BMO appears only after the End Portal releases the actual destination, then stays on the right through the footer. Its brief EN/VI summaries follow the section being read.
 
-At desktop widths of 900px and above, a reserved rail places BMO immediately to the right of Boreal Survival / Console while the whole showcase is pinned. Its diameter is half the console height; elsewhere it follows the viewport at 144px, with an 88px phone/tablet layout.
+At widths of 900px and above, every section reserves a 240px companion rail plus a 32px gap. BMO docks to the actual right edge of each box, including the workflow, routing graph, Console, status, players, workspace, permissions, setup and footer. The next box takes over when its top reaches the companion reading line, and reverse scrolling hands control back. GSAP quickTo eases the handoff; vertical bounds keep the sphere in view, and speech moves above it when needed. The sphere uses half the Console height, capped at 240px; small screens retain an 88px companion to preserve readable full-width content.
 
 `bmo-sphere.js` renders a procedural WebGL sphere with surface lighting and the supplied `assets/companions/bmo-smile.jpg` as its face texture. GSAP quickTo smoothly rotates the whole face/body in yaw, pitch and roll toward the pointer, with a smaller independent eye glance. A GLB model is not required for this spherical form. When WebGL is unavailable or its context is lost, the original face remains visible through a shaded circular CSS fallback.
 

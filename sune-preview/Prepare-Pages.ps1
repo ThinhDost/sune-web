@@ -23,7 +23,7 @@ if (Test-Path -LiteralPath $pagesOutputRoot) {
 
 $pagesRootFiles = @(Get-ChildItem -LiteralPath $pagesSourceRoot -File |
   Where-Object { $_.Extension -in '.html', '.css', '.js' })
-$pagesAssetExtensions = @('.js', '.css', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.cur', '.woff', '.woff2', '.ttf', '.otf', '.txt', '.mp3', '.m4a', '.ogg', '.wav', '.flac')
+$pagesAssetExtensions = @('.js', '.css', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.cur', '.woff', '.woff2', '.ttf', '.otf', '.txt', '.mp3', '.m4a', '.ogg', '.wav', '.flac')
 $pagesAssetFiles = @(Get-ChildItem -LiteralPath (Join-Path $pagesSourceRoot 'assets') -File -Recurse |
   Where-Object { $_.Extension -in $pagesAssetExtensions })
 $pagesFiles = @($pagesRootFiles) + @($pagesAssetFiles)

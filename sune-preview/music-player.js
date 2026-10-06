@@ -25,7 +25,7 @@
     <div class="music-transport"><button type="button" class="music-icon-button" data-music-prev>${icon('prev')}</button><button type="button" class="music-play" data-music-play>${icon('play')}</button><button type="button" class="music-icon-button" data-music-next>${icon('next')}</button></div>
     <div class="music-volume"><button type="button" class="music-icon-button" data-music-mute>${icon('volume')}</button><label class="music-sr-only" for="music-volume"></label><input type="range" id="music-volume" min="0" max="100" step="1"><output for="music-volume"></output></div>
     <div class="music-list-heading"><h3></h3><span class="music-loop-note"></span></div><ol class="music-track-list"></ol>
-  </section><button type="button" class="music-launcher" data-music-open aria-controls="music-panel" aria-expanded="false"><span class="music-launcher-icon" aria-hidden="true">${icon('music')}</span><span class="music-launcher-copy"></span><span class="music-equalizer" aria-hidden="true"><i></i><i></i><i></i></span></button>`;
+  </section><button type="button" class="music-launcher music-launcher-bmo" data-music-open aria-controls="music-panel" aria-expanded="false"><img class="music-launcher-bmo-art" src="assets/companions/bmo-dancing.gif" alt="" width="500" height="500" decoding="async" aria-hidden="true"><span class="music-launcher-copy"></span><span class="music-equalizer" aria-hidden="true"><i></i><i></i><i></i></span></button>`;
   document.body.append(audio, root);
   document.body.classList.add('has-music');
   const $ = selector => root.querySelector(selector);
@@ -34,6 +34,19 @@
   shell.className = 'music-morph-shell'; shell.hidden = true; shell.setAttribute('aria-hidden', 'true');
   root.prepend(shell);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const launcherArt = launcher.querySelector('.music-launcher-bmo-art');
+  const launcherStill = document.createElement('canvas');
+  launcherStill.className = 'music-launcher-bmo-still'; launcherStill.hidden = true;
+  launcherStill.width = launcherStill.height = 500; launcherStill.setAttribute('aria-hidden', 'true');
+  launcher.append(launcherStill);
+  function syncLauncherMotion() {
+    const freeze = reduced.matches || !!window.SunePreview?.state.livingMotion?.paused;
+    if (freeze && launcherArt.naturalWidth) {
+      launcherStill.getContext('2d').drawImage(launcherArt, 0, 0, 500, 500);
+      launcherStill.hidden = false; launcherArt.hidden = true;
+    } else { launcherStill.hidden = true; launcherArt.hidden = false; }
+  }
+  launcherArt.addEventListener('load', syncLauncherMotion);
   let morph;
   const motionAllowed = () => window.gsap && !reduced.matches && !window.SunePreview?.state.livingMotion?.paused;
   const t = (en, vi) => document.documentElement.lang === 'vi' ? vi : en;
@@ -138,8 +151,8 @@
     }
   }
   const settleMorph = () => { if (morph) { morph.progress(1); } };
-  reduced.addEventListener('change', () => { if (reduced.matches) settleMorph(); });
-  window.addEventListener('sune:motionchange', () => { if (!motionAllowed()) settleMorph(); });
+  reduced.addEventListener('change', () => { if (reduced.matches) settleMorph(); syncLauncherMotion(); });
+  window.addEventListener('sune:motionchange', () => { if (!motionAllowed()) settleMorph(); syncLauncherMotion(); });
   window.addEventListener('resize', settleMorph);
   async function play() {
     const version = ++requestVersion;
@@ -192,4 +205,5 @@
   root.addEventListener('keydown', event => { if (event.key === 'Escape' && opened) { event.preventDefault(); event.stopPropagation(); show(false, true); } });
   window.addEventListener('sune:render', () => { show(false); update(); });
   update();
+  syncLauncherMotion();
 })();
