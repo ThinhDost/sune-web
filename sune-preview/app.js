@@ -132,7 +132,8 @@
     const title=dashboardRoutes.includes(state.route)?api.t('Demo workspace','Không gian mẫu'):state.route==='/connect'?api.t('Connect your server','Kết nối máy chủ'):resourceRoutes.includes(state.route)&&state.route.startsWith('/docs')?api.t('Documentation','Tài liệu'):state.route==='/pricing'?api.t('Pricing','Chi phí'):state.route==='/integrations'?api.t('Connections','Kết nối'):state.route==='/about'?api.t('About Sune','Về Sune'):state.route==='/'?api.t('Your world. In good hands.','Thế giới của bạn. Sune chăm sóc.'):accountRoutes.includes(state.route)?api.t('Account preview','Tài khoản mẫu'):api.t('Page not found','Không tìm thấy trang');
     document.title='Sune — '+title;
     const main=root.querySelector('#main-content');main?.setAttribute('tabindex','-1');
-    if(scroll)window.scrollTo({top:0,behavior:'instant'});
+    // Let native restoration recover a reload in the landing portal journey.
+    if(scroll && (hasRendered || state.route !== '/'))window.scrollTo({top:0,behavior:'instant'});
     if(hasRendered && previousRoute!==state.route)main?.focus({preventScroll:true});
     else if(focusSelector)root.querySelector(focusSelector)?.focus({preventScroll:true});
     hasRendered=true;

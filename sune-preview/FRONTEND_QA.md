@@ -73,3 +73,15 @@ Headless Chrome checks passed for entry/growth, wordmark fade, fullscreen tunnel
 The existing 12 GSAP integration checks and 200 route/layout cases passed again after the journey was added. The 200 cases cover five viewport widths, both languages and both themes. The later navbar fade also passed the journey checks and targeted navigation checks.
 
 Initial QA attempts encountered local memory exhaustion while Chrome/the preview server loaded resources. The completed run used a single-process headless renderer to reduce QA resource usage. No browser/FPS or physical-device performance guarantee is claimed.
+
+## Cinematic End Portal revision — 2026-10-06
+
+Supersedes the earlier sticky/arrival-copy implementation above. The actual next content is the ecosystem strip, benefits and maintenance workflow. Marketing passes their existing markup into the portal once. ScrollTrigger pins their containing stage; the cinematic overlay fades away and those same nodes continue in normal flow. No destination clone or extra arrival-content section is created.
+
+Final Chrome checks sampled ten timeline positions at 1440x900, 1280x720, 390x844, 360x740, 768x1024 and 2560x1080, covering light/dark and EN/VI. Verified: centered pin, no horizontal overflow, central-letter consumption before outer letters, diagonal-based opening coverage, three-depth canvas void, inert hidden destination, unchanged theme, single destination DOM, reverse scrolling and a 10px scroll across the unpin seam without a position jump. Desktop/mobile phase screenshots were visually inspected; spacing was adjusted so the returning navbar clears the ecosystem and the skip link clears Music.
+
+Targeted checks passed for native reload restoration at 56% (timeline and trigger both 0.56), desktop-to-mobile resize (0.55988 after settling), theme rerender (0.50021), skip focus, reduced motion, pause/resume, route cleanup and replacing frame/surface/particle assets without rewriting the timeline. Missing-GSAP fallback and manual workflow approval were also checked. Final runs reported no JavaScript errors or unexpected HTTP failures. The hidden workflow does not autoplay while the portal destination is inert.
+
+Changed JavaScript files passed Node syntax checks. The pin uses native scroll, scrub: 1 and anticipatePin: 1; scroll distance is 400vh desktop, 350vh tablet and 280vh mobile. Canvas density and voxel fragments are reduced on smaller screens. Scoped contexts, sprite callbacks, observers, resize timers, animation-frame requests and event listeners are cleaned up on disposal.
+
+An initial long-lived single-process Chrome QA run terminated while starting another viewport case on this memory-constrained host. Completed viewport checks used a fresh renderer per case. No sustained FPS, production Core Web Vitals, Safari/Firefox or physical-device result is claimed. The assets remain procedural placeholders; replacement instructions are in assets/sune/portal/README.md.

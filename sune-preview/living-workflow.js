@@ -82,7 +82,7 @@
       }
       function active() { return !disposed && section.isConnected && root.contains(section); }
       function paused() { return !!state.livingMotion?.paused; }
-      function canAdvance() { return active() && inView && !document.hidden && !paused(); }
+      function canAdvance() { return active() && inView && !section.closest('.end-destination')?.inert && !document.hidden && !paused(); }
       function timed() { return !!next[saved.phase] && (saved.phase !== 'waiting' || saved.mode === 'auto'); }
       function stopClock() {
         timeline?.kill(); timeline = null;
@@ -231,6 +231,7 @@
       section.addEventListener('click', click);
       document.addEventListener('visibilitychange', visibility);
       window.addEventListener('sune:motionchange', visibility);
+      window.addEventListener('sune:portalvisibility', visibility);
       window.addEventListener('resize', visibility);
       reduced.addEventListener('change', visibility);
       // Autoplay approvals are illustrations; only the manual mode records user approval.
@@ -244,6 +245,7 @@
         section.removeEventListener('click', click);
         document.removeEventListener('visibilitychange', visibility);
         window.removeEventListener('sune:motionchange', visibility);
+        window.removeEventListener('sune:portalvisibility', visibility);
         window.removeEventListener('resize', visibility);
         reduced.removeEventListener('change', visibility);
       };
