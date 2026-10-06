@@ -85,3 +85,15 @@ Targeted checks passed for native reload restoration at 56% (timeline and trigge
 Changed JavaScript files passed Node syntax checks. The pin uses native scroll, scrub: 1 and anticipatePin: 1; scroll distance is 400vh desktop, 350vh tablet and 280vh mobile. Canvas density and voxel fragments are reduced on smaller screens. Scoped contexts, sprite callbacks, observers, resize timers, animation-frame requests and event listeners are cleaned up on disposal.
 
 An initial long-lived single-process Chrome QA run terminated while starting another viewport case on this memory-constrained host. Completed viewport checks used a fresh renderer per case. No sustained FPS, production Core Web Vitals, Safari/Firefox or physical-device result is claimed. The assets remain procedural placeholders; replacement instructions are in assets/sune/portal/README.md.
+
+## Cloudflare public deployment — 2026-10-06
+
+Production URL: https://sune-web.pages.dev/. Pages project: sune-web, production branch: main. Static source files match the b7ffa05 frontend release; the existing local playlist was included without changing its Git state. The first static deployment was e6af625a; the final audio-enabled deployment is 17604cb5.
+
+The release builder packages 112 runtime/license files plus three generated hosting files, approximately 68.28 MiB. It validates the 25 MiB per-file limit, excludes local helpers/reference documents, never deletes source files and revalidates stable asset filenames. Cloudflare hosts the site independently of the local preview server.
+
+Public Chrome checks passed for desktop/mobile startup, portal/skip, hash routes for docs/connect/dashboard, fonts, no horizontal overflow and no unexpected JavaScript/HTTP errors. Public HTML, portal CSS/JS, marketing and the playlist were compared byte-for-byte with the release files. Home and portal screenshots were inspected.
+
+Cloudflare Pages initially returned 200 for Range requests, which prevented reliable seeking. A route-scoped Pages audio worker now streams partial responses for the bundled music only. Eleven dependency-free cases passed for chunk boundaries, open/suffix/multipart/invalid ranges, validators, GET and HEAD. Public beginning/middle/suffix requests returned 206 and 1024 bytes; an out-of-range request returned 416. Browser playback succeeded and seeking to 50% reached 181 seconds in a 362-second track without a media error. The worker routes only /assets/music/*; other assets remain static.
+
+Cloudflare OAuth credentials remain in Wrangler's local store, outside Git and the release. Automatic GitHub deployment and custom domains are not configured. Redeploy instructions and Node audio checks are in DEPLOY_CLOUDFLARE.md.

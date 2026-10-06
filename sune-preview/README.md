@@ -103,3 +103,11 @@ New connections allow read checks and block messages and save commands by defaul
 The public routes are `#/docs`, `#/docs/connect`, `#/docs/permissions`, `#/docs/troubleshooting`, `#/pricing`, `#/integrations` and `#/about`. Unknown application routes show a 404 page. Pricing states that commercial service is not available and prices are unannounced.
 
 Signup enters the connection guide and carries the demo workspace name into the dashboard. Account form drafts survive a theme/language change on the same page, remain in memory only, and clear on navigation. No account, authentication, password reset email, AI request, payment or host operation is performed. Refreshing the page resets demo servers and drafts; language, theme, music and visual preferences can persist locally.
+
+## Public hosting
+
+The frontend is public at **https://sune-web.pages.dev/** on Cloudflare Pages.
+See [DEPLOY_CLOUDFLARE.md](DEPLOY_CLOUDFLARE.md) for preparing and publishing releases.
+The deployment is independent of the local preview server. Git pushes do not
+currently deploy automatically. A small Pages audio handler preserves range
+requests and seeking while the rest of the frontend is served statically.
