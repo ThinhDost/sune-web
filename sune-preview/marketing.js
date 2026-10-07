@@ -87,7 +87,6 @@
     },
     bind(root, state, api) {
       const cleanups = [];
-      window.SuneBMO?.prepare(root);
       cleanups.push(window.SuneMotion.bind(root, state, api));
       cleanups.push(window.SuneEndPortal.bind(root, state));
       const trendCleanup = window.SuneTrend?.bind(root, state, api);

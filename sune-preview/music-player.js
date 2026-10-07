@@ -30,9 +30,6 @@
   document.body.classList.add('has-music');
   const $ = selector => root.querySelector(selector);
   const launcher = $('[data-music-open]'), panel = $('.music-panel'), seek = $('#music-seek'), volume = $('#music-volume');
-  const shell = document.createElement('div');
-  shell.className = 'music-morph-shell'; shell.hidden = true; shell.setAttribute('aria-hidden', 'true');
-  root.prepend(shell);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const launcherArt = launcher.querySelector('.music-launcher-bmo-art');
   const launcherStill = document.createElement('canvas');
@@ -116,9 +113,8 @@
     if (!open && (restoreFocus || panel.contains(document.activeElement))) launcher.focus({ preventScroll: true });
     const finish = () => {
       morph = null;
-      panel.hidden = !opened; shell.hidden = true;
-      root.classList.remove('music-is-morphing');
-      if (window.gsap) gsap.set([panel, shell, launcher], { clearProps: 'transform,opacity,visibility,borderRadius' });
+      panel.hidden = !opened;
+      if (window.gsap) gsap.set(panel, { clearProps: 'transform,opacity,visibility' });
     };
     if (!motionAllowed() || !open && wasHidden) {
       finish();
@@ -126,30 +122,14 @@
       return;
     }
     panel.hidden = false;
-    const panelBox = panel.getBoundingClientRect(), buttonBox = launcher.getBoundingClientRect();
-    // Only the empty surface scales. Controls and text enter at their natural size.
-    shell.style.width = `${panelBox.width}px`; shell.style.height = `${panelBox.height}px`;
-    shell.style.bottom = getComputedStyle(panel).bottom;
-    const collapsed = { x: buttonBox.left - panelBox.left, y: buttonBox.top - panelBox.top + Number(gsap.getProperty(panel, 'y')),
-      scaleX: buttonBox.width / panelBox.width, scaleY: buttonBox.height / panelBox.height, borderRadius: '28px' };
-    if (wasHidden) {
-      gsap.set(shell, { ...collapsed, transformOrigin: '0 0' });
-      gsap.set(panel, { autoAlpha: 0, y: 10 });
-    } else if (shell.hidden) gsap.set(shell, { x: 0, y: 0, scaleX: 1, scaleY: 1, borderRadius: '24px', transformOrigin: '0 0' });
-    shell.hidden = false;
-    root.classList.add('music-is-morphing');
-    morph = gsap.timeline({ onComplete: finish, defaults: { ease: 'power3.inOut' } });
-    if (open) {
-      morph.to(shell, { x: 0, y: 0, scaleX: 1, scaleY: 1, borderRadius: '24px', duration: .6 }, 0)
-        .to(panel, { autoAlpha: 1, y: 0, duration: .32, ease: 'power2.out' }, .22)
-        .call(() => { if (opened && document.activeElement === launcher) $('[data-music-play]').focus({ preventScroll: true }); }, [], .26);
-      // Focus without scrolling the page; no playback is initiated by opening.
-      $('[data-music-play]').focus({ preventScroll: true });
-    } else {
-      morph.to(panel, { autoAlpha: 0, y: 8, duration: .16, ease: 'power1.in' }, 0)
-        .to(shell, { ...collapsed, duration: .45 }, .05);
-    }
+    // The popup moves above the dancer; its surface never grows over the trigger.
+    // Killing an interrupted tween preserves its current pose for a smooth reversal.
+    if (wasHidden) gsap.set(panel, { autoAlpha: 0, y: 8, scale: .98, transformOrigin: 'right bottom' });
+    morph = gsap.to(panel, { autoAlpha: open ? 1 : 0, y: open ? 0 : 8, scale: open ? 1 : .98,
+      duration: open ? .32 : .2, ease: open ? 'power3.out' : 'power2.in', onComplete: finish });
+    if (open) $('[data-music-play]').focus({ preventScroll: true });
   }
+
   const settleMorph = () => { if (morph) { morph.progress(1); } };
   reduced.addEventListener('change', () => { if (reduced.matches) settleMorph(); syncLauncherMotion(); });
   window.addEventListener('sune:motionchange', () => { if (!motionAllowed()) settleMorph(); syncLauncherMotion(); });
