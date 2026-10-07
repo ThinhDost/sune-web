@@ -34,8 +34,11 @@ body{font-size:17px;line-height:1.65}
 :root #app .network::before{background:none}
 :root #app .avatar-square{border-radius:12px;font-family:var(--sans);font-weight:750}
 
-/* One floating pill, shared by marketing and public product pages. */
-:root #app .public-header,:root #app .product-header{position:sticky;top:14px;width:min(1280px,calc(100% - 48px));margin:14px auto 0;border:1px solid var(--border);border-radius:999px;background:var(--surface);backdrop-filter:none;box-shadow:none;color:var(--ink);z-index:30}
+/* A continuous hero field behind the header; product sections retain their theme. */
+:root #app .anime-marketing{display:flow-root;background:#102B41}
+:root #app .anime-marketing>main,:root #app .anime-marketing>.footer{background:var(--bg)}
+/* One raised pill, shared by marketing and public product pages. */
+:root #app .public-header,:root #app .product-header{position:sticky;top:14px;width:min(1280px,calc(100% - 48px));margin:14px auto 0;border:2px solid color-mix(in srgb,var(--border) 55%,#071522);border-radius:999px;background:var(--surface);backdrop-filter:none;box-shadow:0 5px 0 #071522,0 12px 24px #03101d30,inset 0 1px 0 #ffffff14;color:var(--ink);z-index:30}
 :root #app .public-nav,:root #app .product-nav{width:100%;min-height:70px;height:70px;padding:0 20px;gap:20px}
 :root #app .public-nav-links,:root #app .product-nav-links{gap:4px;margin-left:20px;margin-right:auto;font-size:14px;font-weight:600;white-space:nowrap}
 :root #app .public-nav-links>a,:root #app .product-nav-links>a{padding:10px 14px;border-radius:999px;line-height:1.35}
@@ -50,12 +53,12 @@ body{font-size:17px;line-height:1.65}
 :root #app .theme-control:hover{background:var(--ice)}
 :root #app .lang-control{font-size:12px;gap:0}
 :root #app .public-header:has(.mobile-nav-panel:not([hidden])),:root #app .product-header:has(.product-mobile-nav:not([hidden])){border-radius:28px}
-:root #app .mobile-nav-panel,:root #app .product-mobile-nav{padding:18px 24px 24px;gap:8px}
+:root #app .mobile-nav-panel,:root #app .product-mobile-nav{padding:18px 24px 24px;gap:8px;border-radius:0 0 26px 26px}
 :root #app .mobile-nav-panel a,:root #app .product-mobile-nav a{padding:8px 14px;border-radius:14px;font-size:16px;font-weight:600}
 :root #app .mobile-nav-panel a:hover,:root #app .product-mobile-nav a:hover{background:var(--ice);color:var(--action)}
 
 /* Anime artwork against a single flat navy field; image mask remains for the fade. */
-:root #app .anime-hero{background:#102B41;color:#F1F6FC;margin-top:16px;min-height:calc(100svh - 102px);padding-top:72px;padding-bottom:172px}
+:root #app .anime-hero{background:#102B41;color:#F1F6FC;margin-top:0;min-height:calc(100svh - 102px);padding-top:72px;padding-bottom:172px}
 :root #app .anime-hero-main{min-height:calc(100svh - 346px)}
 :root #app .anime-ambient{background:#102B41;animation:none}
 :root #app .anime-hero::after{background:linear-gradient(90deg,#102b41 0%,#102b41e6 30%,transparent 66%);pointer-events:none}
@@ -196,7 +199,7 @@ body{font-size:17px;line-height:1.65}
   :root #app .section{padding:68px 0}
   :root #app .section h2,:root #app .closing h2{font-size:36px}
   :root #app .section-intro>p,:root #app .feature-copy>p,:root #app .living-workflow-intro>p{font-size:16px}
-  :root #app .anime-hero{padding-top:215px;padding-bottom:210px;margin-top:12px}
+  :root #app .anime-hero{padding-top:215px;padding-bottom:210px;margin-top:0}
   :root #app .anime-hero-main{min-height:470px}
   :root #app .anime-hero::after{background:linear-gradient(180deg,transparent 0,#102b4140 16%,#102b41ed 44%,#102b41 78%)}
   :root #app .anime-scene-copy{width:100%}

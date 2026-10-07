@@ -125,3 +125,6 @@ See [DEPLOY_CLOUDFLARE.md](DEPLOY_CLOUDFLARE.md) for preparing and publishing re
 The deployment is independent of the local preview server. Git pushes do not
 currently deploy automatically. A small Pages audio handler preserves range
 requests and seeking while the rest of the frontend is served statically.
+
+
+The marketing page’s header area uses the same navy as the hero, with no separate top strip or extra hero margin. The shared public navbar uses a dark 2px edge, a 5px lower shadow and a soft ambient shadow to appear raised. Product content/footer retain their theme background; mobile menu and sticky behavior remain unchanged.
