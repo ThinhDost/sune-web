@@ -1,0 +1,15 @@
+/* Two interface families, with a dedicated mono face for code and transcripts. */
+:root{--sans:'M PLUS Rounded 1c',Arial,sans-serif;--heading:var(--sans);--numbers:'Chakra Petch',var(--sans)}
+:root #app .eyebrow,:root #app .section-label,:root #app .lang-control,.bmo-section-name{font-family:var(--sans)}
+:root #app .metric-number,:root #app .preview-metrics strong,
+:root #app .dash-metric>strong:not(:has(.dash-online-word)),
+:root #app .dash-player-session,:root #app .dash-player-ping,
+:root #app .player-line:not(.table-head) .session-column,:root #app .player-line:not(.table-head)>span:nth-child(4),
+:root #app .dash-server-count,:root #app .dash-chart-labels,:root #app .dash-chart-times,
+:root #app .inline-number,:root #app .living-workflow-evidence dd,:root #app .living-workflow-step-number,
+:root #app .anime-scene-index,:root #app .step-no,:root #app .step-circle,:root #app .section-index,
+.music-track-count,.music-times,.music-volume output,.music-track-number,.console-scroll-progress{
+ font-family:var(--numbers);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:0
+}
+/* Rounded display letters need a little more breathing room than the old face. */
+:root #app .anime-scene-copy h1{letter-spacing:-.035em}

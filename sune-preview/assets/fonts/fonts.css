@@ -62,3 +62,47 @@
   src: url(./sune-font-9.woff) format('woff');
 }
 
+
+/* Local Latin/Vietnamese subsets; original license notices retained. */
+@font-face {
+  font-family: 'M PLUS Rounded 1c';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./mplusrounded1c-400-latin-vietnamese.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'M PLUS Rounded 1c';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(./mplusrounded1c-500-latin-vietnamese.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'M PLUS Rounded 1c';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(./mplusrounded1c-700-latin-vietnamese.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'M PLUS Rounded 1c';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url(./mplusrounded1c-800-latin-vietnamese.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Chakra Petch';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(./chakrapetch-500-latin-vietnamese.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Chakra Petch';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(./chakrapetch-600-latin-vietnamese.woff2) format('woff2');
+}
