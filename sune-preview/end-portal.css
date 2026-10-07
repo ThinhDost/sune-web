@@ -1,3 +1,5 @@
+/* Fade the artwork at the actual clipped hero edge, independently of its parallax. */
+:root #app .anime-hero::before{content:'';position:absolute;inset:auto 0 0;height:clamp(160px,22svh,240px);z-index:2;background:linear-gradient(to bottom,#102b4100 0%,#102b4133 28%,#102b4199 58%,#102b41ed 82%,#102b41 100%);pointer-events:none}
 /* Continue the actual flat hero's navy field into an icy technical grid and End void. */
 .end-divider{height:220px;position:relative;overflow:clip;background:linear-gradient(#102b41,#102432 35%,#080f16 75%,#060d12);isolation:isolate}
 .end-data-grid{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#94c3d6;stroke-width:.65;opacity:.26;mask-image:radial-gradient(ellipse,black,transparent 78%)}
@@ -13,6 +15,10 @@
 /* The opening sits behind the word; letters converge into it before camera entry. */
 .end-gate-position{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;perspective:1200px;z-index:1}
 .end-gate{position:relative;width:clamp(250px,26vw,380px);aspect-ratio:1;transform-origin:center;opacity:0;transform-style:preserve-3d}
+.end-portal-art{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.end-has-artwork .end-portal-art{display:block}
+.end-has-artwork .end-frame-block{display:none}
+.end-has-artwork .end-portal-core{visibility:hidden}
 .end-portal-core{position:absolute;inset:20%;background:#04090c;overflow:hidden}
 .end-core-stars{width:100%;height:100%;image-rendering:pixelated;display:block}
 .end-surface-texture{position:absolute;inset:0;background-size:cover;background-position:center}
