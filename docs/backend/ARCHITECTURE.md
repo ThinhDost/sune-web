@@ -1,6 +1,6 @@
 # Kiến trúc backend/MCP đề xuất
 
-Trạng thái: proposal v0.2, 2026-10-05. Người dùng đã có Minecraft và MCP server trên host PikaMC, dự định host web bằng Cloudflare. Backend Sune chưa triển khai; quyền chạy dịch vụ trên host, tool catalog MCP, identity provider và vị trí backend chưa được xác nhận. Căn cứ mã nguồn nằm trong [SOURCE_SURVEY.md](SOURCE_SURVEY.md); hợp đồng ở [API_CONTRACT.md](API_CONTRACT.md); topology cụ thể ở [PIKAMC_CLOUDFLARE.md](PIKAMC_CLOUDFLARE.md).
+Trạng thái: proposal v0.3, 2026-10-08. Sune là SaaS cung cấp MCP Server cho các host Minecraft. Frontend hiện trên Cloudflare Pages, có MCP endpoint/client configuration preview; backend chưa triển khai. Thiết kế SaaS hiện hành và phần mở rộng contract nằm trong [SAAS_BLUEPRINT.md](SAAS_BLUEPRINT.md), khảo sát mới ở [FRONTEND_SAAS_REVIEW.md](FRONTEND_SAAS_REVIEW.md). Tài liệu này giữ các cơ chế domain/policy/operation; [API_CONTRACT.md](API_CONTRACT.md) là nền REST. PikaMC là upstream host đã có, chưa coi là hạ tầng SaaS.
 
 ## Quyết định đề xuất
 
@@ -8,12 +8,12 @@ Xây modular monolith bằng TypeScript, Node.js LTS được hỗ trợ lúc tr
 
 PostgreSQL giữ cấu hình, policy, approval, operation, idempotency và audit; dùng transactional outbox cùng bảng jobs có lease cho worker. Chưa cần Redis hoặc microservices. Adapter gần Minecraft là boundary riêng vì nó cần quyền host và mạng khác với web application. Bắt đầu bằng read-only adapter cho một máy chủ thật do người dùng chọn; adapter giả lập chỉ chạy trong test/development, luôn có provenance riêng.
 
-Với MCP PikaMC đã có, adapter Sune cần **MCP client outbound** tới upstream đó và explicit mapping vào tool registry. Public facade `/mcp` của Sune là vai trò inbound khác, triển khai sau; protocol baseline của facade không tự trở thành protocol upstream. Đề xuất Cloudflare Workers Static Assets phục vụ frontend cùng Worker proxy same-origin, còn Node/Fastify/PostgreSQL/worker giữ trên host cho phép chạy dịch vụ riêng. Đây là lựa chọn hybrid có điều kiện, chờ xác nhận quyền host và mong muốn vị trí backend; chưa coi Minecraft hosting là bằng chứng có SSH/root.
+Với MCP PikaMC đã có, backend Sune làm MCP client outbound tới upstream đó qua mapping canonical. MCP inbound `/mcp/{instanceId}` là dịch vụ Sune cung cấp cho khách hàng, mỗi resource bind một server/workspace, gateway dùng chung. Giữ frontend trên Cloudflare Pages và bổ sung proxy vào advanced-mode Worker hiện có khi triển khai API; dùng compute riêng cho Node/Fastify/PostgreSQL/worker. Quyền chạy dịch vụ ngoài Minecraft trên PikaMC chưa xác nhận; connector private/outbound và existing MCP là hai đường host-side riêng. Chi tiết và lựa chọn full Workers ở SaaS blueprint.
 
 ```mermaid
 flowchart LR
   Web[Frontend hiện có] -->|REST /api/v1 + cookie| API[HTTP API]
-  Client[MCP client] -->|OAuth token /mcp| MCP[MCP facade]
+  Client[MCP client] -->|OAuth token /mcp/instance| MCP[MCP facade]
   API --> Domain[Identity scope / policy / operation services]
   MCP --> Domain
   Domain --> DB[(PostgreSQL + outbox)]
@@ -80,11 +80,11 @@ RCON chỉ có command/status hạn chế tùy host, không mặc định TPS/RA
 
 Pin baseline protocol **2026-07-28**, được `/specification/latest` trỏ tới khi khảo sát. Streamable HTTP hiện dùng POST vào một endpoint, JSON hoặc SSE theo request, metadata/version theo từng request; mô hình này khác các revision dùng initialize/session. Không dùng app SSE làm MCP transport. Khi tạo skeleton phải kiểm tra SDK và client thực tế hỗ trợ revision này; nếu chọn compatibility cho 2025-11-25 thì tách version adapter và test riêng, không trộn hai vòng đời. Căn cứ: [transport overview](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports).
 
-Public `/mcp` là OAuth protected resource, publish resource metadata và xác minh audience/resource, issuer, expiry và scopes. Identity web và authorization MCP dùng cùng membership nhưng có credential boundary riêng; không biến session cookie thành bearer token. Dùng authorization server phù hợp trước khi bật remote clients. Căn cứ: [MCP authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization).
+Public `/mcp/{instanceId}` là OAuth protected resource bound một instance, publish resource metadata và xác minh audience/resource, issuer, expiry và scopes. Identity web và authorization MCP dùng cùng membership nhưng có credential boundary riêng; không biến session cookie thành bearer token. Dùng authorization server phù hợp trước khi bật remote clients. Căn cứ: [MCP authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization).
 
 Canonical tools: `get_server_status`, `get_online_players`, `read_console_logs`, `send_message`, `save_world`, `start_server`, `restart_server`, `stop_server`, `kick_player`, `ban_player`, `whitelist_player`, `get_operation`. Input/output JSON Schema được chia sẻ với domain validators; output structured content và text tóm tắt không chứa secret. `tools/list` lọc theo scope/capability nhưng `tools/call` vẫn kiểm tra quyền. Annotations mô tả read-only/destructive/idempotent không phải lớp cấp quyền. `get_console_logs` trong docs demo là tên lệch với `read_console_logs` ở dashboard; chỉ canonical được expose, có thể thêm alias migration sau nếu có client dùng tên cũ. Căn cứ: [MCP tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools).
 
-Tool write trả operation `awaiting_approval`/status, không hứa command đã chạy và không giữ request mở trong lúc người dùng quyết định. Approval nằm ở Sune domain, không phụ thuộc MCP elicitation. Không expose tool approve, policy admin, restore hoặc delete trong MVP. `/mcp` chỉ được bật sau khi domain approval/audit có kiểm chứng, không được bypass API service qua adapter trực tiếp.
+Tool write trả operation `awaiting_approval`/status, không hứa command đã chạy và không giữ request mở trong lúc người dùng quyết định. Approval nằm ở Sune domain, không phụ thuộc MCP elicitation. Không expose tool approve, policy admin, restore hoặc delete trong MVP. `/mcp/{instanceId}` chỉ được bật sau khi domain approval/audit có kiểm chứng, không được bypass API service qua adapter trực tiếp.
 
 ## Lộ trình và tiêu chí hoàn tất từng phần
 
@@ -92,12 +92,12 @@ Tool write trả operation `awaiting_approval`/status, không hứa command đã
 | --- | --- | --- |
 | 0 — khảo sát hiện tại | Inventory, architecture, API contract | Đối chiếu nguồn; review độc lập; frontend hash không đổi |
 | 1 — nền backend | Skeleton, migrations, session boundary, workspace scope, read APIs và test adapter riêng | Migrations trên DB sạch; unauthorized/tenant isolation; null/freshness; contract validation; frontend nguyên trạng |
-| 2 — read-only live | Connection enrollment + một adapter thật đã chọn; status/players/console | Secret redaction, allowlist/SSRF, capability mismatch, offline/unreachable; kiểm tra read trên host test |
+| 2 — read-only live | Một adapter thật read-only, instance provisioning và MCP OAuth + một client; status/players/console | Secret redaction, allowlist/SSRF, capability mismatch, offline/unreachable; kiểm tra read trên host test |
 | 3 — writes có approval | Operation/approval/outbox/worker + adapter dedupe | Race approvals, replay, stale policy, requester revoke, timeout sau dispatch, worker crash, cancel boundary, command parser |
-| 4 — MCP | Facade, resource metadata, SDK compatibility matrix | MCP conformance/client tests; scope/audience isolation; writes cùng approval path |
+| 4 — SaaS extension | Client grants, connector enrollment, entitlements/usage | Grant revoke, quota races, enrollment replay/expiry, usage dedupe; conformance mở rộng |
 | 5 — tích hợp dữ liệu frontend | Async repository + live mode + DTO projection | Route/server race, reconnect, no sample fallback, auth journey; rerun QA liên quan và visual layout |
 | 6 — automation/companion | Durable trigger + preset evidence replies; model chỉ khi cần | Paused workflow không chạy; fresh condition recheck; cooldown; model không bypass policy; không tạo backup giả |
 
-Mỗi phần có một chủ sở hữu manifest/lockfile/schema; chỉ song song khi contract predecessor đã được chấp nhận. Review read-only bởi tác nhân khác, main kiểm tra diff thật rồi stage tệp cụ thể. Từng phần hoàn tất kiểm chứng được commit/push riêng, giữ các thay đổi sẵn có ngoài commit. Runtime không thuộc đợt 0.
+Mỗi phần hoàn thành contract predecessor trước khi viết phần phụ thuộc; một tác nhân chính quản lý manifest/lockfile/schema. Tác nhân chính trực tiếp review diff và stage tệp cụ thể theo AGENTS.md hiện hành; không dùng sub-agent. Từng phần hoàn tất kiểm chứng được commit/push riêng, giữ các thay đổi sẵn có ngoài commit. Runtime không thuộc các đợt khảo sát/thiết kế này. Lộ trình SaaS blueprint đưa read-only MCP vào sớm; bảng này giữ dependency domain chung.
 
-Đầu vào đã có: Minecraft và MCP upstream trên PikaMC, hướng host web Cloudflare. Đầu vào còn cần trước read-only live: transport/revision và tool schemas của upstream, Minecraft instance identity, quyền đọc thực tế, HTTPS/private route và credential provisioning. Cần xác nhận PikaMC cho chạy Node/PostgreSQL/cloudflared hay chỉ quản lý container Minecraft; nếu muốn backend trên Workers thì thay runtime/queue design trước skeleton. Trước public auth/MCP cần identity/authorization provider và domain TLS. Có thể xây domain contract và fixtures không chứa credential trong lúc chốt các đầu vào này.
+Đầu vào đã có: Minecraft và MCP upstream trên PikaMC, hướng host web Cloudflare. Đầu vào còn cần trước read-only live: transport/revision và tool schemas của upstream, Minecraft instance identity, quyền đọc thực tế, HTTPS/private route và credential provisioning. Backend SaaS mặc định dùng compute riêng; chỉ cần quyền host PikaMC/runtime khi chọn connector gần Minecraft. Nếu chọn full Workers thì thay runtime/queue design trước skeleton. Trước public auth/MCP cần identity/authorization provider và domain TLS. Có thể xây domain contract và fixtures không chứa credential trong lúc chốt các đầu vào này.

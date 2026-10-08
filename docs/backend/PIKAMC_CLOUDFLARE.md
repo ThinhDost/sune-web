@@ -2,6 +2,8 @@
 
 Ngày: 2026-10-05. Người dùng xác nhận Minecraft và MCP server đã setup trên host PikaMC; muốn host web bằng Cloudflare. Tài liệu này cập nhật [kiến trúc](ARCHITECTURE.md), không xác nhận live connection hoặc deployment đã chạy. Cloudflare cho frontend là ý định đã có; vị trí backend và quyền chạy dịch vụ trên host còn chờ xác nhận.
 
+Cập nhật 2026-10-08: frontend hiện đã host trên Cloudflare Pages theo README/DEPLOY_CLOUDFLARE.md trong mã nguồn. Topology đề xuất hiện hành trong [SAAS_BLUEPRINT.md](SAAS_BLUEPRINT.md) giữ Pages và dùng compute riêng cho backend SaaS; PikaMC là upstream host, không mặc định là hạ tầng SaaS. Các so sánh topology bên dưới giữ làm tham khảo ngày 2026-10-05.
+
 ## Những gì biết từ tài liệu và những gì chưa biết
 
 Đã đọc local `Antimetal/README_Example.md`. File này có credential nên tiếp tục nằm ngoài tập publish; không copy vào repo công khai. Tài liệu published chỉ ghi các fact đã lược bỏ hostname/token:

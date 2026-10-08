@@ -1,6 +1,8 @@
-# Hợp đồng API Sune v1 — proposal v0.2
+# Hợp đồng API Sune v1 — proposal v0.3
 
-Ngày: 2026-10-05. Đây là hợp đồng đề xuất cho triển khai sau, không phải mô tả endpoint đang chạy. [Kiến trúc](ARCHITECTURE.md), [khảo sát nguồn](SOURCE_SURVEY.md) và [PikaMC/Cloudflare](PIKAMC_CLOUDFLARE.md) là phần liên quan. v1 là namespace; v0.2 là mức trưởng thành của tài liệu. Trước runtime cần chuyển DTO/endpoint dưới đây thành OpenAPI 3.1 và JSON Schema, kiểm chứng request/response examples và dùng chung validators với MCP.
+Cập nhật: 2026-10-08. Đây là hợp đồng đề xuất cho triển khai sau, không phải mô tả endpoint đang chạy. [Kiến trúc](ARCHITECTURE.md), [khảo sát nguồn](SOURCE_SURVEY.md) và [PikaMC/Cloudflare](PIKAMC_CLOUDFLARE.md) là phần liên quan. v1 là namespace; v0.3 là mức trưởng thành của tài liệu. Trước runtime cần chuyển DTO/endpoint dưới đây thành OpenAPI 3.1 và JSON Schema, kiểm chứng request/response examples và dùng chung validators với MCP.
+
+Phần mở rộng SaaS instance/client grants/enrollment/usage nằm trong [SAAS_BLUEPRINT.md](SAAS_BLUEPRINT.md). MCP inbound dùng `/mcp/{instanceId}` bound một Minecraft server; endpoint MCP global trong ví dụ nền dưới đây chỉ là namespace, không cấp quyền vượt instance. Gateway resolve server từ binding thay vì tin `serverId` client gửi.
 
 ## Quy ước chung
 
@@ -21,7 +23,7 @@ Ngày: 2026-10-05. Đây là hợp đồng đề xuất cho triển khai sau, kh
 | Workspace | `id,name,revision,createdAt`; membership được backend xác định |
 | Server | `id,workspaceId,name,connectionId,hostType,externalServerId,revision,createdAt`; hostType panel/vps/rcon chỉ là đường kết nối, không là capability |
 | Capability | `tool`, `supported:boolean`, `reason:null\|string`, `revision`, `features:string[]`; feature allowlist như atomic_empty_players, broadcast, direct_message, durable_operation_dedupe; không tự trust adapter schema |
-| Connection | `id,workspaceId,hostType,endpoint,credentialRef,bindingVersion,revision,state,capabilities`; state draft/checking/ready/unreachable/revoked; credentialRef chỉ opaque reference, không secret |
+| Connection | `id,workspaceId,hostType,mode,endpoint,connectorId,credentialRef,bindingVersion,revision,state,capabilities`; state draft/checking/ready/unreachable/revoked; mode existing_mcp/connector; endpoint và credentialRef chỉ có cho existing_mcp, null cho connector; connectorId nullable trước enrollment; credentialRef chỉ opaque reference, không secret |
 | ConnectionCheck | `id,connectionId,revision,state,startedAt,finishedAt,validUntil,capabilities,boundServer:{externalServerId,software}\|null,errorCode:null\|string`; state queued/checking/succeeded/failed/cancelled. Bound identity chỉ đáng tin khi succeeded |
 | Snapshot | `serverId,observedAt,receivedAt,source,connectionState,serverState,freshness,metrics,software,world,lastRestartAt,capabilities`; chi tiết dưới đây |
 | Player | `uuid:null\|string,name,gameRole:null\|string,sessionStartedAt:null\|timestamp,pingMs:null\|number`; không dùng gameRole làm workspace role. UUID có thể thiếu ở adapter read nhưng moderation yêu cầu identity đã resolve |
@@ -55,7 +57,7 @@ Policy groups: status → get_server_status; players → get_online_players; log
 | GET `/api/v1/workspaces/{workspaceId}` | 200 Workspace + ETag | Workspace member |
 | PATCH `/api/v1/workspaces/{workspaceId}` | `{name}` → 200 Workspace + ETag | owner/admin + If-Match |
 
-Không thiết kế password login/register/reset API ở v1. Các form hiện hữu giữ demo đến đợt integration. Workspace signup dùng identity provider trước, rồi POST workspace; không nhận `terms:true` của demo làm consent production. Membership invitations/billing ngoài MVP; không có endpoint giả thanh toán.
+Không thiết kế password login/register/reset API ở v1. Các form hiện hữu giữ demo đến đợt integration. Workspace signup dùng identity provider trước, rồi POST workspace; không nhận `terms:true` của demo làm consent production. Membership invitations/billing ngoài private beta; SaaS blueprint bổ sung commercial milestones trước paid launch; không có endpoint giả thanh toán.
 
 ## Connections và servers
 
@@ -63,9 +65,9 @@ Các path sau có prefix `/api/v1/workspaces/{workspaceId}`.
 
 | Method/path | Input → success | Ghi chú |
 | --- | --- | --- |
-| POST `/connections` | `{hostType,endpoint,credentialRef}` → 201 Connection state draft | owner/admin; endpoint max 240, HTTPS và egress allowlist; credentialRef phải do admin provisioning cấp đúng tenant |
+| POST `/connections` | `{hostType,mode,endpoint?,credentialRef?}` → 201 Connection state draft | owner/admin; existing_mcp yêu cầu HTTPS endpoint max 240/egress allowlist và credentialRef đúng tenant; connector cấm endpoint/credentialRef client gửi, tạo draft cho enrollment trước check |
 | GET `/connections/{connectionId}` | 200 Connection + ETag | owner/admin; URL không chứa credential; không log secret |
-| PATCH `/connections/{connectionId}` | `{endpoint?,credentialRef?}` → 200 Connection | owner/admin + If-Match; bindingVersion tăng, checks và approvals liên quan invalidated; không tự dispatch |
+| PATCH `/connections/{connectionId}` | `{endpoint?,credentialRef?}` → 200 Connection | owner/admin + If-Match; endpoint/credentialRef update chỉ cho existing_mcp, mode immutable; connector rotation qua provisioning riêng; bindingVersion tăng, checks và approvals invalidated; không tự dispatch |
 | POST `/connections/{connectionId}/checks` | `{}` → 202 ConnectionCheck + Location | owner/admin; discovery/auth + bounded read; kết quả không từ testOutcome client |
 | GET `/connections/{connectionId}/checks/{checkId}` | 200 ConnectionCheck | owner/admin, check phải thuộc connection/workspace |
 | POST `/connections/{connectionId}/checks/{checkId}/cancel` | `{}` → 200 ConnectionCheck | queued/checking chỉ read; terminal conflict trừ đã cancelled cùng intent |
@@ -80,6 +82,8 @@ Các path sau có prefix `/api/v1/workspaces/{workspaceId}`.
 | GET `/servers/{serverId}/audit` | `cursor,limit,type?,from?,to?` → paged AuditEvent | owner/admin; audit API không delete/clear; thời gian tối đa 30 ngày/request |
 | GET `/servers/{serverId}/policies` | 200 Policy + ETag | member; effectiveTools cho renderer; GET không chỉnh policy |
 | PUT `/servers/{serverId}/policies` | `{rules:{...toàn bộ keys...}}` → 200 Policy + ETag | owner/admin + If-Match; safety floor validate, invalidates pending approvals |
+
+Connector enrollment bound một draft connection (workspace/connectionId) trước khi có Server; authenticated handshake + read check xác nhận Minecraft identity, sau đó POST servers bind connection. Endpoint/credentialRef không bắt buộc cho connector.
 
 Credential provisioning là thao tác vận hành server-side ở milestone adapter, không thu thập host password qua wizard hiện tại. Connection check concurrent giới hạn một/connection; check khác cùng binding đang chạy trả 409 `CHECK_IN_PROGRESS` với resource ID. Tạo server chỉ bind một lần/connection: cùng binding/name/grants trả existing Server (200), intent khác trả 409 `CONNECTION_ALREADY_BOUND`. Idempotent reopen không tạo server khác dù HTTP retry.
 

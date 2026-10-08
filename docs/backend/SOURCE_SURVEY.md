@@ -2,6 +2,8 @@
 
 Ngày khảo sát: 2026-10-05. Phạm vi: đọc mã frontend và tài liệu để xác định dữ liệu mô phỏng, hành động nghiệp vụ, vòng đời bất đồng bộ và điểm tích hợp. Chưa thay đổi hoặc kết nối frontend tới backend.
 
+Đây là snapshot lịch sử; số dòng và trạng thái UI dưới đây tại ngày khảo sát ban đầu. Khảo sát và cập nhật mới ngày 2026-10-08 nằm trong [FRONTEND_SAAS_REVIEW.md](FRONTEND_SAAS_REVIEW.md), với định hướng [SaaS MCP Server](SAAS_BLUEPRINT.md). Quy trình đa tác nhân ghi ở đây không còn áp dụng theo AGENTS.md hiện hành.
+
 ## Căn cứ và trạng thái hiện tại
 
 - [README gốc](../../README.md), [README frontend](../../sune-preview/README.md) và [FRONTEND_QA.md](../../sune-preview/FRONTEND_QA.md) đã được đọc trước khi khảo sát. Hướng dẫn local `AGENTS.md` và `docs/agents/architecture.md` cũng đã được đọc; hai tệp này đang ignored, không được theo dõi trong Git nên không có liên kết xuất bản.
