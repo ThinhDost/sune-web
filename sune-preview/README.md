@@ -22,12 +22,15 @@ Open http://127.0.0.1:4173/. The Python preview server supports byte ranges for 
 
 - Landing page: `#/`
 - Dashboard: `#/dashboard/overview`
+- MCP endpoints and client configuration: `#/dashboard/mcp`
 - Console, Status, Players, Servers, Automations, Permissions, Logs and Settings: dashboard navigation.
 - Account interface previews: `#/signin`, `#/create`, `#/forgot`
 - Interaction states: `#/states`
 - Design system: `#/design`
 
-English/Vietnamese and light/dark/system preferences persist in the browser. Server state, commands and companion interactions use local sample data. Authentication forms do not submit credentials or create accounts. MCP setup endpoints are examples.
+Sune is intended as a SaaS platform providing MCP servers for Minecraft hosts. Each connected Minecraft server has a scoped Sune endpoint for authorized AI clients; a Sune connector or existing host MCP supplies host access. The current implementation previews this model without provisioning services.
+
+English/Vietnamese and light/dark/system preferences persist in the browser. Server state, commands and companion interactions use local sample data. Authentication forms do not submit credentials or create accounts. MCP setup endpoints are reserved `.example` addresses. Copying a configuration does not authorize a client or establish a connection.
 
 ## Flat visual system
 
@@ -96,6 +99,7 @@ The landing page's TPS chart drifts slowly from right to left, with its grid and
 - `scroll-motion.js`, `scroll-motion.css`: scoped GSAP ScrollTrigger entrances, hero depth and metric counters.
 - `status-trend.js`, `status-trend.css`: scrolling illustrative TPS trace.
 - `dashboard.js`, `auth.js`: dashboard and account views.
+- `mcp-preview.js`: lazily loaded endpoint previews, canonical tool catalog and credential-free client examples.
 - `music-player.js`, `music-player.css`: shared audio controls outside the route renderer.
 - `assets/`: local fonts, character cutouts and playlist.
 - `preview-server.py`: local HTTP preview with range support.
@@ -110,9 +114,11 @@ The main hero serves `assets/mascots/fubuki-hero-v2.webp`, an optimized copy of 
 
 ## Complete frontend journey
 
-Open `#/connect` to choose a panel, VPS or console/RCON path, enter a demo server name and an HTTPS adapter URL, simulate a connection check, and review tool permissions. Choose a sample success, timeout or permission-denied outcome to exercise recovery. The URL is never contacted; passwords and API tokens are not requested. The completed connection adds a named sample server to the dashboard.
+Open `#/connect` to choose a panel, VPS or console/RCON path and a connection mode, enter a demo server name (plus an HTTPS example URL only for an existing MCP bridge), simulate a connection check, and review tool permissions. Choose a sample success, timeout or permission-denied outcome to exercise recovery. The URL is never contacted; passwords and API tokens are not requested. The completed connection adds a named sample server to the dashboard.
 
-New connections allow read checks and block messages and save commands by default. Enabling either requires approval. Administrative operations require confirmation, file deletion stays blocked, and policies apply separately to each sample server. Offline startup has a cancellable loading state; an approved stop changes the sample state to offline.
+Choose a Sune connector preview or an existing host MCP bridge during setup. The existing MCP host address is separate from the Sune endpoint shown on MCP Servers. The Sune connector path previews private outbound enrollment without requesting a public host address or issuing an enrollment code. Both paths simulate connection checks and permission review; neither installs software or contacts a host.
+
+All sample servers allow read checks and block messages and save commands by default. Enabling either requires approval. Administrative operations require confirmation, restore and file deletion stay blocked, and policies apply separately to each sample server. Offline startup has a cancellable loading state; an approved stop changes the sample state to offline.
 
 The public routes are `#/docs`, `#/docs/connect`, `#/docs/permissions`, `#/docs/troubleshooting`, `#/pricing`, `#/integrations` and `#/about`. Unknown application routes show a 404 page. Pricing states that commercial service is not available and prices are unannounced.
 

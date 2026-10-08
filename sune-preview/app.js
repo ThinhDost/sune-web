@@ -42,16 +42,18 @@
       const name = String(config.name || '').trim().slice(0, 50);
       if (!name || !['panel','vps','rcon'].includes(config.hostType)) return false;
       let endpoint;
-      try { endpoint = new URL(config.endpoint); if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) return false; } catch (_) { return false; }
+      if (config.connectionMode === 'existing') {
+        try { endpoint = new URL(config.endpoint); if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) return false; } catch (_) { return false; }
+      }
       const previous = state.connection?.completedServerId;
       if (previous && state.data.servers.some(server => server.id === previous)) { state.selectedServerId = previous; api.navigate('/dashboard/overview'); return true; }
       if (state.data.servers.some(server => server.name.toLowerCase() === name.toLowerCase())) return false;
       const id = 'connected-' + Date.now().toString(36);
       const sample = state.data.servers[0];
-      state.data.servers.push(Object.assign({}, sample, {id, name, hostType:config.hostType, source:'demo', online:true,status:'online',tps:19.9,memoryUsed:1.2,cpu:12,ping:36,uptime:'Just connected',players:players.map(player => Object.assign({}, player)), world:'your_world'}));
+      state.data.servers.push(Object.assign({}, sample, {id, name, hostType:config.hostType, connectionMode:config.connectionMode === 'existing' ? 'existing' : 'managed', connectorEndpoint:endpoint?.href || null, source:'demo', online:true,status:'online',tps:19.9,memoryUsed:1.2,cpu:12,ping:36,uptime:'Just connected',players:players.map(player => Object.assign({}, player)), world:'your_world'}));
       state.selectedServerId = id;
       const grants = config.permissions || {};
-      state.pendingServerPolicies = Object.assign({}, state.pendingServerPolicies, {[id]:{status:'allow',players:'allow',logs:'allow',messages:grants.messages ? 'approval':'block',commands:grants.commands ? 'approval':'block',restart:'approval',moderate:'approval',stop:'approval',restore:'approval',delete:'block'}});
+      state.pendingServerPolicies = Object.assign({}, state.pendingServerPolicies, {[id]:{status:'allow',players:'allow',logs:'allow',messages:grants.messages ? 'approval':'block',commands:grants.commands ? 'approval':'block',restart:'approval',moderate:'approval',stop:'approval',restore:'block',delete:'block'}});
       if (state.connection) state.connection.completedServerId = id;
       api.toast(api.t('Your sample server is ready. No real host was contacted.','Máy chủ mẫu đã sẵn sàng. Chưa liên hệ host thật.'));
       api.navigate('/dashboard/overview'); return true;
@@ -77,11 +79,11 @@
   };
   const accountRoutes = ['/signin','/create','/forgot','/design','/states'];
   const resourceRoutes = ['/docs','/docs/connect','/docs/permissions','/docs/troubleshooting','/pricing','/integrations','/about'];
-  const dashboardRoutes = ['overview','servers','console','status','players','automations','permissions','logs','settings'].map(name=>'/dashboard/'+name);
+  const dashboardRoutes = ['overview','servers','mcp','console','status','players','automations','permissions','logs','settings'].map(name=>'/dashboard/'+name);
   const pageAssets = {
     connect:{key:'SuneConnect',files:['connect.css','connect.js']},
     resources:{key:'SuneResources',files:['resources.css','resources.js']},
-    dashboard:{key:'SuneDashboard',files:['dashboard.css','dashboard.js']},
+    dashboard:{key:'SuneDashboard',files:['dashboard.css','mcp-preview.js','dashboard.js']},
     account:{key:'SuneAuth',files:['auth.css','auth.js']}
   };
   const assetLoads = new Map();

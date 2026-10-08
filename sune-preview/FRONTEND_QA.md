@@ -1,5 +1,17 @@
 # Frontend completion check — 2026-10-05
 
+## SaaS MCP product update — 2026-10-08
+
+Sune now presents MCP servers for Minecraft hosts. Added `#/dashboard/mcp` with a selected-server endpoint, separate host binding, credential-free client example, copy/selection recovery and twelve canonical tool previews. Setup distinguishes a Sune connector preview from an existing host MCP bridge. Landing, docs, about and metadata describe the SaaS model while retaining explicit demo status. Existing artwork, portal, BMO, fonts and music assets are unchanged.
+
+Policies now use read allow/block and write approval/block across all sample servers. Messages/save default to block; lifecycle/moderation require approval; restore/delete stay blocked. Tool names match the proposed canonical registry rather than generic command execution.
+
+Headless installed Chrome checked 64 route/layout combinations: 1440×900 and 390×844, EN/VI, light/dark, eight public/product routes. All checked cases had one main and H1, named inputs/controls, unique IDs and no horizontal document overflow. Desktop/mobile light/dark MCP screenshots and landing screenshots were inspected. Browser checks passed for both setup modes, escaped names, separate host/client addresses, reopening without duplicates, copying the selected endpoint without credentials, clipboard-denied selection recovery, per-server policy isolation, approval before a sample save, direct MCP deep links, 404, landing animation cleanup and silent playlist opening/Escape.
+
+No JavaScript errors, unexpected HTTP failures or external endpoint requests occurred in the final run. JavaScript syntax, release packaging and whitespace were checked. The pre-existing uncommitted playlist file is preserved and excluded from this task's commit. These are local software-rendered browser results; live MCP/auth/billing, production deployment, physical-device performance and Safari/Firefox were not tested.
+
+The older entries below describe the checks and defaults at their respective dates.
+
 Scope: a complete, locally simulated product journey. No live Minecraft connection, authentication, AI execution, billing or deployment is included.
 
 ## Checked behavior
