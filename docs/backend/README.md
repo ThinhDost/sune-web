@@ -1,6 +1,9 @@
-# Sune backend — đề xuất trước triển khai
+# Sune backend — thiết kế và trạng thái triển khai
 
-Ngày cập nhật: 2026-10-08. Trạng thái: **đặc tả đề xuất**, chưa có backend runtime, database, tài khoản thật hoặc kết nối Minecraft thật. Sune là SaaS cung cấp MCP Server cho các host Minecraft.
+Ngày cập nhật: 2026-10-08. Đã có **backend nền chạy local** với PostgreSQL, session, API đọc theo workspace và kiểm thử tích hợp. Đăng nhập provider thật, MCP/live Minecraft và triển khai public còn chờ các bước tiếp theo. Sune là SaaS cung cấp MCP Server cho các host Minecraft.
+
+- [Trạng thái triển khai](IMPLEMENTATION_STATUS.md): route thực, cách kiểm chứng, giới hạn và đầu vào còn cần.
+- [Chạy backend](../../backend/README.md), [OpenAPI 3.1 thực](../../backend/openapi.json), [kiến thức cho người mới](../../knowledge.md).
 
 - [Khảo sát mã nguồn](SOURCE_SURVEY.md): dữ liệu mô phỏng, điểm nối và các bất biến cần giữ.
 - [Kiến trúc backend/MCP](ARCHITECTURE.md): ranh giới dịch vụ, dữ liệu, phân quyền và lộ trình.

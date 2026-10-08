@@ -1,8 +1,10 @@
 # Hợp đồng API Sune v1 — proposal v0.3
 
-Cập nhật: 2026-10-08. Đây là hợp đồng đề xuất cho triển khai sau, không phải mô tả endpoint đang chạy. [Kiến trúc](ARCHITECTURE.md), [khảo sát nguồn](SOURCE_SURVEY.md) và [PikaMC/Cloudflare](PIKAMC_CLOUDFLARE.md) là phần liên quan. v1 là namespace; v0.3 là mức trưởng thành của tài liệu. Trước runtime cần chuyển DTO/endpoint dưới đây thành OpenAPI 3.1 và JSON Schema, kiểm chứng request/response examples và dùng chung validators với MCP.
+Cập nhật: 2026-10-08. Đây là hợp đồng mục tiêu; chỉ một phần nền đã có runtime. [Kiến trúc](ARCHITECTURE.md), [khảo sát nguồn](SOURCE_SURVEY.md) và [PikaMC/Cloudflare](PIKAMC_CLOUDFLARE.md) là phần liên quan. v1 là namespace; v0.3 là mức trưởng thành của tài liệu. Phần runtime có OpenAPI 3.1 và JSON Schema riêng; mỗi bước tiếp theo cần chuyển DTO/endpoint tương ứng thành schema, kiểm chứng request/response và dùng chung validators với MCP khi transport đó được xây.
 
 Phần mở rộng SaaS instance/client grants/enrollment/usage nằm trong [SAAS_BLUEPRINT.md](SAAS_BLUEPRINT.md). MCP inbound dùng `/mcp/{instanceId}` bound một Minecraft server; endpoint MCP global trong ví dụ nền dưới đây chỉ là namespace, không cấp quyền vượt instance. Gateway resolve server từ binding thay vì tin `serverId` client gửi.
+
+**Triển khai 2026-10-08:** một phần nền đã có runtime; xem [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) và [OpenAPI thực](../../backend/openapi.json). Tài liệu này vẫn là hợp đồng mục tiêu, không ngụ ý mọi route đã hoạt động. Runtime dùng UUID; console sequence là decimal string để giữ chính xác bigint. Logout cần phiên hợp lệ và không yêu cầu Idempotency-Key; sau thu hồi, gọi lại trả 401.
 
 ## Quy ước chung
 

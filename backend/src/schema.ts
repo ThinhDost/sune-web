@@ -1,0 +1,15 @@
+export const uuid = { type: 'string', format: 'uuid' };
+export const text = { type: 'string' };
+export const object = (properties: Record<string, unknown>, required = Object.keys(properties)) => ({ type: 'object', additionalProperties: false, properties, required });
+export const listQuery = object({ limit: { type: 'string', pattern: '^(?:[1-9]|[1-9][0-9]|100)$' }, cursor: { type: 'string', maxLength: 1024 } }, []);
+export const workspaceParams = object({ workspaceId: uuid });
+export const serverParams = object({ workspaceId: uuid, serverId: uuid });
+export const instanceParams = object({ instanceId: uuid });
+export const workspaceBody = object({ name: { type: 'string', minLength: 1, maxLength: 80 } });
+export const revisionHeader = object({ 'if-match': { type: 'string', pattern: '^"[1-9][0-9]*"$' } }, ['if-match']);
+export const errorSchema = object({ error: object({ code: text, message: text, retryable: { type: 'boolean' } }), meta: object({ requestId: text }) });
+export const envelope = (data: unknown) => object({ data, meta: object({ requestId: text }) });
+export const workspaceSchema = object({ id: uuid, name: text, revision: { type: 'integer', minimum: 1 }, createdAt: { type: 'string', format: 'date-time' } });
+export const serverSchema = object({ id: uuid, workspaceId: uuid, name: text, connectionId: uuid, hostType: { enum: ['panel','vps','rcon'] }, externalServerId: text, revision: { type: 'integer' }, createdAt: { type: 'string', format: 'date-time' } });
+export const instanceSchema = object({ id: uuid, workspaceId: uuid, serverId: uuid, connectionId: uuid, endpoint: { type: 'string', format: 'uri' }, state: { enum: ['draft','provisioning','ready','suspended','revoked'] }, revision: { type: 'integer' }, bindingVersion: { type: 'integer' }, toolRegistryVersion: text, createdAt: { type: 'string', format: 'date-time' }, updatedAt: { type: 'string', format: 'date-time' } });
+export const collection = (item: unknown) => envelope(object({ items: { type: 'array', items: item }, nextCursor: { type: ['string', 'null'] } }));

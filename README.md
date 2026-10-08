@@ -36,8 +36,10 @@ See the [website documentation](sune-preview/README.md) for routes and playlist 
 
 MCP connections, Minecraft commands, authentication and automation are interface demonstrations. They do not connect to a live server or create accounts. Music playback uses the bundled audio files and starts only after user interaction.
 
-## Backend proposal
+## Backend
 
-The [backend discovery and API contract](docs/backend/README.md) map the frontend to a proposed REST API, shared MCP services, persisted approvals and scoped Minecraft adapters. This is a design proposal; no backend or live connection is implemented yet. The frontend now previews the SaaS host-to-endpoint journey.
+The [backend foundation](backend/README.md) now provides PostgreSQL migrations, sessions, tenant-scoped REST reads, transactional workspace creation, revision checks and explicit local fixtures. Its [OpenAPI contract](backend/openapi.json) is generated from runtime schemas. The frontend still previews the SaaS host-to-endpoint journey and is not connected to this API.
+
+The [target architecture and implementation status](docs/backend/README.md) distinguish available features from planned MCP transport/OAuth, live host adapters, approvals, connectors and billing. Managed Google/Discord sign-in awaits provider configuration. Read [knowledge.md](knowledge.md) for beginner-friendly stack and cybersecurity notes. No live host connection or backend deployment has been performed.
 
 Font licenses are included under `sune-preview/assets/fonts/`. No project-wide license is assigned by this repository.

@@ -1,7 +1,9 @@
-# Publish the standalone website and selected repository documentation.
+# Publish the standalone website, backend source and selected documentation.
 /*
 !/.gitignore
 !/README.md
+!/knowledge.md
+!/backend/
 !/sune-preview/
 !/docs/
 /docs/*
@@ -15,3 +17,6 @@
 **/node_modules/
 **/.DS_Store
 /sune-preview/.pages-build/
+/backend/dist/
+/backend/.local/
+!/backend/.env.example

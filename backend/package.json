@@ -1,0 +1,34 @@
+{
+  "name": "sune-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node --env-file-if-exists=.env dist/src/main.js",
+    "migrate": "node --env-file-if-exists=.env dist/scripts/migrate.js",
+    "seed:dev": "node --env-file-if-exists=.env dist/scripts/seed.js",
+    "test": "npm run build && node --test --test-concurrency=1 dist/test/*.test.js",
+    "openapi": "node dist/scripts/openapi.js",
+    "dev:local": "npm run build && node dist/scripts/dev-local.js"
+  },
+  "dependencies": {
+    "@fastify/cookie": "11.1.2",
+    "@fastify/rate-limit": "11.2.0",
+    "@fastify/swagger": "9.9.1",
+    "fastify": "5.12.5",
+    "openid-client": "6.8.8",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.1",
+    "@types/pg": "8.23.1",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "embedded-postgres": "18.4.0-beta.17",
+    "typescript": "7.0.2"
+  }
+}

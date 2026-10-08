@@ -1,0 +1,141 @@
+# Kiến thức từ dự án Sune
+
+Cập nhật: 2026-10-08. Tài liệu dành cho người mới, giải thích **mã đã xây** và phần còn trong kế hoạch. Sune là SaaS cung cấp MCP Server cho các host Minecraft. Backend nền chạy được trên máy local; website hiện vẫn dùng dữ liệu mẫu và chưa nối với backend này.
+
+## 1. Frontend, backend và database là gì?
+
+Frontend là giao diện bạn nhìn thấy: nút, biểu đồ, danh sách server. Backend nhận yêu cầu, xác minh người dùng, kiểm tra quyền và xử lý dữ liệu. Database lưu dữ liệu qua các lần khởi động. Một nút bị ẩn trên frontend không bảo vệ được server: người khác vẫn có thể gửi yêu cầu trực tiếp tới backend.
+
+Kiến trúc hiện tại có một ứng dụng backend chia thành các module. Cách này gọi là **modular monolith**: đăng nhập, phân quyền, workspace và đọc dữ liệu nằm trong cùng dịch vụ, nhưng có ranh giới mã riêng. Nó giúp học và kiểm tra dễ hơn khi dự án còn nhỏ. Khi có worker xử lý lệnh Minecraft, worker sẽ là tiến trình riêng; phần đó chưa được xây.
+
+```mermaid
+flowchart LR
+  Local[Client thử API local] --> API[Sune API: Node + Fastify]
+  API --> DB[(PostgreSQL)]
+  Login[Google / Discord qua dịch vụ tài khoản] -. chờ cấu hình .-> API
+  Web[Frontend hiện tại trên Cloudflare Pages] -. chưa tích hợp .-> API
+  API -. adapter chưa xây .-> Host[MCP của host Minecraft]
+  AI[AI client của khách hàng] -. MCP OAuth chưa xây .-> API
+```
+
+Mũi tên liền là phần đã kiểm tra chạy được. Mũi tên nét đứt là phần cần làm tiếp. VPS/host Minecraft chạy trò chơi; nó không tự trở thành máy chạy SaaS Sune. Cần xác nhận nhà cung cấp cho phép chạy thêm dịch vụ trước khi dùng chung máy.
+
+## 2. Tech stack đang dùng
+
+| Công nghệ | Vai trò trong Sune | Điều nên hiểu |
+| --- | --- | --- |
+| Node.js 24 | Chạy JavaScript backend ngoài trình duyệt | Phù hợp tác vụ API và chờ dữ liệu qua mạng. Công việc CPU nặng cần xử lý riêng. Node 24 là dòng LTS; phiên bản minor có thể được cập nhật. |
+| TypeScript 7 | Kiểm tra kiểu khi biên dịch | Giúp phát hiện lỗi nối các module. Không tự xác minh JSON từ Internet: vẫn cần kiểm tra khi nhận request. |
+| Fastify 5 | Định tuyến HTTP, hooks và response schemas | Hooks dùng cho session/CSRF. Quyền workspace do Sune tự kiểm tra; framework không biết server nào thuộc khách hàng nào. |
+| PostgreSQL | Lưu tài khoản, workspace, membership, cache và audit | Khóa ngoại và transaction giúp giữ dữ liệu nhất quán. Vận hành thật cần backup và tài khoản database giới hạn quyền. |
+| `pg` | Gửi truy vấn SQL từ Node | Dữ liệu đi qua tham số `$1`, `$2`; transaction dùng cùng một connection. |
+| `openid-client` 6 | Tích hợp dịch vụ đăng nhập OIDC | Đã có flow code/PKCE/state/nonce; Google/Discord thật còn chờ chọn và cấu hình nhà cung cấp. |
+| `@fastify/cookie` | Đọc/ghi cookie phiên | Cookie chứa mã phiên ngẫu nhiên, không chứa token quản trị Minecraft. |
+| `@fastify/rate-limit` | Giới hạn số request theo IP | Hiện giới hạn riêng mỗi tiến trình; chưa phải giới hạn chung cho nhiều máy backend. |
+| JSON Schema / Ajv | Kiểm tra cấu trúc dữ liệu | Từ chối trường lạ và kiểu sai. Schema là mã do dự án định nghĩa; không thực thi schema tùy ý do khách hàng đưa vào. |
+| OpenAPI 3.1 / `@fastify/swagger` | Hợp đồng API sinh từ route thực | Frontend có thể dựa vào đó khi bỏ dữ liệu mẫu. OpenAPI của phần nền không bao gồm mọi tính năng trong thiết kế tương lai. |
+| `node:test`, `embedded-postgres` | Kiểm thử với PostgreSQL tạm thật | Chỉ là công cụ phát triển. Không dùng PostgreSQL tạm làm database production. |
+
+Phiên bản dependency cụ thể nằm trong `backend/package.json` và `package-lock.json`. `npm ci` cài theo lockfile. Lựa chọn stack ưu tiên cùng ngôn ngữ với frontend và giao dịch dữ liệu rõ ràng; đổi lại, chúng ta phải vận hành một dịch vụ Node cùng PostgreSQL. [Node release schedule](https://nodejs.org/en/about/previous-releases), [Fastify schemas](https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/), [pg transactions](https://node-postgres.com/features/transactions).
+
+## 3. Xác thực khác phân quyền
+
+**Authentication — xác thực:** “Bạn là ai?” Dịch vụ tài khoản xác minh danh tính qua Google/Discord; Sune kiểm tra kết quả OIDC và tạo phiên.
+
+**Authorization — phân quyền:** “Bạn được làm gì với tài nguyên này?” Sau đăng nhập, backend vẫn phải kiểm tra membership của workspace và policy của server. Người dùng A đăng nhập hợp lệ không được xem Minecraft của khách hàng B. Đây là nguyên tắc kiểm tra quyền trên từng request. [OWASP Authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html).
+
+Workspace là không gian quản lý của một khách hàng/nhóm. Membership nối người dùng với workspace, kèm role `owner`, `admin`, `operator` hoặc `viewer`. Hiện role áp dụng cho tất cả server trong workspace; quyền riêng từng server cho từng người chưa có.
+
+Trong mã hiện tại, API lấy user từ phiên trong database, không tin `X-User-ID` hay `role` do client gửi. Tài nguyên ngoài workspace trả 404 để không xác nhận nó tồn tại cho người ngoài. Thiếu phiên trả 401; thành viên viewer muốn đổi tên workspace trả 403. UUID khó đoán là định danh; nó không thay bước kiểm tra quyền.
+
+**BOLA/IDOR** là lỗi đọc/sửa tài nguyên bằng cách đổi ID mà server không kiểm tra quyền. Ví dụ thay `serverId` trong URL rồi thấy server của người khác. Sune có kiểm thử dùng tài khoản workspace B để gọi snapshot, console, policy và MCP instance của A; các request bị từ chối. Khóa ngoại ghép `(workspace_id, connection_id)` còn ngăn database gắn server A vào connection của B do lỗi lập trình.
+
+## 4. Google/Discord, OIDC và phiên đăng nhập
+
+Chúng ta sẽ dùng dịch vụ quản lý tài khoản làm trung gian. Dịch vụ đó xử lý Google/Discord; Sune nhận danh tính qua **OpenID Connect (OIDC)**. OAuth dùng để cấp quyền; OIDC bổ sung thông tin danh tính. Thư viện `openid-client` xử lý giao thức và kiểm tra token, thay vì tự viết thuật toán kiểm tra chữ ký. [openid-client](https://github.com/panva/openid-client).
+
+Flow đã viết:
+
+1. Sune tạo `state`, `nonce` và PKCE verifier, lưu flow có hạn 5 phút và cookie ràng buộc trình duyệt.
+2. Người dùng chuyển tới dịch vụ đăng nhập cùng PKCE challenge. `returnTo` chỉ được là đường nội bộ trong allowlist.
+3. Callback tiêu thụ flow một lần, kiểm tra `state`/`nonce`/PKCE và ID token.
+4. Danh tính `(issuer, subject)` tìm ra tài khoản Sune. Không tự nhập hai tài khoản làm một chỉ vì email giống nhau.
+5. Sune cấp phiên mới, thu hồi phiên cũ nếu có, rồi chuyển về giao diện.
+
+Verifier/nonce được mã hóa bằng **AES-256-GCM** trước khi lưu. Mã hóa cho phép đọc lại khi biết key; GCM còn phát hiện sửa ciphertext. Key lưu riêng trong cấu hình bí mật. Đây là bảo vệ nội dung flow trong database, không thay TLS hoặc bảo vệ máy backend.
+
+Cookie phiên là chuỗi ngẫu nhiên 32 byte. Database chỉ lưu **SHA-256 hash** của mã phiên; hash không phải mã hóa và không có bước giải mã. Backend hash cookie nhận được rồi tra phiên chưa hết hạn/chưa thu hồi. Phiên hiện có hạn 8 giờ. Đây là token ngẫu nhiên, khác mật khẩu dễ đoán: nếu tự quản mật khẩu trong tương lai, phải dùng cơ chế chuyên cho password, không áp dụng SHA-256 đơn giản này.
+
+Cookie đặt `HttpOnly` để JavaScript không đọc trực tiếp, `SameSite=Lax` để hạn chế gửi cookie trong ngữ cảnh khác site và `Secure` khi public origin là HTTPS. Production dùng tiền tố `__Host-`, path `/`, không đặt domain. Các thuộc tính này giảm rủi ro; frontend vẫn cần phòng XSS vì mã độc chạy trong trang có thể gửi request dưới danh nghĩa người dùng.
+
+Provider thật chưa được cấu hình. `/auth/login` trả 503 rõ ràng. `/auth/dev-login` là lối thử fixture chỉ khi bật flags trên loopback; cấu hình production từ chối bật nó.
+
+## 5. CSRF, Origin và CORS
+
+**CSRF** xảy ra khi một trang khác dụ trình duyệt đang có cookie gửi thao tác tới ứng dụng. Với request sửa dữ liệu, Sune yêu cầu cả `Origin` đúng với public origin và `X-CSRF-Token` đúng phiên. Thử từ origin lạ hoặc bỏ token trả 403. SameSite là một lớp bổ sung, không thay toàn bộ kiểm tra. [OWASP CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html).
+
+**CORS** là quy tắc trình duyệt về truy cập response giữa các origin. Nó không xác thực người dùng và không chặn chương trình ngoài trình duyệt gửi request. Thiết kế Sune chọn API cùng origin với web qua edge proxy; hiện chưa mở cross-origin cho frontend đang chạy ở port khác. Đăng nhập local và API thử dùng origin backend `http://127.0.0.1:4300`.
+
+## 6. Validation, SQL injection và dữ liệu không đáng tin
+
+JSON Schema kiểm tra ID, tên, kiểu dữ liệu và trường cho phép trước handler. Gửi thêm `approved:true` hoặc `role:owner` vào body tạo workspace sẽ bị từ chối, không được âm thầm chấp nhận. Request body có giới hạn 16 KiB; list tối đa 100 bản ghi.
+
+**SQL injection** là lỗi khiến dữ liệu người dùng trở thành cú pháp SQL. Sune dùng truy vấn có tham số, ví dụ:
+
+```sql
+SELECT w.* FROM workspaces w
+JOIN memberships m ON m.workspace_id = w.id
+WHERE w.id = $1 AND m.user_id = $2;
+```
+
+Giá trị `$1`, `$2` được truyền riêng. Không ghép tên workspace vào chuỗi SQL. Kiểm thử lưu tên trông như lệnh `DROP TABLE` và xác nhận nó chỉ là văn bản, bảng users vẫn tồn tại.
+
+Log Minecraft và tên người chơi cũng là dữ liệu không đáng tin. API trả JSON/text; khi tích hợp frontend phải render text an toàn, không gán vào HTML tùy ý. Registry đã định nghĩa 12 tool với arguments cụ thể; chưa có dispatcher. Lệnh shell/console tùy ý không phải cách cấp quyền quản lý Minecraft.
+
+## 7. Transaction, idempotency và ETag
+
+**Transaction** gom nhiều bước thành một thay đổi: tạo workspace, owner membership, entitlement, idempotency và audit phải cùng thành công hoặc cùng rollback. Kiểm thử cố ý làm bước audit thất bại và xác nhận workspace không bị tạo dở.
+
+**Idempotency** giúp xử lý request bị gửi lại do mạng chậm hoặc bấm hai lần. `Idempotency-Key` giống nhau và body giống nhau trả cùng workspace; body khác trả 409. Key có hạn 24 giờ. Khi phát lại, backend vẫn kiểm tra quyền hiện tại; người đã mất membership không được lấy dữ liệu từ kết quả cũ. Năm request tạo đồng thời đã được kiểm tra chỉ tạo một workspace và một audit.
+
+**ETag/If-Match** ngăn lưu đè bản mới. Bạn đọc revision 1; người khác đã đổi thành revision 2. Gửi `If-Match: "1"` bị trả 412 để bạn tải lại. Thiếu header trả 428. Đây là kiểm soát xung đột; không thay phân quyền.
+
+Cursor phân trang được ký HMAC và ràng buộc với người dùng/workspace/collection. Chỉnh cursor hoặc dùng cursor của console cho danh sách server bị từ chối. HMAC chống sửa; nội dung cursor không được mã hóa và không chứa secret. Không dùng cursor làm token đăng nhập.
+
+## 8. Dữ liệu thật, dữ liệu cũ và dữ liệu mẫu
+
+`source.kind=fixture` đánh dấu mẫu local. Fixtures/dev-login mặc định tắt, chỉ được bật rõ trong dev/test loopback. Seed yêu cầu database trống, không ghi đè dữ liệu có sẵn. Khi tắt fixtures, server và instance fixture không được API đưa ra như host thật.
+
+Snapshot có `observedAt`, `receivedAt`, `freshness` và trạng thái connection riêng trạng thái Minecraft. Không có mẫu thì metric là `null`, kèm `no_sample`; metric không hỗ trợ có lý do `unsupported`. Mẫu quá 30 giây hoặc connection lỗi thành stale và giữ giá trị cũ. Không đổi `null` thành `0`, và không suy ra Minecraft offline chỉ vì mất đường kết nối.
+
+Danh sách player có availability: rỗng do chưa có dữ liệu không chứng minh zero players. Vì vậy automation “restart khi không có ai” phải chờ dữ liệu thật đủ mới và điều kiện được kiểm tra lúc thực thi; automation chưa có ở bản nền.
+
+## 9. MCP, upstream và SSRF — phần tiếp theo
+
+Sune sẽ có hai vai trò: **MCP server** phục vụ AI client của khách hàng; **MCP client/adapter** gọi MCP của host Minecraft. Credential của hai hướng là riêng biệt. Token của PikaMC không gửi xuống browser và không copy vào cấu hình AI client của khách hàng.
+
+Đăng nhập Google/Discord cho dashboard chưa tạo ra hệ thống OAuth phù hợp cho MCP. Inbound gateway còn cần token có audience đúng instance, scopes, client consent, expiry và revoke; nó chưa được xây. Các URL instance hiện chỉ là metadata và trả lỗi rõ ràng khi gọi transport.
+
+**SSRF** là lỗi backend bị dụ gọi địa chỉ mạng do người tấn công chọn, ví dụ dịch vụ nội bộ hoặc metadata cloud. Khi xây adapter, cần kiểm tra HTTPS, địa chỉ IP/DNS thực tế, redirects, allowlist, kích thước response và timeout; kiểm tra chuỗi URL đơn thuần chưa đủ. Hiện backend nền không gọi URL MCP của khách hàng. [OWASP SSRF](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html).
+
+Write Minecraft cần approval gắn với đúng hành động, arguments, policy revision và binding, rồi worker kiểm tra lại quyền lúc dispatch. AI không tự phê duyệt yêu cầu của nó. Nếu mất kết nối sau khi gửi restart, kết quả có thể chưa biết; không tự gửi lại cho đến khi có bằng chứng dedupe/receipt. Đây còn là kế hoạch, chưa phải chức năng của bản hiện tại.
+
+## 10. HTTPS, Cloudflare và bí mật
+
+**TLS/HTTPS** bảo vệ dữ liệu trên đường truyền và xác minh đích bằng certificate. Production public origin bắt buộc HTTPS. PostgreSQL remote yêu cầu TLS với kiểm tra certificate; cấu hình không cho dùng query URL để âm thầm tắt kiểm tra. HTTP loopback chỉ được dùng cho bài thử local.
+
+Cloudflare Pages tiếp tục phục vụ frontend. Backend Node và database cần nơi chạy riêng. Cloudflare Workers có API tương thích Node nhưng không tương đương máy Node thông thường; native PostgreSQL của bài thử không chạy như vậy trên Workers. Nếu chọn toàn bộ backend trên Workers, phải đánh giá lại runtime/database/background jobs và kiểm thử riêng. [Cloudflare Node compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/).
+
+Worker hiện có xử lý byte ranges cho nhạc. Khi thêm `/api` và `/auth`, phải giữ routing asset/nhạc và không cache API, bảo toàn cookie và canonical origin. Chưa thay Worker trong bản này. Token edge→origin bảo vệ đường truyền dịch vụ; nó không thay quyền của khách hàng.
+
+Secret gồm client secret, mật khẩu database, token upstream và key mã hóa/ký. Không đặt chúng trong Git, HTML/JavaScript frontend, screenshot hay log. `.env` bị Git ignore; `.env.example` chỉ có placeholder. Nếu secret đã lộ, cần thu hồi/thay mới; xóa đoạn văn không làm token cũ hết hiệu lực.
+
+Log Sune chỉ ghi method, mẫu route, status và request ID. Nó bỏ query OAuth code, cookie, body và nội dung lỗi database. Điều này đã được kiểm thử. Cần dùng request ID khi điều tra, thay vì bật ghi toàn bộ credential.
+
+## 11. Cách học và giới hạn hiện tại
+
+Đọc theo thứ tự: `backend/README.md` để chạy local; `backend/openapi.json` để xem hợp đồng thực; `backend/src/sessions.ts` và `reads.ts` để hiểu quyền; `backend/test/foundation.test.ts` để xem cả request được phép và bị từ chối.
+
+Một kiểm thử đạt chứng minh tình huống đó hoạt động trong môi trường thử, không chứng minh tất cả cấu hình production đều đúng. Hiện còn thiếu provider thật, upstream discovery, MCP OAuth, provisioning, worker/approval, frontend live, connector và billing. Audit đã được ghi cùng transaction, nhưng quyền database chưa làm nó bất biến trước database owner. Cần tách quyền migration/runtime, retention cho phiên/flow, backup và thử restore, edge protection và giới hạn chung trước khi public.
+
+Không cần gửi asset hoặc credential để chạy phần nền. Phần tiếp theo cần tên dịch vụ đăng nhập, thông tin MCP đã bỏ secret, đường HTTPS/private và nơi chạy Sune. Credential sẽ được nhập qua cấu hình local/secret store theo hướng dẫn khi đến bước đó.
