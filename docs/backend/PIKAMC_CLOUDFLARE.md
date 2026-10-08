@@ -16,7 +16,7 @@ Cập nhật 2026-10-08: frontend hiện đã host trên Cloudflare Pages theo R
 | Hướng dẫn kiểm tra bằng `ping` | Dòng 44, 68 | Chưa chạy tool hoặc chứng minh tool catalog Minecraft |
 | Script setup được gọi idempotent | Dòng 78 | Chỉ nói đăng ký CLI, không chứng minh host command dedupe |
 
-README không kèm source MCP server, SDK version, `tools/list`, input/output schemas, Minecraft instance identity, execution receipts hoặc quyền SSH/root. Không gọi endpoint hoặc gửi token trong đợt này. Việc người dùng gọi dịch vụ là VPS không đủ để giả định có thể chạy Node/PostgreSQL/cloudflared; PikaMC có thể cấp quyền host hoặc chỉ container/panel, cần xác nhận.
+README không kèm source MCP server, SDK version, `tools/list`, input/output schemas, Minecraft instance identity, execution receipts hoặc quyền SSH/root. Không gọi endpoint hoặc gửi token trong đợt này. Người dùng xác nhận ngày 2026-10-08 đây là VPS thuê hàng tháng chạy Minecraft/MCP, hiện sử dụng panel và chưa rõ quyền SSH/root/sudo. Cần xác minh quyền cài dịch vụ ở hệ điều hành và tài nguyên CPU/RAM trước khi đánh giá chạy Node/PostgreSQL/cloudflared cùng máy. File hướng dẫn vẫn có tại đường dẫn local, không cần gửi lại trừ khi đã thay đổi; kiểm tra chỉ trích xuất facts đã bỏ secret.
 
 Token literal được coi là secret nếu còn hiệu lực. Không chuyển credential vào frontend, Worker asset bundle, tool arguments AI, Git hoặc log. Trước live integration cần credential mới nếu token trong README đang dùng, cất trong secret store và đường TLS/private. Không gửi Bearer qua public HTTP; HTTP loopback chỉ được dùng bởi connector cùng host qua cấu hình server-managed explicit, không qua wizard tùy ý.
 

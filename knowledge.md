@@ -54,6 +54,17 @@ Trong mã hiện tại, API lấy user từ phiên trong database, không tin `X
 
 Chúng ta sẽ dùng dịch vụ quản lý tài khoản làm trung gian. Dịch vụ đó xử lý Google/Discord; Sune nhận danh tính qua **OpenID Connect (OIDC)**. OAuth dùng để cấp quyền; OIDC bổ sung thông tin danh tính. Thư viện `openid-client` xử lý giao thức và kiểm tra token, thay vì tự viết thuật toán kiểm tra chữ ký. [openid-client](https://github.com/panva/openid-client).
 
+### Application trên portal và hai callback
+
+Muốn dùng credential OAuth riêng cho Google, tạo project trong Google Cloud Console, cấu hình consent screen và tạo OAuth client loại Web application. Với Discord, tạo application trong Developer Portal và cấu hình OAuth2. Mỗi nhà cung cấp cấp Client ID và Client Secret riêng. Client ID nhận diện ứng dụng; Client Secret xác thực ứng dụng và phải giữ bí mật. [Google OAuth setup](https://developers.google.com/identity/protocols/oauth2/web-server), [Discord OAuth2](https://docs.discord.com/developers/topics/oauth2).
+
+Với dịch vụ tài khoản trung gian, có hai lượt quay về cần phân biệt:
+
+- **Google/Discord → dịch vụ tài khoản:** redirect URI do dịch vụ tài khoản cung cấp; credential Google/Discord được cấu hình ở dịch vụ đó. Ví dụ hướng dẫn Google của Auth0 dùng callback trên domain Auth0; đây chỉ là ví dụ về cơ chế, chưa chọn Auth0 cho Sune. [Managed Google connection](https://auth0.com/docs/authenticate/identity-providers/social-identity-providers/google).
+- **Dịch vụ tài khoản → Sune:** đăng ký ứng dụng Sune ở dịch vụ tài khoản với callback `PUBLIC_ORIGIN/auth/callback`. Issuer, Client ID và Client Secret của ứng dụng này là các giá trị đưa vào cấu hình OIDC của backend Sune.
+
+Callback là địa chỉ nhận kết quả sau khi đăng nhập. URL phải khớp cấu hình, gồm protocol, hostname, port và path. Không nhập Client Secret Google/Discord vào cấu hình OIDC Sune thay cho secret của ứng dụng trên dịch vụ trung gian. Chọn dịch vụ và domain trước khi chốt URL thật; backend hiện chưa cấu hình provider.
+
 Flow đã viết:
 
 1. Sune tạo `state`, `nonce` và PKCE verifier, lưu flow có hạn 5 phút và cookie ràng buộc trình duyệt.
@@ -125,6 +136,8 @@ Write Minecraft cần approval gắn với đúng hành động, arguments, poli
 **TLS/HTTPS** bảo vệ dữ liệu trên đường truyền và xác minh đích bằng certificate. Production public origin bắt buộc HTTPS. PostgreSQL remote yêu cầu TLS với kiểm tra certificate; cấu hình không cho dùng query URL để âm thầm tắt kiểm tra. HTTP loopback chỉ được dùng cho bài thử local.
 
 Cloudflare Pages tiếp tục phục vụ frontend. Backend Node và database cần nơi chạy riêng. Cloudflare Workers có API tương thích Node nhưng không tương đương máy Node thông thường; native PostgreSQL của bài thử không chạy như vậy trên Workers. Nếu chọn toàn bộ backend trên Workers, phải đánh giá lại runtime/database/background jobs và kiểm thử riêng. [Cloudflare Node compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/).
+
+Cập nhật bối cảnh PikaMC: bạn xác nhận đang thuê VPS hàng tháng để chạy Minecraft và đã cài MCP trên đó; hiện bạn sử dụng panel, chưa rõ quyền SSH/root/sudo. Panel quản lý trò chơi và quyền quản trị hệ điều hành là hai phạm vi khác nhau. Chưa kết luận có thể cài backend/database trên cùng VPS. Nếu xác nhận đủ quyền và tài nguyên, có thể đánh giá chạy thử các dịch vụ riêng trên cùng máy; vị trí chạy SaaS public vẫn cần quyết định riêng. Chưa cần cung cấp credential SSH để xác minh thông tin này.
 
 Worker hiện có xử lý byte ranges cho nhạc. Khi thêm `/api` và `/auth`, phải giữ routing asset/nhạc và không cache API, bảo toàn cookie và canonical origin. Chưa thay Worker trong bản này. Token edge→origin bảo vệ đường truyền dịch vụ; nó không thay quyền của khách hàng.
 

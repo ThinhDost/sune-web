@@ -51,7 +51,7 @@ Use a reviewed, separate database runtime role before public deployment. Databas
 
 ## Inputs needed for the next phase
 
-The user has selected managed Google/Discord login and currently has only a PikaMC Minecraft host. The foundation does not require real credentials.
+The user has selected managed Google/Discord login and confirmed that PikaMC is a monthly rented VPS running Minecraft and an existing MCP server. They currently use the panel and are unsure about SSH/root/sudo access. OS-level installation privileges and available CPU/RAM are therefore still unverified. The foundation does not require real credentials; co-locating an initial backend is a possibility to evaluate once those facts are known, not an authorized deployment.
 
 1. **Managed identity service:** vendor, public OIDC issuer and client ID; enabled Google/Discord connections and allowed callback/origin. Enter the client secret through ignored local environment configuration or a secret store when the vendor is chosen.
 2. **Upstream MCP compatibility:** software/library, transport and protocol revision, redacted `tools/list` names/input/output schemas, and the actual Minecraft server identity. The reference README's example is not a verified status/player/log contract.
