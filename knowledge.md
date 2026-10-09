@@ -54,6 +54,8 @@ Trong mã hiện tại, API lấy user từ phiên trong database, không tin `X
 
 Chúng ta sẽ dùng dịch vụ quản lý tài khoản làm trung gian. Dịch vụ đó xử lý Google/Discord; Sune nhận danh tính qua **OpenID Connect (OIDC)**. OAuth dùng để cấp quyền; OIDC bổ sung thông tin danh tính. Thư viện `openid-client` xử lý giao thức và kiểm tra token, thay vì tự viết thuật toán kiểm tra chữ ký. [openid-client](https://github.com/panva/openid-client).
 
+Ưu tiên đã chọn: **Discord trước, Google sau**. Dịch vụ tài khoản trung gian chưa được chọn. Tạo Discord application là bước chuẩn bị; callback và credential phải cấu hình theo dịch vụ được chọn trước khi bật đăng nhập thật. Backend hiện nhận OIDC từ dịch vụ trung gian; nếu muốn đăng nhập Discord trực tiếp thì cần xây và kiểm thử flow OAuth riêng, không chỉ đổi các biến OIDC.
+
 ### Application trên portal và hai callback
 
 Muốn dùng credential OAuth riêng cho Google, tạo project trong Google Cloud Console, cấu hình consent screen và tạo OAuth client loại Web application. Với Discord, tạo application trong Developer Portal và cấu hình OAuth2. Mỗi nhà cung cấp cấp Client ID và Client Secret riêng. Client ID nhận diện ứng dụng; Client Secret xác thực ứng dụng và phải giữ bí mật. [Google OAuth setup](https://developers.google.com/identity/protocols/oauth2/web-server), [Discord OAuth2](https://docs.discord.com/developers/topics/oauth2).
@@ -131,11 +133,37 @@ Sune sẽ có hai vai trò: **MCP server** phục vụ AI client của khách h�
 
 Write Minecraft cần approval gắn với đúng hành động, arguments, policy revision và binding, rồi worker kiểm tra lại quyền lúc dispatch. AI không tự phê duyệt yêu cầu của nó. Nếu mất kết nối sau khi gửi restart, kết quả có thể chưa biết; không tự gửi lại cho đến khi có bằng chứng dedupe/receipt. Đây còn là kế hoạch, chưa phải chức năng của bản hiện tại.
 
+### Lấy thông tin từ Agent đã kết nối MCP
+
+Agent/client đã kết nối có thể có sẵn danh sách tool và kết quả khởi tạo MCP. Cần lấy `serverInfo` (tên/phiên bản phần mềm), protocol version đã thương lượng, transport nếu biết, và danh sách tool với `name`, `description`, `inputSchema`, `outputSchema` nếu có. Schema giải thích mỗi tool nhận và trả dữ liệu gì; nó giúp Sune ánh xạ đúng chức năng. `tools/list` dùng để khám phá danh sách, còn `tools/call` thực thi tool. Danh sách chỉ phản ánh quyền của credential đang dùng; thiếu tool không chứng minh server không hỗ trợ tool đó. [MCP tools](https://modelcontextprotocol.io/specification/latest/server/tools).
+
+Có thể đưa yêu cầu này cho Agent cũ:
+
+> Hãy báo cáo metadata MCP Minecraft đã có trong client: serverInfo, protocol version đã thương lượng, transport nếu biết và danh sách tool đầy đủ kèm name, description, inputSchema, outputSchema nếu có. Ghi rõ phần nào chưa biết và nguồn metadata. Che token, mật khẩu, Authorization headers và credential trong URL. Không gọi tools/call, không chạy lệnh, sửa file hoặc restart Minecraft. Ưu tiên metadata đã có; nếu cần tools/list mới, chỉ thực hiện qua HTTPS hoặc đường riêng đã xác minh. Nếu kết nối hiện chỉ là HTTP public, dừng discovery mới và báo phần còn thiếu.
+
+Không cần đưa lại hướng dẫn cũ hoặc gửi token trong chat. Ví dụ kết nối trong README dùng HTTP public, nên cần chuẩn bị HTTPS/đường riêng trước khi Sune gọi upstream thật. Kết nối Agent từng thành công chứng minh đã truy cập được dịch vụ ở thời điểm đó; chưa chứng minh hợp đồng status/player/log, quyền theo Minecraft instance hay khả năng xử lý lệnh trùng.
+
 ## 10. HTTPS, Cloudflare và bí mật
 
 **TLS/HTTPS** bảo vệ dữ liệu trên đường truyền và xác minh đích bằng certificate. Production public origin bắt buộc HTTPS. PostgreSQL remote yêu cầu TLS với kiểm tra certificate; cấu hình không cho dùng query URL để âm thầm tắt kiểm tra. HTTP loopback chỉ được dùng cho bài thử local.
 
-Cloudflare Pages tiếp tục phục vụ frontend. Backend Node và database cần nơi chạy riêng. Cloudflare Workers có API tương thích Node nhưng không tương đương máy Node thông thường; native PostgreSQL của bài thử không chạy như vậy trên Workers. Nếu chọn toàn bộ backend trên Workers, phải đánh giá lại runtime/database/background jobs và kiểm thử riêng. [Cloudflare Node compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/).
+Cloudflare Pages tiếp tục phục vụ frontend. **Cloudflare Workers có thể chạy backend API; không bắt buộc thuê thêm VPS cho Sune.** Cloudflare vận hành môi trường thực thi, còn chúng ta vẫn chịu trách nhiệm mã, quyền truy cập và dữ liệu. Database là dịch vụ lưu trữ riêng: có thể dùng PostgreSQL do nhà cung cấp quản lý, hoặc Cloudflare D1. “Dịch vụ riêng” không có nghĩa bạn phải sở hữu/quản trị một máy riêng. [Cloudflare Workers](https://developers.cloudflare.com/workers/), [D1](https://developers.cloudflare.com/d1/).
+
+| Phương án để đánh giá | Lợi ích | Phần phải làm |
+| --- | --- | --- |
+| Workers + PostgreSQL được quản lý | Giữ mô hình dữ liệu PostgreSQL, giảm vận hành máy | Điều chỉnh runtime, kết nối, khóa đồng thời và kiểm thử Workers; cần dịch vụ DB ngoài Workers |
+| Workers + D1 | Backend và database trong hệ sinh thái Cloudflare | D1 dùng SQLite semantics, cần chuyển SQL/migration và thiết kế lại transaction/concurrency; không thay trực tiếp PostgreSQL |
+| Backend Node + PostgreSQL được quản lý | Gần mã nền hiện đã kiểm tra nhất | Chọn dịch vụ hosting Node hoặc VPS có quyền; không bắt buộc dùng VPS Minecraft |
+
+Workers có API tương thích Node nhưng không tương đương máy Node thông thường; native PostgreSQL của bài thử không chạy như vậy trên Workers. Đánh giá Workers cần kiểm thử riêng handler/dependencies, session/OIDC/crypto, database, MCP transport và background jobs. 33 kiểm thử hiện tại xác nhận nền Node/PostgreSQL local, chưa chứng minh chạy được trên Workers. [Cloudflare Node compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/).
+
+**Hyperdrive** giúp Workers kết nối/pool tới PostgreSQL có sẵn; nó không cung cấp database PostgreSQL. Hyperdrive không hỗ trợ advisory locks, trong khi mã hiện dùng `pg_advisory_xact_lock` cho migration, fixture seed, nhận diện tài khoản và idempotency tạo workspace. Trước khi chọn đường này phải thay cơ chế khóa bằng thiết kế phù hợp (ví dụ unique constraints/row locks với xử lý xung đột) và kiểm thử cạnh tranh; không chỉ thay connection string. Query caching mặc định bật: đường kiểm tra session, membership và thu hồi quyền phải đọc dữ liệu hiện hành, nên thiết kế kết nối tương ứng với caching tắt. [Hyperdrive](https://developers.cloudflare.com/hyperdrive/), [Unsupported features](https://developers.cloudflare.com/hyperdrive/reference/supported-databases-and-features/), [Query caching](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/).
+
+Hướng nên đánh giá trước là Workers + PostgreSQL được quản lý để giữ mô hình dữ liệu đã xây và giảm quản trị máy. Đây là đề xuất, chưa chuyển stack, chọn nhà cung cấp, tạo tài nguyên trả phí hoặc deploy.
+
+### Có cần Docker không?
+
+Docker đóng gói ứng dụng và dependency vào image, rồi chạy thành container; nó không tự cung cấp hosting. Với backend Workers thông thường, không cần Docker. Backend Node trên VPS có thể dùng Docker để cài/chạy nhất quán, nhưng cũng có thể chạy trực tiếp; Docker là lựa chọn triển khai, không phải điều kiện để tiếp tục viết backend. Bài kiểm thử local hiện đã dùng PostgreSQL tạm thật mà không cần Docker daemon. Nếu sau này tự chạy PostgreSQL trong container, dữ liệu cần lưu bền và backup riêng. [Docker overview](https://docs.docker.com/get-started/docker-overview/).
 
 Cập nhật bối cảnh PikaMC: bạn xác nhận đang thuê VPS hàng tháng để chạy Minecraft và đã cài MCP trên đó; hiện bạn sử dụng panel, chưa rõ quyền SSH/root/sudo. Panel quản lý trò chơi và quyền quản trị hệ điều hành là hai phạm vi khác nhau. Chưa kết luận có thể cài backend/database trên cùng VPS. Nếu xác nhận đủ quyền và tài nguyên, có thể đánh giá chạy thử các dịch vụ riêng trên cùng máy; vị trí chạy SaaS public vẫn cần quyết định riêng. Chưa cần cung cấp credential SSH để xác minh thông tin này.
 

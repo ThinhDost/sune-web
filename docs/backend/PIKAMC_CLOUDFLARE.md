@@ -71,6 +71,15 @@ Có thể thiết kế backend native Workers, nhưng phải chốt khác biệt
 
 Giữ PostgreSQL bằng Hyperdrive vẫn cần database host và quyền truy cập DB; D1 không phải PostgreSQL. Queues có delivery at-least-once nên approval/idempotency/dispatch recovery vẫn bắt buộc, không loại bỏ unknown outcome. Căn cứ: [Hyperdrive](https://developers.cloudflare.com/hyperdrive/), [D1 overview](https://developers.cloudflare.com/d1/), [Queues delivery guarantees](https://developers.cloudflare.com/queues/reference/delivery-guarantees/).
 
+Database host có thể là dịch vụ PostgreSQL được quản lý; người dùng không bắt buộc thuê hoặc quản trị VPS riêng. Workers có thể đảm nhiệm backend API và MCP transport, nhưng nền Node hiện tại chưa được kiểm thử trên Workers. Docker không bắt buộc cho triển khai Workers thông thường. Hướng cần đánh giá trước là Workers + managed PostgreSQL để giữ mô hình dữ liệu đã có; chưa quyết định chuyển runtime/storage hoặc tạo tài nguyên.
+
+### Khoảng cách tương thích của mã đã xây
+
+- `backend/src/migrate.ts`, `fixtures.ts`, `sessions.ts` và `workspaces.ts` dùng `pg_advisory_xact_lock`. Hyperdrive không hỗ trợ advisory locks. Cần thiết kế lại synchronization/deduplication và kiểm thử concurrent identity/workspace creation trước khi nối qua Hyperdrive; không coi chỉ đổi connection string là đủ. [Hyperdrive supported features](https://developers.cloudflare.com/hyperdrive/reference/supported-databases-and-features/).
+- Hyperdrive bật query caching mặc định. Thiết kế đường đọc session/membership/revocation với caching tắt để không dùng quyền cũ; kiểm thử thu hồi quyền trong runtime thực. [Query caching](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/).
+- Kiểm thử handler/dependencies, crypto/OIDC/cookies, request-scoped database connections/transactions, MCP transport và durable job recovery trong Workers. Test Node/PostgreSQL hiện tại không thay các kiểm chứng đó.
+- D1 dùng SQLite semantics; nếu chọn D1 phải tạo kế hoạch chuyển SQL/migration/transaction và kiểm thử tenant constraints/concurrency riêng. Không sửa migration PostgreSQL đã commit như thể đó là migration D1.
+
 Phương án B là lựa chọn khả thi để đánh giá khi user muốn backend Cloudflare hoặc không có host chạy Node, không phải một thay đổi dependency đã được thực hiện. Nếu chọn B, main phải cập nhật ADR stack/storage/queue và contract tests trước skeleton. Nếu PikaMC chỉ có panel, phương án A vẫn dùng được với host backend riêng; không giả backend phải đặt vào Minecraft container.
 
 ## Mapping MCP upstream cần discovery read-only
@@ -87,6 +96,8 @@ Sune adapter là MCP client outbound. MCP facade Sune inbound ở milestone sau 
 | get_operation | Resource của Sune; nếu upstream có receipt/dedupe thì mapping reconciliation riêng |
 
 Lấy tool catalog không tự grant tool. Adapter mapping profile versioned phải có canonical tool, upstream name, validated input/output schema, instance binding, verified features và argument encoding. Không expose generic shell/filesystem/raw console chỉ vì upstream advertise chúng. Tool annotations và CLI setup “idempotent” không chứng minh durable command dedupe hoặc atomic-empty support.
+
+Agent đã kết nối có thể xuất metadata client đang có: `serverInfo`, negotiated protocol version, transport nếu biết và tool catalog/schema đầy đủ đã redact. Ghi rõ nguồn và trường chưa biết; catalog phản ánh credential hiện tại. Không cần gọi `tools/call` để lấy catalog. Nếu phải discovery mới bằng `tools/list`, chỉ dùng HTTPS/private route đã xác minh; không nối lại HTTP public với bearer token. Có prompt dành cho người dùng trong [knowledge.md](../../knowledge.md). [MCP tool discovery](https://modelcontextprotocol.io/specification/latest/server/tools).
 
 Sune approval/policy chỉ kiểm soát traffic đi qua Sune. Claude/Antigravity hoặc các client khác kết nối trực tiếp upstream bằng credential riêng vẫn chịu quyền upstream; Sune không thu hồi hay kiểm soát các client ấy. Credential dành Sune cần scope riêng/read-only ban đầu nếu upstream cho phép; nếu không có isolation phù hợp thì dùng scoped bridge trước writes. Frontend vẫn mô phỏng tới milestone async integration.
 
