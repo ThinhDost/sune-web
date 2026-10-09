@@ -1,6 +1,6 @@
 # Sune website
 
-A static frontend prototype using plain HTML, CSS and JavaScript. Fonts, character artwork and music are bundled locally. No build step or backend is required.
+A frontend using plain HTML, CSS and JavaScript, with locally bundled fonts, character artwork and music. The [public website](https://sune-web.pages.dev/#/signin) connects account views to the production Discord backend. The local Python server previews assets and sample server views without a build step; it does not proxy authentication.
 
 ## Preview
 
@@ -24,13 +24,21 @@ Open http://127.0.0.1:4173/. The Python preview server supports byte ranges for 
 - Dashboard: `#/dashboard/overview`
 - MCP endpoints and client configuration: `#/dashboard/mcp`
 - Console, Status, Players, Servers, Automations, Permissions, Logs and Settings: dashboard navigation.
-- Account interface previews: `#/signin`, `#/create`, `#/forgot`
+- Discord sign-in/account creation/recovery guidance: `#/signin`, `#/create`, `#/forgot`
 - Interaction states: `#/states`
 - Design system: `#/design`
 
 Sune is intended as a SaaS platform providing MCP servers for Minecraft hosts. Each connected Minecraft server has a scoped Sune endpoint for authorized AI clients; a Sune connector or existing host MCP supplies host access. The current implementation previews this model without provisioning services.
 
-English/Vietnamese and light/dark/system preferences persist in the browser. Server state, commands and companion interactions use local sample data. Authentication forms do not submit credentials or create accounts. MCP setup endpoints are reserved `.example` addresses. Copying a configuration does not authorize a client or establish a connection.
+English/Vietnamese and light/dark/system preferences persist in the browser. Server state, commands and companion interactions use local sample data. Discord first sign-in creates a real Sune account. MCP setup endpoints are reserved `.example` addresses. Copying a configuration does not authorize a client or establish a connection.
+
+## Production account flow
+
+`session.js` checks `/auth/providers` and `/api/v1/session` using same-origin requests. `account-view.js` handles loading, anonymous/authenticated states, network retry, callback errors and logout. There are no Sune password/email forms. Discord handles account recovery. The dashboard account link displays the escaped Discord name and opens the account/logout screen; phone navigation scrolls to reach it.
+
+The primary button opens a fixed `/auth/login` URL. The server owns OAuth state and redirects back to the sample dashboard. Session cookies are HttpOnly/Secure; CSRF stays in memory and accompanies logout. Nothing writes session/CSRF values to browser storage. A failed logout remains visible for retry. Plain Python preview has no backend binding, so it shows an unavailable sign-in check while the demo remains accessible. Use the production URL for real sign-in.
+
+The generated Pages gateway routes auth/API requests through `SUNE_API`, a private binding to the `sune-api` Worker. Preview deployment URLs cannot use production authentication. See [deployment instructions](DEPLOY_CLOUDFLARE.md) and [backend architecture/database access](../docs/backend/PRODUCTION_DEPLOYMENT.md).
 
 ## Flat visual system
 
@@ -122,7 +130,7 @@ All sample servers allow read checks and block messages and save commands by def
 
 The public routes are `#/docs`, `#/docs/connect`, `#/docs/permissions`, `#/docs/troubleshooting`, `#/pricing`, `#/integrations` and `#/about`. Unknown application routes show a 404 page. Pricing states that commercial service is not available and prices are unannounced.
 
-Signup enters the connection guide and carries the demo workspace name into the dashboard. Account form drafts survive a theme/language change on the same page, remain in memory only, and clear on navigation. No account, authentication, password reset email, AI request, payment or host operation is performed. Refreshing the page resets demo servers and drafts; language, theme, music and visual preferences can persist locally.
+First Discord sign-in creates an account and returns to the sample dashboard. Connection setup, AI requests, payments and host operations remain simulated. Refreshing resets demo servers; language, theme, music and visual preferences can persist locally. Account authentication and logout use the backend, independently of those sample states.
 
 ## Public hosting
 
@@ -130,7 +138,8 @@ The frontend is public at **https://sune-web.pages.dev/** on Cloudflare Pages.
 See [DEPLOY_CLOUDFLARE.md](DEPLOY_CLOUDFLARE.md) for preparing and publishing releases.
 The deployment is independent of the local preview server. Git pushes do not
 currently deploy automatically. A small Pages audio handler preserves range
-requests and seeking while the rest of the frontend is served statically.
+requests and seeking, and forwards account/API requests to the private Worker.
+Other frontend assets are served statically.
 
 
 The marketing page’s header area uses the same navy as the hero, with no separate top strip or extra hero margin. The shared public navbar uses a dark 2px edge, a 5px lower shadow and a soft ambient shadow to appear raised. Product content/footer retain their theme background; mobile menu and sticky behavior remain unchanged.

@@ -1,6 +1,6 @@
 # Discord OAuth2 trực tiếp cho Sune
 
-Ngày: 2026-10-09. Người dùng đã chọn **Discord trực tiếp**, thay hướng broker trước đây; Google làm sau. Backend Node có flow Authorization Code, lấy danh tính Discord và cấp phiên Sune. 53 tests local đạt với Discord giả lập; người dùng cũng đã hoàn tất consent thật trên API loopback và xác nhận `/api/v1/session` có `data.user`. Chưa triển khai login public/Workers hoặc ghi tài khoản thử này lên Neon.
+Ngày: 2026-10-09. Người dùng đã chọn **Discord trực tiếp**, thay hướng broker trước đây; Google làm sau. Flow Authorization Code lấy danh tính Discord và cấp phiên Sune. Backend hiện chạy production trên Workers/Hyperdrive/Neon và frontend đã có nút Discord tại [trang đăng nhập](https://sune-web.pages.dev/#/signin). 53 tests Node và 6 tests workerd đạt với Discord giả lập. Người dùng đã kiểm chứng consent thật local, rồi consent production, thấy tên Discord, đăng xuất và đăng nhập lại thành công. Tài khoản local trước đó không được copy lên Neon.
 
 ## Application và callback local
 
@@ -35,7 +35,7 @@ Lệnh dùng database mới cho mỗi lần chạy; dừng bằng Ctrl+C. Dữ l
 | `GET /api/v1/session` | 200 user/workspaces/expiry/CSRF; 401 khi chưa có phiên hợp lệ |
 | `POST /api/v1/session/logout` | Body `{}`, Origin và `X-CSRF-Token` đúng phiên; 204, thu hồi phiên Sune |
 
-`returnTo` chỉ nhận `/`, `/#/dashboard/overview`, `/#/dashboard/mcp`, `/#/connect`, `/api/v1/session`. HTTP API Node này chưa phục vụ frontend; đích `/api/v1/session` dùng để kiểm tra local. Khi nối web thật, route dashboard cần được phục vụ cùng canonical origin qua Pages/Worker routing.
+`returnTo` chỉ nhận `/`, `/#/dashboard/overview`, `/#/dashboard/mcp`, `/#/connect`, `/api/v1/session`. API Node local không phục vụ frontend; đích `/api/v1/session` dùng để kiểm tra local. Production Pages phục vụ dashboard cùng canonical origin và chuyển `/auth`, `/api` qua private Worker binding.
 
 Callback sai/hết hạn/dùng lại trả `AUTH_CALLBACK_INVALID` (400); người dùng từ chối consent trả `AUTH_CANCELLED` (400); Discord timeout/5xx/429 hoặc response vượt giới hạn trả `AUTH_PROVIDER_UNAVAILABLE` (503). Flow đã tiêu thụ thì bắt đầu login mới, không gửi lại callback cũ. Các lỗi không phản chiếu code, error description, secret hoặc provider body.
 
@@ -45,12 +45,12 @@ Callback sai/hết hạn/dùng lại trả `AUTH_CALLBACK_INVALID` (400); ngư�
 - Cookie Sune là token ngẫu nhiên 32 byte; database lưu hash và expiry 8 giờ. HTTPS dùng `__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`, path `/`, không Domain. HTTP chỉ cho local development.
 - User được nối theo `(https://discord.com, Discord user ID)`; snowflake giữ kiểu string. Username/display name/email/role trong profile không cấp quyền workspace, không tự merge theo email. Display name được lưu lúc tạo tài khoản; chưa đồng bộ mọi lần đổi tên Discord.
 - Tạo user/identity/phiên mới và thu hồi phiên cũ cùng transaction; lỗi giữa chừng rollback, giữ phiên cũ. Logout Sune không thu hồi authorization trên Discord; token Discord không được lưu để refresh/revoke nền.
-- Token/profile dùng endpoint Discord cố định qua HTTPS, cấm redirects, timeout 8 giây mỗi request, body JSON tối đa 16 KiB, không tự retry. Login/callback giới hạn 10 request/phút/IP/process; rate limit chung/edge vẫn cần trước public.
+- Token/profile dùng endpoint Discord cố định qua HTTPS, cấm redirects, timeout 8 giây mỗi request, body JSON tối đa 16 KiB, không tự retry. Local giới hạn login/callback 10 request/phút/IP/process. Production dùng binding Cloudflare giới hạn 120 request/phút/IP và 10/phút cho mỗi route OAuth; đây là giới hạn gần đúng theo điểm mạng, không phải quota toàn cầu.
 
 Flow Discord dùng Authorization Code với confidential client secret và state gắn trình duyệt theo web OAuth2 docs. Không coi nó là OIDC: không discovery hoặc yêu cầu ID token. Tài liệu web Discord hiện không mô tả PKCE; bản này **không quảng cáo PKCE cho Discord**. Nhánh managed OIDC cũ vẫn có PKCE/nonce; cần xác minh hỗ trợ/enforcement của Discord trước thay đổi giao thức.
 
-## Cấu hình runtime và bước public còn thiếu
+## Cấu hình runtime và kiểm tra production
 
 Runtime Node bình thường đọc `DISCORD_CLIENT_ID` và `DISCORD_CLIENT_SECRET` từ ignored `.env`/secret store; `.env.discord` chỉ do lệnh thử local đọc. Để bật Discord, để ba `OIDC_*` trống; cấu hình đồng thời hai hướng bị từ chối. `PUBLIC_ORIGIN` quyết định callback chính xác `PUBLIC_ORIGIN/auth/callback`, không lấy từ Host/forwarded headers. Production cần HTTPS, runtime DB role, `CURSOR_SIGNING_KEY` và `OIDC_FLOW_KEY` bền; tên key cũ được giữ để tương thích.
 
-Chưa deploy Worker/Hyperdrive hoặc sửa nút đăng nhập frontend. Trước public: kiểm thử Workers, runtime role giới hạn quyền, routing cùng origin, đăng ký callback HTTPS thật trong Discord Portal, secret store, rate limits chung, session/flow housekeeping và thử login/logout trên domain thật. Không dùng URL Pages callback cho đến khi backend route ở đó hoạt động. Neon Auth không tham gia flow này; schema `neon_auth` được giữ nguyên. Google sẽ cần một tích hợp riêng và chiến lược nối tài khoản được xác minh; không chỉ thêm credential Google vào nhánh Discord.
+Worker/Hyperdrive, runtime role giới hạn quyền, persistent secret store, cùng-origin gateway, edge limits và nút Discord đã triển khai. Thêm chính xác `https://sune-web.pages.dev/auth/callback` trong Discord Portal → Sune → OAuth2 → Redirects và lưu. Mở trang đăng nhập production, tự consent, xác nhận tên Discord ở mục tài khoản cuối menu dashboard rồi đăng xuất/thử đăng nhập lại. Không gửi cookie/CSRF/OAuth code hoặc toàn bộ session JSON. Session/flow housekeeping, monitoring đã lọc và backup restore drill còn là phần vận hành tiếp theo. Xem [PRODUCTION_DEPLOYMENT.md](PRODUCTION_DEPLOYMENT.md) để biết tài nguyên và cách xem bảng Neon. Neon Auth không tham gia flow này; schema `neon_auth` được giữ nguyên. Google cần tích hợp riêng và chiến lược nối tài khoản được xác minh.

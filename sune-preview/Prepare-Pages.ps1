@@ -54,7 +54,7 @@ foreach ($pagesAudioFile in ($pagesAssetFiles | Where-Object { $_.Extension -in 
 $pagesWorkerTemplate = Get-Content -LiteralPath $pagesWorkerTemplatePath -Raw
 $pagesWorker = $pagesWorkerTemplate.Replace('__TRACK_SIZES__', ($pagesTrackSizes | ConvertTo-Json -Compress))
 [IO.File]::WriteAllText((Join-Path $pagesOutputRoot '_worker.js'), $pagesWorker, (New-Object Text.UTF8Encoding($false)))
-$pagesRoutes = '{"version":1,"include":["/assets/music/*"],"exclude":[]}'
+$pagesRoutes = '{"version":1,"include":["/assets/music/*","/auth/*","/api/*","/mcp/*","/healthz","/readyz"],"exclude":[]}'
 [IO.File]::WriteAllText((Join-Path $pagesOutputRoot '_routes.json'), $pagesRoutes, (New-Object Text.UTF8Encoding($false)))
 Write-Output ('Pages bundle: ' + $pagesOutputRoot)
 Write-Output ('Files: ' + ($pagesFiles.Count + 3))

@@ -1,0 +1,8 @@
+{
+  "$schema": "../backend/node_modules/wrangler/config-schema.json",
+  "name": "sune-web",
+  "pages_build_output_dir": ".pages-build/production-20261009",
+  "compatibility_date": "2026-10-01",
+  "services": [{ "binding": "SUNE_API", "service": "sune-api" }],
+  "env": { "preview": { "services": [] } }
+}

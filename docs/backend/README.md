@@ -1,12 +1,13 @@
 # Sune backend — thiết kế và trạng thái triển khai
 
-Ngày cập nhật: 2026-10-09. Đã có **backend nền chạy local** với PostgreSQL, session, API đọc theo workspace và 53 tests đạt. Discord OAuth2 trực tiếp đã thử consent thật local; target production **Workers + PostgreSQL**, login public và MCP/live Minecraft còn cần các bước tiếp theo. Sune là SaaS cung cấp MCP Server cho các host Minecraft.
+Ngày cập nhật: 2026-10-09. Backend đã chạy **production Workers + Hyperdrive + Neon PostgreSQL**, cung cấp session và API theo workspace. Frontend có đăng nhập Discord trực tiếp; người dùng đã xác nhận consent, đăng xuất và đăng nhập lại thật trên website public. 53 tests Node và 6 tests workerd đạt. Sune là SaaS cung cấp MCP Server cho các host Minecraft; live MCP/Minecraft vẫn là phần tiếp theo.
 
 - [Trạng thái triển khai](IMPLEMENTATION_STATUS.md): route thực, cách kiểm chứng, giới hạn và đầu vào còn cần.
 - [Chạy backend](../../backend/README.md), [OpenAPI 3.1 thực](../../backend/openapi.json), [kiến thức cho người mới](../../knowledge.md).
 - [Workers + PostgreSQL](WORKERS_POSTGRES_PLAN.md): kiến trúc đã chọn, database Neon đề xuất, cách tạo và vào xem dữ liệu.
 - [Neon database setup](NEON_DATABASE_SETUP.md): kết nối đã xác minh, 16 bảng đã tạo, CLI chỉ đọc/migration và ranh giới Neon Auth.
 - [Discord OAuth setup](DISCORD_OAUTH_SETUP.md): đăng nhập trực tiếp đã xây, callback local, lệnh thử riêng, bảo vệ session và giới hạn trước public.
+- [Production deployment](PRODUCTION_DEPLOYMENT.md): tài nguyên đã publish, runtime role, TLS, private gateway, kiểm chứng và cách xem database production.
 - [MCP Antigravity review](PIKAMC_MCP_REVIEW.md): hai tool được báo cáo, giới hạn và mapping an toàn.
 
 - [Khảo sát mã nguồn](SOURCE_SURVEY.md): dữ liệu mô phỏng, điểm nối và các bất biến cần giữ.

@@ -1,5 +1,15 @@
 # Frontend completion check — 2026-10-05
 
+## Production Discord account flow — 2026-10-09
+
+Published Pages release `41c7cb25` at `https://sune-web.pages.dev`. Auth/API routes use the private `SUNE_API` service binding to the deployed `sune-api` Worker and Neon production database. Account routes now offer Discord sign-in, first-login account creation, recovery guidance, session status and real logout. Removed simulated email/password forms from those routes. Existing artwork, motion, music source and Minecraft/MCP sample behavior are retained.
+
+Mocked Chrome account checks passed at 1440×900 EN and 390×844 VI, light/dark. Checks cover loading/anonymous/authenticated states, unavailable providers and retry, cancelled callback, escaped malicious profile names, no CSRF browser storage, fixed login URL, dashboard account access, failed logout retaining signed-in state and retry with CSRF. Phone navigation can scroll to the account link. Desktop and phone sign-in screenshots were inspected. These fixtures do not claim real production consent.
+
+Public checks passed for health/readiness/providers (200), anonymous session (401), OAuth start (302 with browser-bound state and Secure/HttpOnly cookie), callback error recovery (303), exact published frontend contents, audio partial response (206) and blocked preview API (403). Installed Chrome checked fourteen public route/layout combinations across desktop EN/light and phone VI/dark without mocks: sign-in/create/recovery/docs/connect/overview/MCP. Each had one main/H1, no horizontal overflow and no JavaScript errors. Headless navigation reached Discord but did not confirm its consent UI. The user separately completed real production Discord consent, confirmed their Discord name and logout button, then confirmed successful logout and sign-in again. Real local consent was verified earlier. No personal profile/cookie/CSRF values were copied into logs or documentation.
+
+Gateway proxy/canonical-origin/IP/cookie/redirect/error-recovery tests and all eleven audio streaming tests pass. Changed JavaScript parses successfully. Backend checks separately passed 53 Node/PostgreSQL and 6 workerd/PostgreSQL cases. The pre-existing playlist change remains outside task commits. Physical devices, Safari/Firefox and sustained GPU performance were not tested.
+
 ## SaaS MCP product update — 2026-10-08
 
 Sune now presents MCP servers for Minecraft hosts. Added `#/dashboard/mcp` with a selected-server endpoint, separate host binding, credential-free client example, copy/selection recovery and twelve canonical tool previews. Setup distinguishes a Sune connector preview from an existing host MCP bridge. Landing, docs, about and metadata describe the SaaS model while retaining explicit demo status. Existing artwork, portal, BMO, fonts and music assets are unchanged.

@@ -1,6 +1,6 @@
 # Sune
 
-An anime-inspired SaaS frontend prototype providing scoped MCP servers for Minecraft hosts.
+An anime-inspired SaaS project providing scoped MCP servers for Minecraft hosts. The public website now has direct Discord sign-in backed by Cloudflare Workers and Neon PostgreSQL.
 
 The website lives in [`sune-preview/`](sune-preview/). It uses plain HTML, CSS and JavaScript, with local fonts, character artwork and a six-track music player. No npm install or build step is required.
 
@@ -30,16 +30,16 @@ See the [website documentation](sune-preview/README.md) for routes and playlist 
 - Four-step connection preview with retryable sample errors, permission review and named demo servers.
 - Documentation, connection guides, pricing status, integrations and project information pages.
 - Per-server demo policies, approval dialogs, offline startup and a 404 route.
-- Sign-in, registration and recovery interface previews.
+- Discord sign-in, first-login account creation, session status and server-side logout.
 - English/Vietnamese and light/dark/system preferences.
 - Music playback with playlist, seeking, volume and persistent preferences.
 
-MCP connections, Minecraft commands, authentication and automation are interface demonstrations. They do not connect to a live server or create accounts. Music playback uses the bundled audio files and starts only after user interaction.
+Discord sign-in creates a real Sune account and session. MCP connections, Minecraft commands and automation remain interface demonstrations. Music playback uses the bundled audio files and starts only after user interaction.
 
 ## Backend
 
-The [backend foundation](backend/README.md) now provides PostgreSQL migrations, sessions, tenant-scoped REST reads, transactional workspace creation, revision checks and explicit local fixtures. Its [OpenAPI contract](backend/openapi.json) is generated from runtime schemas. The frontend still previews the SaaS host-to-endpoint journey and is not connected to this API.
+The [backend](backend/README.md) provides PostgreSQL migrations, direct Discord OAuth2, sessions, tenant-scoped REST reads, transactional workspace creation, revision checks and explicit local fixtures. Its [OpenAPI contract](backend/openapi.json) is generated from runtime schemas. Frontend account views use the same-origin production API; server and MCP views still use sample data.
 
-The [target architecture and implementation status](docs/backend/README.md) distinguish available features from planned MCP transport/OAuth, live host adapters, approvals, connectors and billing. Production will use [Cloudflare Workers + managed PostgreSQL](docs/backend/WORKERS_POSTGRES_PLAN.md); the [Neon development database](docs/backend/NEON_DATABASE_SETUP.md) now contains the foundation tables, while the Node foundation remains the verified API runtime. [Direct Discord OAuth2](docs/backend/DISCORD_OAUTH_SETUP.md) is implemented with local tests and a private-credential local runner; Google comes later. Read [knowledge.md](knowledge.md) for stack and cybersecurity notes. No public backend or live host connection has been deployed.
+The [target architecture and implementation status](docs/backend/README.md) distinguish available features from planned MCP transport/OAuth, live host adapters, approvals, connectors and billing. Production runs at [sune-web.pages.dev](https://sune-web.pages.dev/#/signin): Pages forwards API/auth requests through a private service binding to a Worker, then Hyperdrive connects to a separate Neon production database using a restricted role. See [deployment and database access](docs/backend/PRODUCTION_DEPLOYMENT.md) and [Discord setup](docs/backend/DISCORD_OAUTH_SETUP.md). Google comes later. Read [knowledge.md](knowledge.md) for stack and cybersecurity notes. No live Minecraft host connection is implemented.
 
 Font licenses are included under `sune-preview/assets/fonts/`. No project-wide license is assigned by this repository.

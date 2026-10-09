@@ -27,6 +27,29 @@ function sliceStream(body, start, end) {
 
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
+    if (/^\/(?:auth|api|mcp)(?:\/|$)/.test(url.pathname) || ['/healthz','/readyz'].includes(url.pathname)) {
+      const headers = { 'Cache-Control':'no-store', 'Referrer-Policy':'no-referrer', 'X-Content-Type-Options':'nosniff', 'X-Frame-Options':'DENY' };
+      const failure = (status, code) => Response.json({error:{code,message:'Please use the official Sune website and try again',retryable:status===503}}, {status,headers});
+      if (url.origin !== 'https://sune-web.pages.dev') return failure(403,'ORIGIN_REJECTED');
+      if (!env.SUNE_API) return failure(503,'SERVICE_UNAVAILABLE');
+      const upstreamHeaders = new Headers(request.headers);
+      upstreamHeaders.delete('x-sune-client-ip');
+      upstreamHeaders.set('x-sune-client-ip',request.headers.get('cf-connecting-ip') || 'unknown');
+      let response;
+      try { response = await env.SUNE_API.fetch(new Request(request,{headers:upstreamHeaders,redirect:'manual'})); }
+      catch { response = failure(503,'SERVICE_UNAVAILABLE'); }
+      if (url.pathname === '/auth/callback' && response.status >= 400) {
+        let code = 'AUTH_CALLBACK_INVALID';
+        try { const value = await response.json(); if (['AUTH_CANCELLED','AUTH_CALLBACK_INVALID','AUTH_PROVIDER_UNAVAILABLE','RATE_LIMITED'].includes(value.error?.code)) code=value.error.code; } catch { code='AUTH_PROVIDER_UNAVAILABLE'; }
+        const callbackHeaders = new Headers(response.headers);
+        callbackHeaders.delete('content-type'); callbackHeaders.delete('content-length');
+        for (const [name,value] of Object.entries(headers)) callbackHeaders.set(name,value);
+        callbackHeaders.set('Location','https://sune-web.pages.dev/#/signin?auth_error='+code);
+        return new Response(null,{status:303,headers:callbackHeaders});
+      }
+      return response;
+    }
     let pathname;
     try { pathname = decodeURIComponent(new URL(request.url).pathname); }
     catch { return env.ASSETS.fetch(request); }

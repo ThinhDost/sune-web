@@ -84,7 +84,7 @@
     connect:{key:'SuneConnect',files:['connect.css','connect.js']},
     resources:{key:'SuneResources',files:['resources.css','resources.js']},
     dashboard:{key:'SuneDashboard',files:['dashboard.css','mcp-preview.js','dashboard.js']},
-    account:{key:'SuneAuth',files:['auth.css','auth.js']}
+    account:{key:'SuneAuth',files:['auth.css','account-view.js','auth.js']}
   };
   const assetLoads = new Map();
   const readyPages = new Set();

@@ -110,6 +110,17 @@ owner credentials in frontend/Worker variables.
 
 ## Verification and remaining scope
 
+Worker version `bf8dac67-8370-4bb4-a4b4-0b616cf5163d` and Pages release
+`41c7cb25` were published on 2026-10-09. Public health/readiness/providers return
+200; an anonymous session returns 401. OAuth start returns a Discord 302 with
+browser-bound state and a Secure/HttpOnly flow cookie. Invalid callbacks recover
+to the account view. Preview API access returns 403; audio ranges remain 206.
+Published frontend files match source. Headless navigation reached Discord but
+did not confirm its consent UI. The user separately completed real production
+consent, confirmed the Discord name/logout button, then confirmed successful
+logout and sign-in again. No profile, cookie or CSRF values were captured in
+documentation/logs.
+
 53 Node/PostgreSQL and 6 workerd/PostgreSQL tests pass. workerd tests use an
 isolated local database and mock Discord: code exchange, separate cookies,
 cancellation/failure, schemas, tenant isolation, CSRF, idempotency, ETag,

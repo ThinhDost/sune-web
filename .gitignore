@@ -15,6 +15,7 @@
 **/.env
 **/.env.*
 **/node_modules/
+**/.wrangler/
 **/.DS_Store
 /sune-preview/.pages-build/
 /backend/dist/
