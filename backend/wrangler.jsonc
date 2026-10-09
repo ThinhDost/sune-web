@@ -1,0 +1,46 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sune-api",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "build": {
+    "command": "npm run build && node scripts/build-worker-schemas.mjs"
+  },
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "PUBLIC_ORIGIN": "https://sune-web.pages.dev",
+    "DISCORD_CLIENT_ID": "1558007339959848970"
+  },
+  "ratelimits": [
+    {
+      "name": "AUTH_LIMITER",
+      "namespace_id": "1558001",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    },
+    {
+      "name": "API_LIMITER",
+      "namespace_id": "1558002",
+      "simple": {
+        "limit": 120,
+        "period": 60
+      }
+    }
+  ],
+  "observability": {
+    "enabled": false
+  },
+  "account_id": "320f3c2e55679a048ddf74d8b2b95bd3",
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "b949c2507b354c9d87b945927e6dc31a"
+    }
+  ]
+}

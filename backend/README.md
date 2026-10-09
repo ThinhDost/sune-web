@@ -1,10 +1,11 @@
 # Sune backend foundation
 
-Updated 2026-10-09. This is the first implementation of the [SaaS blueprint](../docs/backend/SAAS_BLUEPRINT.md), with a real PostgreSQL schema, authenticated REST API and local integration tests. The existing frontend is unchanged and still uses its own sample data.
+Updated 2026-10-09. The [SaaS blueprint](../docs/backend/SAAS_BLUEPRINT.md) now has a production Cloudflare Worker, PostgreSQL schema and authenticated REST API. Discord sign-in is connected to the frontend; Minecraft views still use sample data.
 
 ## Available now
 
 - Node.js 24, TypeScript, Fastify 5 and PostgreSQL, with exact dependency versions in the lockfile.
+- Cloudflare Workers uses the same routes through a Fetch adapter and precompiled schemas, with a restricted Neon role, cache-disabled Hyperdrive and verified origin TLS. See [production deployment](../docs/backend/PRODUCTION_DEPLOYMENT.md).
 - Transactional, checksum-verified migrations; workspaces, memberships, host/server bindings, cached observations, policies, draft MCP instances and private-beta entitlement configuration.
 - Server-side sessions, hashed session identifiers, expiry and revocation. Direct Discord OAuth2 uses Authorization Code, browser-bound single-use state and server-side profile retrieval. Managed OIDC code/PKCE/state/nonce remains an alternative; both providers cannot be enabled together. 53 tests pass with mocked Discord; the user also completed real local consent and confirmed their Sune session JSON.
 - Workspace creation with idempotency and audit, owner/admin rename with ETag/If-Match, tenant-scoped reads and signed pagination.

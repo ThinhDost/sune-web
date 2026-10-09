@@ -1,6 +1,6 @@
 # Workers + PostgreSQL — hướng triển khai đã chọn
 
-Ngày: 2026-10-09. Người dùng đã chọn Cloudflare Workers + PostgreSQL. Tài liệu này thay lựa chọn Node compute riêng trong proposal cũ về **vị trí chạy production**; các bất biến workspace/session/policy/approval/API vẫn giữ. Backend Node/Fastify là nền đã kiểm thử, chưa phải Worker chạy được. Database Neon phát triển đã được kết nối và tạo foundation tables; chưa deploy API/Worker. Xem [Neon setup](NEON_DATABASE_SETUP.md).
+Ngày: 2026-10-09. Workers + PostgreSQL đã được triển khai cho production. Worker `sune-api` dùng Fetch adapter với các route/domain chung; Node/Fastify dùng local. Neon có database `sune_production` và role giới hạn `sune_runtime`, qua Hyperdrive tắt cache và xác minh TLS. Database phát triển `users` được giữ nguyên. Xem [cấu hình triển khai thực tế](PRODUCTION_DEPLOYMENT.md); các bước dưới đây là kế hoạch gốc để đối chiếu.
 
 ## Kiến trúc đích
 

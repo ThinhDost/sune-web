@@ -197,7 +197,7 @@ Công cụ `neon:check` chỉ đọc metadata; `neon:migrate` yêu cầu tên da
 
 Kết nối setup đã xác minh TLS certificate/hostname và dùng **SCRAM-SHA-256-PLUS** theo yêu cầu channel binding trong credential. TLS mã hóa đường truyền và xác minh máy chủ; channel binding ràng buộc xác thực mật khẩu vào kênh TLS đó. Không dùng `rejectUnauthorized:false` để bỏ lỗi certificate. Driver `pg` có thể để query SSL trong connection string ghi đè SSL object, nên CLI chỉ nhận các tùy chọn đã kiểm tra rồi đặt TLS rõ ràng. [node-postgres SSL](https://node-postgres.com/features/ssl).
 
-Credential setup nằm trong `.env.setup` bị Git ignore, không được tests nạp và không xuất hiện trong output CLI. Đây là credential quản trị để migration; runtime role giới hạn quyền vẫn cần tạo trước Hyperdrive. Các tests dùng database tạm local độc lập, không chạy với password Neon của bạn. Cách chạy công cụ và truy vấn xem bảng ở [NEON_DATABASE_SETUP.md](docs/backend/NEON_DATABASE_SETUP.md).
+Credential setup nằm trong `.env.setup` bị Git ignore, không được tests nạp và không xuất hiện trong output CLI. Đây là credential quản trị để migration; runtime role production giới hạn quyền đã được tạo ở bước 12. Các tests dùng database tạm local độc lập, không chạy với password Neon của bạn. Cách chạy công cụ và truy vấn xem bảng ở [NEON_DATABASE_SETUP.md](docs/backend/NEON_DATABASE_SETUP.md).
 
 ### Có cần Docker không?
 
@@ -205,7 +205,7 @@ Docker đóng gói ứng dụng và dependency vào image, rồi chạy thành c
 
 Cập nhật bối cảnh PikaMC: bạn xác nhận đang thuê VPS hàng tháng để chạy Minecraft và đã cài MCP trên đó; hiện bạn sử dụng panel, chưa rõ quyền SSH/root/sudo. Panel quản lý trò chơi và quyền quản trị hệ điều hành là hai phạm vi khác nhau. Chưa kết luận có thể cài backend/database trên cùng VPS. Nếu xác nhận đủ quyền và tài nguyên, có thể đánh giá chạy thử các dịch vụ riêng trên cùng máy; vị trí chạy SaaS public vẫn cần quyết định riêng. Chưa cần cung cấp credential SSH để xác minh thông tin này.
 
-Worker hiện có xử lý byte ranges cho nhạc. Khi thêm `/api` và `/auth`, phải giữ routing asset/nhạc và không cache API, bảo toàn cookie và canonical origin. Chưa thay Worker trong bản này. Token edge→origin bảo vệ đường truyền dịch vụ; nó không thay quyền của khách hàng.
+Worker hiện có xử lý byte ranges cho nhạc. Khi thêm `/api` và `/auth`, phải giữ routing asset/nhạc và không cache API, bảo toàn cookie và canonical origin. Worker được mở rộng ở bước 12. Token edge→origin bảo vệ đường truyền dịch vụ; nó không thay quyền của khách hàng.
 
 Secret gồm client secret, mật khẩu database, token upstream và key mã hóa/ký. Không đặt chúng trong Git, HTML/JavaScript frontend, screenshot hay log. `.env` bị Git ignore; `.env.example` chỉ có placeholder. Nếu secret đã lộ, cần thu hồi/thay mới; xóa đoạn văn không làm token cũ hết hiệu lực.
 
@@ -215,6 +215,22 @@ Log Sune chỉ ghi method, mẫu route, status và request ID. Nó bỏ query OA
 
 Đọc theo thứ tự: `backend/README.md` để chạy local; `backend/openapi.json` để xem hợp đồng thực; `backend/src/sessions.ts` và `reads.ts` để hiểu quyền; `backend/test/foundation.test.ts` để xem cả request được phép và bị từ chối.
 
-Một kiểm thử đạt chứng minh tình huống đó hoạt động trong môi trường thử, không chứng minh tất cả cấu hình production đều đúng. Hiện đã thử Discord thật local nhưng còn thiếu auth/runtime public, upstream discovery, MCP OAuth, provisioning, worker/approval, frontend live, connector và billing. Audit đã được ghi cùng transaction, nhưng quyền database chưa làm nó bất biến trước database owner. Cần tách quyền migration/runtime, retention cho phiên/flow, backup và thử restore, edge protection và giới hạn chung trước khi public.
+Một kiểm thử đạt chứng minh tình huống đó hoạt động trong môi trường thử, không chứng minh tất cả cấu hình production đều đúng. Hiện đã thử Discord thật local; runtime public và frontend đăng nhập được triển khai ở bước 12. Upstream discovery, MCP OAuth, provisioning, worker/approval, connector và billing vẫn chưa có. Audit đã được ghi cùng transaction, nhưng quyền database chưa làm nó bất biến trước database owner. Cần tách quyền migration/runtime, retention cho phiên/flow, backup và thử restore, edge protection và giới hạn chung trước khi public.
 
-Không cần gửi asset hoặc credential trong chat. Discord credential/callback local đã chuẩn bị trong file riêng. Phần tiếp theo cần runtime role/Hyperdrive/Worker routing, callback HTTPS thật và thông tin MCP đã bỏ secret cùng đường HTTPS/private. Credential sẽ đưa vào secret store theo hướng dẫn khi đến bước deploy; không dùng database owner làm runtime credential.
+Không cần gửi asset hoặc credential trong chat. Discord credential/callback local đã chuẩn bị trong file riêng. Runtime role, Hyperdrive và routing production đã có ở bước 12. Phần tiếp theo cần xác nhận consent production và thông tin MCP đã bỏ secret cùng đường HTTPS/private. Credential sẽ đưa vào secret store theo hướng dẫn khi đến bước deploy; không dùng database owner làm runtime credential.
+
+## 12. Triển khai production trên Cloudflare — 2026-10-09
+
+Frontend ở Cloudflare Pages (`sune-web.pages.dev`); backend ở Worker `sune-api`. **Service binding** là đường gọi nội bộ giữa hai dịch vụ Cloudflare. Backend không có URL public riêng; trình duyệt gọi `/auth` và `/api` trên chính tên miền web. Cookie `__Host-` chỉ thuộc tên miền HTTPS đó, không có Domain và dùng Path=/; `HttpOnly` ngăn JavaScript đọc cookie, `Secure` yêu cầu HTTPS, `SameSite=Lax` hỗ trợ quay lại sau OAuth. CSRF vẫn cần kiểm tra Origin và token cho thao tác ghi.
+
+**Production và development:** database `users` dùng phát triển, database mới `sune_production` dùng website thật. Chúng cùng nhánh/compute Neon, nên chưa độc lập về hạ tầng hay backup. Role `sune_runtime` chỉ được cấp các quyền SQL cần thiết; tài khoản owner dùng migration, không đưa vào Worker. Audit được phép INSERT, không UPDATE/DELETE bằng runtime. Owner vẫn có thể sửa audit, vì vậy đây chưa phải hệ thống audit bất biến tuyệt đối. Trong Neon Console → SQL Editor, chọn database `sune_production` để xem bảng.
+
+**Hyperdrive** giữ pool kết nối tới PostgreSQL. Backend mở kết nối trong từng request và đóng sau đó. Query cache bị tắt: nếu logout rồi cache vẫn trả phiên cũ, tài khoản có thể còn được coi là đăng nhập. Kết nối tới Neon dùng `verify-full` và CA công khai ISRG Root X1; chứng chỉ giúp xác minh máy chủ, không phải mật khẩu. TLS xác minh khác với chỉ mã hóa mà không kiểm tra chứng chỉ.
+
+**Runtime và build time:** Node/Fastify vẫn chạy local. Cloudflare chạy Fetch adapter dùng chung route/domain; không mở server Node. Ajv và serializer được biên dịch lúc build (8 validator, 18 serializer), thay vì chạy sinh mã ở từng request. Workerd là runtime để kiểm thử sát Workers. Sáu ca workerd kiểm tra OAuth giả lập, cookie, CSRF, quyền tenant, workspace, đồng thời, logout và giới hạn request; 53 ca Node/PostgreSQL vẫn đạt. Discord thật local đã được bạn kiểm chứng; consent production cần kiểm tra riêng.
+
+**Redirect:** Workers không hỗ trợ fetch redirect:error. Backend dùng manual và từ chối mọi 3xx từ token/profile endpoint, nên không chuyển credential sang URL khác. Redirect của trình duyệt đến Discord vẫn được giữ nguyên. Callback lỗi trở về màn hình đăng nhập với mã lỗi cố định, không mang theo code/state.
+
+**Frontend:** nút Discord mở đăng nhập thật; tên hồ sơ luôn được escape khi hiển thị. Session/CSRF chỉ giữ trong bộ nhớ trang, không ghi localStorage. Logout yêu cầu backend thu hồi phiên trước khi UI báo thành công. Dữ liệu Minecraft/MCP vẫn là minh họa; đăng nhập không tự cấp quyền thao tác host.
+
+**Vận hành:** giới hạn Cloudflare hiện tính gần đúng theo từng điểm mạng, không phải quota toàn cầu. Preview không có service binding production. Logs tự động của Worker và application được tắt để tránh lưu URL chứa OAuth code; cần bổ sung monitoring đã lọc dữ liệu, retention cho session hết hạn và thử phục hồi backup trong phần vận hành tiếp theo. Deploy dùng Wrangler; push Git không tự publish. Không cần Docker/VPS riêng cho kiến trúc này. Hướng dẫn và SQL xem dữ liệu: [PRODUCTION_DEPLOYMENT.md](docs/backend/PRODUCTION_DEPLOYMENT.md).

@@ -1,4 +1,4 @@
-import Fastify, { type FastifyRequest, type FastifyError } from 'fastify';
+import Fastify, { type FastifyRequest, type FastifyError, type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
@@ -26,21 +26,29 @@ class QuietLogController extends Fastify.LogController {
   constructor() { super({ disableRequestLogging: true }); }
 }
 
-export async function buildApp(pool: pg.Pool, config: Config, options: { logging?: boolean; rateLimits?: boolean; logStream?: { write: (chunk:string) => void }; authFetch?: AuthFetch } = {}) {
+export async function buildApp(pool: pg.Pool, config: Config, options: { logging?: boolean; rateLimits?: boolean; logStream?: { write: (chunk:string) => void }; authFetch?: AuthFetch;
+  compilers?: { validator: NonNullable<FastifyInstance['validatorCompiler']>; serializer: NonNullable<FastifyInstance['serializerCompiler']> };
+  runtimeApp?: FastifyInstance } = {}) {
   if (config.discord && config.oidc) throw new Error('Choose one web sign-in provider');
-  const app = Fastify({
+  const app = options.runtimeApp ?? Fastify({
     logger: options.logging ? { level: 'info', redact: ['req.headers','req.body','res.headers','err'], ...(options.logStream ? {stream:options.logStream} : {}) } : false,
     logController: new QuietLogController(), requestIdHeader: false, genReqId: () => randomUUID(),
     trustProxy: false, bodyLimit: 16384,
     ajv: { customOptions: { removeAdditional: false, coerceTypes: false, allErrors: false } }
   });
+  if (options.compilers) {
+    app.setValidatorCompiler(options.compilers.validator);
+    app.setSerializerCompiler(options.compilers.serializer);
+  }
   app.decorateRequest('principal', null);
-  await app.register(cookie);
-  if (options.rateLimits !== false) await app.register(rateLimit, { max: 120, timeWindow: '1 minute' });
-  await app.register(swagger, { openapi: {
+  if (!options.runtimeApp) {
+    await app.register(cookie);
+    if (options.rateLimits !== false) await app.register(rateLimit, { max: 120, timeWindow: '1 minute' });
+    await app.register(swagger, { openapi: {
     openapi: '3.1.0', info: { title: 'Sune foundation API', version: '0.1.0', description: 'Tenant-scoped cache API. Mutations require exact Origin and X-CSRF-Token; workspace creation requires Idempotency-Key; rename requires If-Match. List limit defaults to 50. Live host adapters and MCP OAuth are not available in this release.' },
     servers: [{ url: config.origin }], components: { securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: cookieName(config) } } }
-  } });
+    } });
+  }
   app.addHook('onRequest', async (_request, reply) => {
     reply.header('Cache-Control','no-store').header('X-Content-Type-Options','nosniff').header('Referrer-Policy','no-referrer').header('X-Frame-Options','DENY');
   });
