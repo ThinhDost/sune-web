@@ -1,6 +1,6 @@
 # Sune backend foundation
 
-Updated 2026-10-08. This is the first implementation of the [SaaS blueprint](../docs/backend/SAAS_BLUEPRINT.md), with a real PostgreSQL schema, authenticated REST API and local integration tests. The existing frontend is unchanged and still uses its own sample data.
+Updated 2026-10-09. This is the first implementation of the [SaaS blueprint](../docs/backend/SAAS_BLUEPRINT.md), with a real PostgreSQL schema, authenticated REST API and local integration tests. The existing frontend is unchanged and still uses its own sample data.
 
 ## Available now
 
@@ -68,7 +68,9 @@ For managed sign-in, configure the provider's OIDC issuer, client ID and client 
 
 Production requires `NODE_ENV=production`, canonical HTTPS `PUBLIC_ORIGIN`, a persistent random `CURSOR_SIGNING_KEY`, and a separate `OIDC_FLOW_KEY` when OIDC is configured. Each key is 32 random bytes encoded as base64. Development generates temporary keys if absent, so old cursors and pending login flows expire after restart. Remote PostgreSQL requires verified TLS; URL query parameters overriding TLS are rejected. Supply a trusted CA through the runtime trust configuration when the database uses a private CA; do not disable certificate checks.
 
-The production target is now Cloudflare Workers + managed PostgreSQL; see the [selected deployment plan](../docs/backend/WORKERS_POSTGRES_PLAN.md). This Node service remains the verified local foundation and direct migration runner, not a Workers deployment. Runtime workspace creation uses a PostgreSQL user row lock; concurrent first login uses the identity unique constraint and a savepoint, avoiding advisory locks on API paths. Migration/fixture tools still use advisory locks on direct administration/local connections and must not run through Hyperdrive. Cloudflare Pages can continue hosting the frontend; the audio `_worker.js` must eventually gain tested same-origin API/auth routing without affecting assets/Range. No cloud configuration is changed here.
+The production target is Cloudflare Workers + managed PostgreSQL; see the [selected deployment plan](../docs/backend/WORKERS_POSTGRES_PLAN.md). The Neon development database now has the foundation tables; [setup verification and commands](../docs/backend/NEON_DATABASE_SETUP.md) distinguish this from a Workers deployment. This Node service remains the verified local foundation/direct migration runner. Runtime workspace creation uses a principal row lock; first login uses the identity unique constraint/savepoint. Migration/fixture tools use advisory locks only on direct administration/local connections, never Hyperdrive. Cloudflare Pages and its audio Worker remain unchanged.
+
+After building, `npm run neon:check` reads ignored `.env.setup` and performs a verified-TLS, read-only metadata check. `npm run neon:migrate -- --database TEN_DATABASE` requires the confirmed development database name and applies migrations only to an empty or recognized Sune public schema. It preserves other schemas, does not seed fixtures, and never prints the connection string/password. Administration credentials must not become the Worker runtime role.
 
 Before exposing the service, configure the provider, edge-to-origin protection, database runtime/migration roles, secret storage, session/flow retention, backups and shared rate limits. The current in-memory rate limiter applies per process; forwarded IP headers are not trusted. Membership roles currently apply to all servers within a workspace; individual server grants are a later extension. Audit is recorded atomically with workspace mutations, but database permissions have not yet been hardened to make it append-only.
 

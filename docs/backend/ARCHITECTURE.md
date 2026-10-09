@@ -4,7 +4,7 @@ Trạng thái: domain proposal v0.3, cập nhật hướng triển khai 2026-10-
 
 ## Quyết định đề xuất
 
-Giữ modular monolith TypeScript và PostgreSQL; target HTTP/MCP chạy trên Cloudflare Workers. Nền Node/Fastify đã có dùng phát triển/kiểm thử và quản trị migrations trực tiếp; adapter HTTP production Workers còn cần xây/kiểm chứng. Các module domain dùng chung contract/authorization; durable consumers/scheduler dùng runtime Cloudflare ở milestone riêng. Dùng schema validation ở boundary và migration SQL có version, không chạy migration trong request Worker. Vendor PostgreSQL đề xuất Neon trong tài khoản của người dùng, chưa provision.
+Giữ modular monolith TypeScript và PostgreSQL; target HTTP/MCP chạy trên Cloudflare Workers. Nền Node/Fastify đã có dùng phát triển/kiểm thử và quản trị migrations trực tiếp; adapter HTTP production Workers còn cần xây/kiểm chứng. Các module domain dùng chung contract/authorization; durable consumers/scheduler dùng runtime Cloudflare ở milestone riêng. Dùng schema validation ở boundary và migration SQL có version, không chạy migration trong request Worker. Foundation schema đã được tạo trên Neon trong database phát triển của người dùng; [NEON_DATABASE_SETUP.md](NEON_DATABASE_SETUP.md) ghi kết quả và giới hạn.
 
 PostgreSQL giữ cấu hình, policy, approval, operation, idempotency và audit; dùng transactional outbox cùng bảng jobs có lease cho worker. Chưa cần Redis hoặc microservices. Adapter gần Minecraft là boundary riêng vì nó cần quyền host và mạng khác với web application. Bắt đầu bằng read-only adapter cho một máy chủ thật do người dùng chọn; adapter giả lập chỉ chạy trong test/development, luôn có provenance riêng.
 

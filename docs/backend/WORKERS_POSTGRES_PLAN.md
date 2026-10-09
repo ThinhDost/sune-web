@@ -1,6 +1,6 @@
 # Workers + PostgreSQL — hướng triển khai đã chọn
 
-Ngày: 2026-10-09. Người dùng đã chọn Cloudflare Workers + PostgreSQL. Tài liệu này thay lựa chọn Node compute riêng trong các proposal cũ về **vị trí chạy production**; các bất biến về workspace, session, policy, approval và API vẫn giữ. Backend Node/Fastify hiện có là nền local đã kiểm thử, chưa phải Worker chạy được. Chưa tạo database cloud hoặc deploy.
+Ngày: 2026-10-09. Người dùng đã chọn Cloudflare Workers + PostgreSQL. Tài liệu này thay lựa chọn Node compute riêng trong proposal cũ về **vị trí chạy production**; các bất biến workspace/session/policy/approval/API vẫn giữ. Backend Node/Fastify là nền đã kiểm thử, chưa phải Worker chạy được. Database Neon phát triển đã được kết nối và tạo foundation tables; chưa deploy API/Worker. Xem [Neon setup](NEON_DATABASE_SETUP.md).
 
 ## Kiến trúc đích
 
@@ -24,9 +24,9 @@ Workers xử lý API và MCP; PostgreSQL giữ dữ liệu bền. Hyperdrive là
 
 ## Database tạo ở đâu và ai sở hữu?
 
-Đề xuất **Neon managed PostgreSQL**: project/database được tạo trong tài khoản Neon của người dùng; Neon vận hành compute/storage. Sune không tạo database trong tài khoản cá nhân của tác nhân. Việc chọn Workers + PostgreSQL chưa tự tạo tài nguyên hoặc đăng ký gói trả phí. Neon có Free plan để bắt đầu thử; xem mức sử dụng/giới hạn hiện hành tại [pricing](https://neon.com/pricing), không coi đó là miễn phí không giới hạn hoặc cam kết production.
+Đã dùng **Neon managed PostgreSQL** trong tài khoản của người dùng để tạo foundation schema phát triển; Neon vận hành compute/storage. Project/database do người dùng cung cấp, Sune không tạo trong tài khoản cá nhân của tác nhân. Chưa đăng ký gói trả phí hoặc tạo Worker/Hyperdrive. Neon có Free plan để bắt đầu thử; xem mức sử dụng/giới hạn hiện hành tại [pricing](https://neon.com/pricing), không coi đó là miễn phí không giới hạn hoặc cam kết production.
 
-Quy trình chuẩn bị:
+Quy trình chuẩn bị dưới đây vẫn là hướng dẫn cho database mới. Database hiện có đã hoàn tất kết nối/migration ở bước 5; runtime role ở bước 6 còn cần làm:
 
 1. Đăng ký/đăng nhập [Neon Console](https://console.neon.tech) bằng tài khoản của bạn.
 2. Tạo project `sune-dev` chỉ dùng phát triển. Nếu phù hợp vị trí người dùng/backend, chọn AWS Singapore; region gắn với project, đổi region cần project mới và migration. Chọn PostgreSQL 18 nếu portal cung cấp, phù hợp dòng đã dùng trong kiểm thử local. [Neon regions](https://neon.com/docs/introduction/regions).
@@ -76,9 +76,9 @@ Lộ trình các phần tiếp theo:
 
 ## Đầu vào còn cần để triển khai thật
 
-- Tài khoản/project Neon của người dùng và cấu hình secret qua local file/secret store; không cần gửi password trong chat.
+- Neon development connection và foundation tables đã có; còn cần runtime role giới hạn quyền và Hyperdrive binding. Secret giữ local/secret store, không chat/Git.
 - Cloudflare project/domain/routing và quyền provisioning khi đến bước deploy.
 - Dịch vụ tài khoản hỗ trợ Discord và OIDC; xem [hướng dẫn Discord](DISCORD_OAUTH_SETUP.md).
 - HTTPS/private route của PikaMC, server metadata/binding và tool result/schema đã xác minh; xem [đánh giá hướng dẫn Antigravity](PIKAMC_MCP_REVIEW.md).
 
-Có thể viết và kiểm thử adapter/runtime local trước các credential này. Chưa có Worker, database cloud, login Discord hay live MCP nào được xác nhận hoạt động.
+Có thể viết và kiểm thử adapter/runtime local trước các credential còn lại. Database cloud có foundation schema đã xác minh; Worker, login Discord và live MCP chưa hoạt động.

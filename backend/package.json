@@ -10,6 +10,8 @@
     "build": "tsc -p tsconfig.json",
     "start": "node --env-file-if-exists=.env dist/src/main.js",
     "migrate": "node --env-file-if-exists=.env dist/scripts/migrate.js",
+    "neon:check": "node dist/scripts/neon-setup.js check",
+    "neon:migrate": "node dist/scripts/neon-setup.js migrate",
     "seed:dev": "node --env-file-if-exists=.env dist/scripts/seed.js",
     "test": "npm run build && node --test --test-concurrency=1 dist/test/*.test.js",
     "openapi": "node dist/scripts/openapi.js",

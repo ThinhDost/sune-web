@@ -1,6 +1,6 @@
 # Kiến thức từ dự án Sune
 
-Cập nhật: 2026-10-09. Tài liệu dành cho người mới, giải thích **mã đã xây** và phần còn trong kế hoạch. Sune là SaaS cung cấp MCP Server cho các host Minecraft. Backend nền Node/PostgreSQL chạy được local; target production đã chọn Workers + PostgreSQL. Website hiện vẫn dùng dữ liệu mẫu và chưa nối backend.
+Cập nhật: 2026-10-09. Tài liệu dành cho người mới, giải thích **mã đã xây** và phần còn trong kế hoạch. Sune là SaaS cung cấp MCP Server cho các host Minecraft. Backend nền Node/PostgreSQL chạy được local; target production đã chọn Workers + PostgreSQL. Foundation schema đã được tạo trên Neon cho môi trường phát triển. Website hiện vẫn dùng dữ liệu mẫu và chưa nối backend.
 
 ## 1. Frontend, backend và database là gì?
 
@@ -36,7 +36,7 @@ Mũi tên liền là phần đã kiểm tra chạy được. Mũi tên nét đ�
 | OpenAPI 3.1 / `@fastify/swagger` | Hợp đồng API sinh từ route thực | Frontend có thể dựa vào đó khi bỏ dữ liệu mẫu. OpenAPI của phần nền không bao gồm mọi tính năng trong thiết kế tương lai. |
 | `node:test`, `embedded-postgres` | Kiểm thử với PostgreSQL tạm thật | Chỉ là công cụ phát triển. Không dùng PostgreSQL tạm làm database production. |
 | Cloudflare Workers / Hyperdrive | Runtime backend và pooling PostgreSQL trong hướng đã chọn | Chưa có Worker deployment. Hyperdrive kết nối tới DB có sẵn; không phải database. Query caching sẽ tắt để kiểm tra quyền hiện hành. |
-| Neon PostgreSQL | Nhà cung cấp managed database đề xuất | Chưa tạo project. Tài khoản/database thuộc người dùng; có Console, SQL Editor và Tables để truy cập. |
+| Neon PostgreSQL | Database cloud cho môi trường phát triển Sune | Đã kết nối và tạo 16 bảng Sune trong `public`, giữ schema `neon_auth`. Tài khoản/database thuộc người dùng; có Console, SQL Editor và Tables để truy cập. |
 
 Phiên bản dependency cụ thể nằm trong `backend/package.json` và `package-lock.json`. `npm ci` cài theo lockfile. Lựa chọn stack ưu tiên cùng ngôn ngữ với frontend và giao dịch dữ liệu rõ ràng; đổi lại, chúng ta phải vận hành một dịch vụ Node cùng PostgreSQL. [Node release schedule](https://nodejs.org/en/about/previous-releases), [Fastify schemas](https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/), [pg transactions](https://node-postgres.com/features/transactions).
 
@@ -165,13 +165,25 @@ Workers + PostgreSQL đã được người dùng chọn; các phương án còn
 | Workers + D1 | Backend và database trong hệ sinh thái Cloudflare | D1 dùng SQLite semantics, cần chuyển SQL/migration và thiết kế lại transaction/concurrency; không thay trực tiếp PostgreSQL |
 | Backend Node + PostgreSQL được quản lý | Gần mã nền hiện đã kiểm tra nhất | Chọn dịch vụ hosting Node hoặc VPS có quyền; không bắt buộc dùng VPS Minecraft |
 
-Workers có API tương thích Node nhưng không tương đương máy Node thông thường; native PostgreSQL của bài thử không chạy như vậy trên Workers. Đánh giá Workers cần kiểm thử riêng handler/dependencies, session/OIDC/crypto, database, MCP transport và background jobs. 34 kiểm thử hiện tại xác nhận nền Node/PostgreSQL local, chưa chứng minh chạy được trên Workers. [Cloudflare Node compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/).
+Workers có API tương thích Node nhưng không tương đương máy Node thông thường; native PostgreSQL của bài thử không chạy như vậy trên Workers. Đánh giá Workers cần kiểm thử riêng handler/dependencies, session/OIDC/crypto, database, MCP transport và background jobs. 40 kiểm thử hiện tại xác nhận nền Node/PostgreSQL local và guard của công cụ setup Neon, chưa chứng minh chạy được trên Workers. [Cloudflare Node compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/).
 
 **Hyperdrive** giúp Workers kết nối/pool tới PostgreSQL có sẵn; nó không cung cấp database PostgreSQL. Hyperdrive không hỗ trợ advisory locks: hai luồng runtime đã chuyển sang unique constraints/savepoint và row lock như mục 7; migration/seed dùng direct connection ngoài Workers. Cần kiểm thử runtime thật, không chỉ thay connection string. Query caching mặc định bật: chọn caching tắt cho binding Sune ban đầu để session, membership và thu hồi quyền đọc dữ liệu hiện hành. [Hyperdrive](https://developers.cloudflare.com/hyperdrive/), [Unsupported features](https://developers.cloudflare.com/hyperdrive/reference/supported-databases-and-features/), [Query caching](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/).
 
-Hướng đã chọn là Workers + PostgreSQL được quản lý để giữ mô hình dữ liệu đã xây và giảm quản trị máy. Đề xuất Neon, tạo database trong tài khoản của bạn; chưa provision tài nguyên hoặc deploy. Bạn dùng **Neon Console → project → Postgres database → SQL Editor/Tables** để xem dữ liệu, không cần SSH. Các bảng Sune xuất hiện sau khi chạy migrations. Có thể dùng client PostgreSQL với role/password và TLS; connection string chứa password là secret. Xem [kế hoạch và cách tạo DB](docs/backend/WORKERS_POSTGRES_PLAN.md), [Neon SQL Editor](https://neon.com/docs/get-started-with-neon/query-with-neon-sql-editor), [Tables](https://neon.com/docs/guides/tables).
+Hướng đã chọn là Workers + PostgreSQL được quản lý để giữ mô hình dữ liệu đã xây và giảm quản trị máy. Bạn đã cung cấp kết nối Neon và xác nhận database dành cho Sune phát triển; migration đã tạo foundation schema ở đó. Bạn dùng **Neon Console → project → chọn branch/database → Tables → public** hoặc **SQL Editor** để xem dữ liệu, không cần SSH. Worker và Hyperdrive chưa triển khai. Có thể dùng client PostgreSQL với role/password và TLS; connection string chứa password là secret. Xem [kết quả và cách xem bảng Neon](docs/backend/NEON_DATABASE_SETUP.md), [Neon SQL Editor](https://neon.com/docs/get-started-with-neon/query-with-neon-sql-editor), [Tables](https://neon.com/docs/guides/tables).
 
 Phân biệt **tài khoản Neon Console**, **role PostgreSQL** và **tài khoản Sune**: tài khoản Console quản lý project; DB role quyết định truy vấn nào được phép; user Sune được backend giới hạn theo workspace. Role owner/migration có thể đổi schema nên không đưa vào Worker runtime. Role chỉ đọc phù hợp khi bạn muốn xem dữ liệu; runtime role chỉ cấp quyền ứng dụng cần. Đây là thiết kế least privilege còn cần cấu hình/kiểm chứng trên DB cloud, không phải role đã tạo.
+
+### Database, schema, bảng và migration trên Neon
+
+**Database** là nơi chứa dữ liệu; **schema** là không gian đặt tên bên trong database; **table/bảng** chứa các hàng dữ liệu. Database bạn cung cấp tên `users`, còn `public.users` là bảng người dùng Sune nằm trong database đó. Trùng tên không có nghĩa đây là cùng một đối tượng. `public.workspaces` lưu workspace; `neon_auth.user` thuộc phần auth của Neon. Có schema Neon Auth sẵn không tự làm đăng nhập Discord của Sune hoạt động: cần chọn và kiểm chứng tích hợp danh tính riêng.
+
+**Migration** là file SQL có version để thay đổi cấu trúc database có kiểm soát. Migration `001_foundation.sql` đã tạo 15 bảng ứng dụng và bảng `schema_migrations` ghi tên/checksum/thời điểm áp dụng. Checksum là dấu vân tay SHA-256 của file; lần chạy sau phát hiện file đã bị sửa thì dừng. Khi cần đổi cấu trúc, thêm migration mới và cập nhật guard/test, không sửa file đã áp dụng hoặc xóa bảng để chạy lại. Transaction giúp các thay đổi SQL cùng hoàn tất hoặc cùng rollback.
+
+Công cụ `neon:check` chỉ đọc metadata; `neon:migrate` yêu cầu tên database rõ ràng và từ chối public chứa đối tượng lạ. Trước khi ghi cloud, đã xác nhận mục đích database và kiểm thử việc giữ schema auth cạnh các bảng Sune. Migration thật giữ nguyên 9 bảng `neon_auth`, không seed fixtures; bảng ứng dụng còn rỗng. Trống là đúng khi đăng nhập/API chưa nối, không phải lỗi triển khai.
+
+Kết nối setup đã xác minh TLS certificate/hostname và dùng **SCRAM-SHA-256-PLUS** theo yêu cầu channel binding trong credential. TLS mã hóa đường truyền và xác minh máy chủ; channel binding ràng buộc xác thực mật khẩu vào kênh TLS đó. Không dùng `rejectUnauthorized:false` để bỏ lỗi certificate. Driver `pg` có thể để query SSL trong connection string ghi đè SSL object, nên CLI chỉ nhận các tùy chọn đã kiểm tra rồi đặt TLS rõ ràng. [node-postgres SSL](https://node-postgres.com/features/ssl).
+
+Credential setup nằm trong `.env.setup` bị Git ignore, không được tests nạp và không xuất hiện trong output CLI. Đây là credential quản trị để migration; runtime role giới hạn quyền vẫn cần tạo trước Hyperdrive. Các tests dùng database tạm local độc lập, không chạy với password Neon của bạn. Cách chạy công cụ và truy vấn xem bảng ở [NEON_DATABASE_SETUP.md](docs/backend/NEON_DATABASE_SETUP.md).
 
 ### Có cần Docker không?
 

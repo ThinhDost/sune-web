@@ -16,6 +16,7 @@ import { seedFixtures, fixtureIds as ids } from '../src/fixtures.js';
 import { issueSession, resolveIdentity } from '../src/sessions.js';
 import { hash, seal, unseal, localReturnTo } from '../src/security.js';
 import { snapshotSchema } from '../src/registry.js';
+import { migrateNeon, SetupError } from '../scripts/neon-setup.js';
 
 const require=createRequire(import.meta.url), Ajv=require('ajv'), Ajv2020=require('ajv/dist/2020'), addFormats=require('ajv-formats');
 const ajv=new Ajv({strict:false,allowUnionTypes:true}); addFormats(ajv);
@@ -47,6 +48,46 @@ test('PostgreSQL migrations persist once and reject changed applied checksums',a
   await pool.query('UPDATE schema_migrations SET checksum=$1',[prior]);
 });
 test('Seed never overwrites an existing database',async()=>{ await assert.rejects(seedFixtures(pool,config),/empty dedicated database/); });
+test('Direct Neon migration can replay Sune migrations while preserving another auth schema and application data',async()=>{
+  const priorName=(await pool.query('SELECT name FROM public.workspaces WHERE id=$1',[ids.workspaceA])).rows[0].name;
+  await pool.query('CREATE SCHEMA neon_auth');
+  await pool.query('CREATE TABLE neon_auth.existing_auth(id integer PRIMARY KEY,marker text NOT NULL)');
+  await pool.query("INSERT INTO neon_auth.existing_auth VALUES(1,'preserve-auth')");
+  const client=await pool.connect();
+  try {
+    const result=await migrateNeon(client,'sune_test');
+    assert.equal(result.publicTableCount,16); assert.deepEqual(result.otherSchemasPreserved,['neon_auth']); assert.equal(result.fixturesSeeded,false);
+    assert.equal((await client.query('SELECT marker FROM neon_auth.existing_auth WHERE id=1')).rows[0].marker,'preserve-auth');
+    assert.equal((await client.query('SELECT name FROM public.workspaces WHERE id=$1',[ids.workspaceA])).rows[0].name,priorName);
+  } finally { client.release(); }
+});
+test('Direct Neon migration initializes only public in an empty application database with existing auth data',async()=>{
+  await cluster.createDatabase('sune_setup');
+  const setupUrl=new URL(config.databaseUrl); setupUrl.pathname='/sune_setup';
+  const setupPool=createPool({...config,databaseUrl:setupUrl.href}),client=await setupPool.connect();
+  try {
+    await client.query('CREATE SCHEMA neon_auth');
+    await client.query('CREATE TABLE neon_auth.existing_auth(id integer PRIMARY KEY,marker text NOT NULL)');
+    await client.query("INSERT INTO neon_auth.existing_auth VALUES(1,'preserve-auth')");
+    const result=await migrateNeon(client,'sune_setup');
+    assert.equal(result.publicTableCount,16); assert.deepEqual(result.otherSchemasPreserved,['neon_auth']);
+    assert.equal((await client.query('SELECT count(*)::int AS n FROM public.users')).rows[0].n,0);
+    assert.equal((await client.query('SELECT count(*)::int AS n FROM public.workspaces')).rows[0].n,0);
+    assert.equal((await client.query('SELECT marker FROM neon_auth.existing_auth WHERE id=1')).rows[0].marker,'preserve-auth');
+    assert.equal((await migrateNeon(client,'sune_setup')).publicTableCount,16);
+  } finally { client.release(); await setupPool.end(); }
+});
+test('Direct Neon migration refuses unrelated public tables and wrong database without changing existing data',async()=>{
+  await pool.query('CREATE TABLE public.unrelated_setup_test(id integer PRIMARY KEY,marker text NOT NULL)');
+  await pool.query("INSERT INTO public.unrelated_setup_test VALUES(1,'keep-me')");
+  const client=await pool.connect();
+  try {
+    await assert.rejects(migrateNeon(client,'sune_test'),(error:unknown)=>error instanceof SetupError && error.code==='UNEXPECTED_PUBLIC_OBJECTS');
+    await assert.rejects(migrateNeon(client,'wrong_database'),(error:unknown)=>error instanceof SetupError && error.code==='DATABASE_TARGET_MISMATCH');
+    assert.equal((await client.query('SELECT marker FROM public.unrelated_setup_test WHERE id=1')).rows[0].marker,'keep-me');
+    assert.equal((await client.query('SELECT count(*)::int AS n FROM schema_migrations')).rows[0].n,1);
+  } finally { client.release(); await pool.query('DROP TABLE public.unrelated_setup_test'); }
+});
 test('Health, readiness, request IDs and no-store headers',async()=>{
   const one=await app.inject('/healthz'),two=await app.inject({url:'/healthz',headers:{'x-request-id':'attacker-value'}});
   assert.equal(one.statusCode,200); assert.equal((await app.inject('/readyz')).statusCode,200);

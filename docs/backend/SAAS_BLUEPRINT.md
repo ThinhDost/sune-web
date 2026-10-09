@@ -14,7 +14,7 @@ Frontend mới `#/dashboard/mcp` chỉ mô phỏng instance từ ID server mẫu
 
 ## Kiến trúc triển khai đề xuất
 
-Giữ HTML/CSS/JS trên **Cloudflare Pages hiện có**. Target backend TypeScript chạy trên **Cloudflare Workers + managed PostgreSQL** qua Hyperdrive với query caching tắt; modular domain và API contracts được giữ. Đề xuất Neon cho database trong tài khoản của người dùng, chưa tạo project. Node/Fastify là nền local hiện có, không còn là target compute production. Durable consumers/scheduler Cloudflare, MCP resource authorization và identity provider còn cần xây/chốt; không cần Kubernetes/Docker/VPS SaaS cho hướng đã chọn.
+Giữ HTML/CSS/JS trên **Cloudflare Pages hiện có**. Target backend TypeScript chạy trên **Cloudflare Workers + managed PostgreSQL** qua Hyperdrive với query caching tắt; modular domain và API contracts được giữ. Foundation schema đã tạo trên Neon trong database phát triển của người dùng; runtime role/Hyperdrive chưa cấu hình. Node/Fastify là nền local hiện có, không còn là target compute production. Durable consumers/scheduler Cloudflare, MCP resource authorization và identity provider còn cần xây/chốt; không cần Kubernetes/Docker/VPS SaaS cho hướng đã chọn.
 
 ```mermaid
 flowchart LR

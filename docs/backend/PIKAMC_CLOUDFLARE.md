@@ -104,7 +104,7 @@ Sune approval/policy chỉ kiểm soát traffic đi qua Sune. Claude/Antigravity
 ## Điều cần chốt và cách bắt đầu
 
 1. Xác nhận host PikaMC có SSH và cho chạy dịch vụ riêng/daemon hay chỉ panel/container Minecraft.
-2. Workers + PostgreSQL (B) đã được chọn; chuẩn bị managed database trong tài khoản người dùng và kiểm thử runtime Worker.
+2. Workers + PostgreSQL (B) đã được chọn; Neon development schema đã tạo trong tài khoản người dùng, runtime role/Hyperdrive và kiểm thử Worker còn cần làm. Xem [NEON_DATABASE_SETUP.md](NEON_DATABASE_SETUP.md).
 3. Cho biết source/version MCP server hoặc tool catalog/schema đã redact. Discovery live chỉ bắt đầu qua TLS/private với credential cấu hình server-side, không gửi token trong chat.
 4. Trước deploy cần Cloudflare account/zone/domain, tunnel/service auth provisioning nếu chọn A, identity provider và tài nguyên DB. Không cần Cloudflare API token để viết skeleton local.
 
