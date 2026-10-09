@@ -15,7 +15,8 @@
     "seed:dev": "node --env-file-if-exists=.env dist/scripts/seed.js",
     "test": "npm run build && node --test --test-concurrency=1 dist/test/*.test.js",
     "openapi": "node dist/scripts/openapi.js",
-    "dev:local": "npm run build && node dist/scripts/dev-local.js"
+    "dev:local": "npm run build && node dist/scripts/dev-local.js",
+    "dev:discord": "npm run build && node dist/scripts/dev-discord.js"
   },
   "dependencies": {
     "@fastify/cookie": "11.1.2",

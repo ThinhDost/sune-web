@@ -30,7 +30,7 @@ export function readCursor(value: string | undefined, scope: string, key: Buffer
   } catch { throw new ApiError(400, 'INVALID_CURSOR', 'Invalid cursor for this collection'); }
 }
 export const localReturnTo = (value: unknown) => {
-  const allowed = ['/', '/#/dashboard/overview', '/#/dashboard/mcp', '/#/connect'];
+  const allowed = ['/', '/#/dashboard/overview', '/#/dashboard/mcp', '/#/connect', '/api/v1/session'];
   if (value === undefined) return '/#/dashboard/overview';
   if (typeof value !== 'string' || !allowed.includes(value)) throw new ApiError(400, 'INVALID_RETURN_TO', 'Choose a local application destination');
   return value;

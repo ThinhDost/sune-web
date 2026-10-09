@@ -6,7 +6,7 @@ Updated 2026-10-09. This is the first implementation of the [SaaS blueprint](../
 
 - Node.js 24, TypeScript, Fastify 5 and PostgreSQL, with exact dependency versions in the lockfile.
 - Transactional, checksum-verified migrations; workspaces, memberships, host/server bindings, cached observations, policies, draft MCP instances and private-beta entitlement configuration.
-- Server-side sessions, hashed session identifiers, expiry and revocation. Managed OIDC code/PKCE/state/nonce flow is implemented, but a real Google/Discord provider has not been configured or tested.
+- Server-side sessions, hashed session identifiers, expiry and revocation. Direct Discord OAuth2 uses Authorization Code, browser-bound single-use state and server-side profile retrieval. Managed OIDC code/PKCE/state/nonce remains an alternative; both providers cannot be enabled together. 53 tests pass with mocked Discord; the user also completed real local consent and confirmed their Sune session JSON.
 - Workspace creation with idempotency and audit, owner/admin rename with ETag/If-Match, tenant-scoped reads and signed pagination.
 - Explicit local fixtures. Unavailable metrics remain null; stale observations retain the last known sample.
 - [OpenAPI 3.1](openapi.json) generated from runtime route schemas. [Implementation status](../docs/backend/IMPLEMENTATION_STATUS.md) distinguishes these routes from the larger proposed contract.
@@ -54,6 +54,12 @@ Regenerate `openapi.json` after changing schemas; tests check it against runtime
 
 ## Your own local or production database
 
+### Test direct Discord locally
+
+Fill private `backend/.env.discord` with `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`, and register `http://127.0.0.1:4300/auth/callback` in Discord Portal. From `backend`, run `npm run dev:discord`, then open `http://127.0.0.1:4300/auth/login?returnTo=%2Fapi%2Fv1%2Fsession`. You complete Discord consent; success returns your Sune session JSON. Keep session/CSRF values private. This runner creates a fresh loopback database, reads no Neon/application `.env`, seeds no fixtures and exposes no dev-login. Ctrl+C stops it. See the [Discord guide](../docs/backend/DISCORD_OAUTH_SETUP.md).
+
+### Configure the normal Node service
+
 Use a dedicated PostgreSQL database. Copy `.env.example` to ignored `.env`, replace local values and URL-encode reserved characters in the database password. Then:
 
 ```powershell
@@ -64,9 +70,9 @@ npm start
 
 `npm start` does not apply migrations or insert sample data. Optional `npm run seed:dev` requires explicit local fixture flags and an empty dedicated database; it refuses to overwrite existing data. Normal configuration disables fixtures and development sign-in.
 
-For managed sign-in, configure the provider's OIDC issuer, client ID and client secret and register the exact callback `PUBLIC_ORIGIN/auth/callback`. The provider must broker Google/Discord and return signed OIDC ID tokens. Identity uses `(issuer, subject)`, without merging accounts by email. Provider secrets belong in local environment configuration or a deployment secret store, never a browser bundle or this repository.
+For the selected direct Discord sign-in, configure both `DISCORD_CLIENT_ID`/`DISCORD_CLIENT_SECRET` and register the exact `PUBLIC_ORIGIN/auth/callback` in Discord Portal. Leave `OIDC_*` blank. For the optional managed OIDC alternative, configure its issuer/client ID/client secret and leave Discord settings blank; it must return signed OIDC ID tokens. Identity uses `(issuer, subject)`, without merging accounts by email. Provider secrets belong in ignored local configuration or a deployment secret store. `/auth/providers` exposes only enabled provider IDs/login paths.
 
-Production requires `NODE_ENV=production`, canonical HTTPS `PUBLIC_ORIGIN`, a persistent random `CURSOR_SIGNING_KEY`, and a separate `OIDC_FLOW_KEY` when OIDC is configured. Each key is 32 random bytes encoded as base64. Development generates temporary keys if absent, so old cursors and pending login flows expire after restart. Remote PostgreSQL requires verified TLS; URL query parameters overriding TLS are rejected. Supply a trusted CA through the runtime trust configuration when the database uses a private CA; do not disable certificate checks.
+Production requires `NODE_ENV=production`, canonical HTTPS `PUBLIC_ORIGIN`, a persistent random `CURSOR_SIGNING_KEY`, and a separate `OIDC_FLOW_KEY` when either Discord or OIDC is configured. Each key is 32 random bytes encoded as base64; the existing flow-key name is retained for compatibility. Development generates temporary keys if absent, so old cursors and pending login flows expire after restart. Remote PostgreSQL requires verified TLS; URL query parameters overriding TLS are rejected. Supply a trusted CA through the runtime trust configuration when the database uses a private CA; do not disable certificate checks.
 
 The production target is Cloudflare Workers + managed PostgreSQL; see the [selected deployment plan](../docs/backend/WORKERS_POSTGRES_PLAN.md). The Neon development database now has the foundation tables; [setup verification and commands](../docs/backend/NEON_DATABASE_SETUP.md) distinguish this from a Workers deployment. This Node service remains the verified local foundation/direct migration runner. Runtime workspace creation uses a principal row lock; first login uses the identity unique constraint/savepoint. Migration/fixture tools use advisory locks only on direct administration/local connections, never Hyperdrive. Cloudflare Pages and its audio Worker remain unchanged.
 

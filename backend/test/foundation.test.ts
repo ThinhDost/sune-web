@@ -178,6 +178,8 @@ test('Console follows arrival sequence rather than random UUID ordering',async()
   const entries=response.json().data.items; assert.ok(entries.every((entry:any,index:number)=>!index || BigInt(entry.sequence)>BigInt(entries[index-1].sequence)));
 });
 test('Fresh snapshots and players disclose fixture provenance and unsupported metrics as null',async()=>{
+  // Set this scenario's age at the point of assertion; earlier tests may take longer than freshness TTL.
+  await pool.query('UPDATE observations SET observed_at=now(),received_at=now() WHERE server_id=$1',[ids.serverA]);
   await pool.query('UPDATE observations SET observed_at=now() WHERE server_id=$1',[ids.serverA]);
   const response=await get(server+'/snapshot'),value=response.json().data; assert.equal(response.statusCode,200); assert.ok(snapshotValid(value),JSON.stringify(snapshotValid.errors));
   assert.equal(value.source.kind,'fixture'); assert.equal(value.freshness.state,'fresh'); assert.equal(value.metrics.cpuPercent,null); assert.equal(value.metricAvailability.cpuPercent,'unsupported');

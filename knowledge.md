@@ -12,7 +12,7 @@ Kiến trúc hiện tại có một ứng dụng backend chia thành các module
 flowchart LR
   Local[Client thử API local] --> API[Sune API: Node + Fastify]
   API --> DB[(PostgreSQL)]
-  Login[Google / Discord qua dịch vụ tài khoản] -. chờ cấu hình .-> API
+  Login[Discord OAuth2 trực tiếp: đã thử local] --> API
   Web[Frontend hiện tại trên Cloudflare Pages] -. chưa tích hợp .-> API
   API -. adapter chưa xây .-> Host[MCP của host Minecraft]
   AI[AI client của khách hàng] -. MCP OAuth chưa xây .-> API
@@ -29,7 +29,7 @@ Mũi tên liền là phần đã kiểm tra chạy được. Mũi tên nét đ�
 | Fastify 5 | Định tuyến HTTP, hooks và response schemas | Hooks dùng cho session/CSRF. Quyền workspace do Sune tự kiểm tra; framework không biết server nào thuộc khách hàng nào. |
 | PostgreSQL | Lưu tài khoản, workspace, membership, cache và audit | Khóa ngoại và transaction giúp giữ dữ liệu nhất quán. Vận hành thật cần backup và tài khoản database giới hạn quyền. |
 | `pg` | Gửi truy vấn SQL từ Node | Dữ liệu đi qua tham số `$1`, `$2`; transaction dùng cùng một connection. |
-| `openid-client` 6 | Tích hợp dịch vụ đăng nhập OIDC | Đã có flow code/PKCE/state/nonce; Google/Discord thật còn chờ chọn và cấu hình nhà cung cấp. |
+| `openid-client` 6 | Xử lý OAuth2 Discord và nhánh OIDC thay thế | Discord dùng Authorization Code và API profile; OIDC có PKCE/nonce/ID token. Cùng thư viện không có nghĩa hai giao thức trả cùng loại dữ liệu. |
 | `@fastify/cookie` | Đọc/ghi cookie phiên | Cookie chứa mã phiên ngẫu nhiên, không chứa token quản trị Minecraft. |
 | `@fastify/rate-limit` | Giới hạn số request theo IP | Hiện giới hạn riêng mỗi tiến trình; chưa phải giới hạn chung cho nhiều máy backend. |
 | JSON Schema / Ajv | Kiểm tra cấu trúc dữ liệu | Từ chối trường lạ và kiểu sai. Schema là mã do dự án định nghĩa; không thực thi schema tùy ý do khách hàng đưa vào. |
@@ -42,7 +42,7 @@ Phiên bản dependency cụ thể nằm trong `backend/package.json` và `packa
 
 ## 3. Xác thực khác phân quyền
 
-**Authentication — xác thực:** “Bạn là ai?” Dịch vụ tài khoản xác minh danh tính qua Google/Discord; Sune kiểm tra kết quả OIDC và tạo phiên.
+**Authentication — xác thực:** “Bạn là ai?” Với hướng đã chọn, Discord xác minh tài khoản; Sune đổi code và lấy profile từ API Discord rồi tạo phiên riêng. Nhánh OIDC thay thế nhận ID token của nhà cung cấp.
 
 **Authorization — phân quyền:** “Bạn được làm gì với tài nguyên này?” Sau đăng nhập, backend vẫn phải kiểm tra membership của workspace và policy của server. Người dùng A đăng nhập hợp lệ không được xem Minecraft của khách hàng B. Đây là nguyên tắc kiểm tra quyền trên từng request. [OWASP Authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html).
 
@@ -52,26 +52,38 @@ Trong mã hiện tại, API lấy user từ phiên trong database, không tin `X
 
 **BOLA/IDOR** là lỗi đọc/sửa tài nguyên bằng cách đổi ID mà server không kiểm tra quyền. Ví dụ thay `serverId` trong URL rồi thấy server của người khác. Sune có kiểm thử dùng tài khoản workspace B để gọi snapshot, console, policy và MCP instance của A; các request bị từ chối. Khóa ngoại ghép `(workspace_id, connection_id)` còn ngăn database gắn server A vào connection của B do lỗi lập trình.
 
-## 4. Google/Discord, OIDC và phiên đăng nhập
+## 4. Discord OAuth2, OIDC và phiên đăng nhập
 
-Chúng ta sẽ dùng dịch vụ quản lý tài khoản làm trung gian. Dịch vụ đó xử lý Google/Discord; Sune nhận danh tính qua **OpenID Connect (OIDC)**. OAuth dùng để cấp quyền; OIDC bổ sung thông tin danh tính. Thư viện `openid-client` xử lý giao thức và kiểm tra token, thay vì tự viết thuật toán kiểm tra chữ ký. [openid-client](https://github.com/panva/openid-client).
+Hướng hiện hành là **Discord OAuth2 trực tiếp**. OAuth dùng để cấp quyền truy cập API; Sune xin `identify` để gọi API profile, đọc Discord user ID và cấp phiên Sune. **OpenID Connect (OIDC)** bổ sung giao thức danh tính với ID token; Discord web OAuth2 không được coi là OIDC và không đưa Discord Secret vào `OIDC_CLIENT_SECRET`. Thư viện `openid-client` xử lý cả OAuth2 và OIDC trong các nhánh riêng. [openid-client](https://github.com/panva/openid-client), [Discord OAuth2](https://docs.discord.com/developers/topics/oauth2).
 
-Ưu tiên đã chọn: **Discord trước, Google sau**. Dịch vụ tài khoản trung gian chưa được chọn. Tạo Discord application là bước chuẩn bị; callback và credential phải cấu hình theo dịch vụ được chọn trước khi bật đăng nhập thật. Backend hiện nhận OIDC từ dịch vụ trung gian; nếu muốn đăng nhập Discord trực tiếp thì cần xây và kiểm thử flow OAuth riêng, không chỉ đổi các biến OIDC.
+Ưu tiên đã chọn: **Discord trước, Google sau**. Backend Discord đã có 53 tests đạt; bạn đã tự consent trên Discord và xác nhận `/api/v1/session` có `data.user` trong lần thử local. Lệnh `npm run dev:discord` dùng file riêng `.env.discord` và database local mới, không đưa tài khoản thử lên Neon. Frontend vẫn demo; Worker và đăng nhập public chưa triển khai. Google sau này cần một nhánh tích hợp và quy tắc nối tài khoản được kiểm chứng.
 
 Hướng dẫn thao tác portal ở [DISCORD_OAUTH_SETUP.md](docs/backend/DISCORD_OAUTH_SETUP.md). Application ID/Client ID là định danh công khai; OAuth Client Secret và Bot Token có mục đích khác nhau. Đăng nhập web cần OAuth credential, không cần quyền bot Administrator. Scope `identify` lấy danh tính; `email` chỉ thêm khi cần. **Least privilege** nghĩa là chỉ xin/cấp quyền cần cho chức năng hiện tại, kể cả với Discord, database và MCP.
 
-### Application trên portal và hai callback
+### Callback trực tiếp và phương án dịch vụ trung gian
+
+Với Discord trực tiếp, portal đăng ký callback của Sune: **`PUBLIC_ORIGIN/auth/callback`**. Bài thử dùng `http://127.0.0.1:4300/auth/callback`; public cần origin HTTPS đã có route backend thật. Callback không nằm trong phần hash `#/signin` của frontend vì fragment không được gửi tới HTTP server.
 
 Muốn dùng credential OAuth riêng cho Google, tạo project trong Google Cloud Console, cấu hình consent screen và tạo OAuth client loại Web application. Với Discord, tạo application trong Developer Portal và cấu hình OAuth2. Mỗi nhà cung cấp cấp Client ID và Client Secret riêng. Client ID nhận diện ứng dụng; Client Secret xác thực ứng dụng và phải giữ bí mật. [Google OAuth setup](https://developers.google.com/identity/protocols/oauth2/web-server), [Discord OAuth2](https://docs.discord.com/developers/topics/oauth2).
 
-Với dịch vụ tài khoản trung gian, có hai lượt quay về cần phân biệt:
+Nhánh managed OIDC cũ vẫn được giữ như phương án thay thế, không bật đồng thời với Discord. Nếu sau này chọn dịch vụ trung gian, có hai lượt quay về cần phân biệt:
 
 - **Google/Discord → dịch vụ tài khoản:** redirect URI do dịch vụ tài khoản cung cấp; credential Google/Discord được cấu hình ở dịch vụ đó. Ví dụ hướng dẫn Google của Auth0 dùng callback trên domain Auth0; đây chỉ là ví dụ về cơ chế, chưa chọn Auth0 cho Sune. [Managed Google connection](https://auth0.com/docs/authenticate/identity-providers/social-identity-providers/google).
 - **Dịch vụ tài khoản → Sune:** đăng ký ứng dụng Sune ở dịch vụ tài khoản với callback `PUBLIC_ORIGIN/auth/callback`. Issuer, Client ID và Client Secret của ứng dụng này là các giá trị đưa vào cấu hình OIDC của backend Sune.
 
-Callback là địa chỉ nhận kết quả sau khi đăng nhập. URL phải khớp cấu hình, gồm protocol, hostname, port và path. Không nhập Client Secret Google/Discord vào cấu hình OIDC Sune thay cho secret của ứng dụng trên dịch vụ trung gian. Chọn dịch vụ và domain trước khi chốt URL thật; backend hiện chưa cấu hình provider.
+Callback là địa chỉ nhận kết quả sau khi đăng nhập. URL phải khớp cấu hình, gồm protocol, hostname, port và path. Discord trực tiếp dùng `DISCORD_CLIENT_ID`/`DISCORD_CLIENT_SECRET`; cấu hình managed OIDC dùng credential của ứng dụng trên broker. Backend từ chối bật đồng thời hai nhánh để tránh cấu hình nhầm.
 
-Flow đã viết:
+Flow Discord hiện tại:
+
+1. Sune tạo state ngẫu nhiên và cookie trình duyệt, lưu hash cùng payload mã hóa có hạn 5 phút. State gắn kết quả quay về với chính trình duyệt bắt đầu login.
+2. Browser chuyển tới Discord với scope `identify`, code flow và callback đã pin từ cấu hình; secret không đi qua browser.
+3. Callback đúng state/cookie tiêu thụ flow một lần, đổi code qua HTTPS bằng confidential client secret rồi lấy `/users/@me`. Replay, flow hết hạn hoặc sai provider/callback bị từ chối.
+4. Identity gắn `(https://discord.com, user ID)`; snowflake giữ kiểu string để tránh mất chính xác số lớn. Display name là dữ liệu hiển thị, không cấp quyền. Không merge tài khoản theo email.
+5. User/identity, phiên mới và thu hồi phiên cũ cùng transaction. Database lỗi giữa chừng giữ phiên cũ và không để lại user mồ côi.
+
+Discord token chỉ dùng trong bộ nhớ cho lượt xác minh profile; không lưu access/refresh token. Logout Sune thu hồi phiên Sune, không xóa tài khoản hoặc hủy authorization trên Discord. Response provider tối đa 16 KiB, mỗi request có timeout 8 giây, endpoint cố định HTTPS, cấm redirects và không tự retry code exchange. Code, cookie và token không vào application logs.
+
+Flow managed OIDC thay thế đã viết:
 
 1. Sune tạo `state`, `nonce` và PKCE verifier, lưu flow có hạn 5 phút và cookie ràng buộc trình duyệt.
 2. Người dùng chuyển tới dịch vụ đăng nhập cùng PKCE challenge. `returnTo` chỉ được là đường nội bộ trong allowlist.
@@ -85,7 +97,9 @@ Cookie phiên là chuỗi ngẫu nhiên 32 byte. Database chỉ lưu **SHA-256 h
 
 Cookie đặt `HttpOnly` để JavaScript không đọc trực tiếp, `SameSite=Lax` để hạn chế gửi cookie trong ngữ cảnh khác site và `Secure` khi public origin là HTTPS. Production dùng tiền tố `__Host-`, path `/`, không đặt domain. Các thuộc tính này giảm rủi ro; frontend vẫn cần phòng XSS vì mã độc chạy trong trang có thể gửi request dưới danh nghĩa người dùng.
 
-Provider thật chưa được cấu hình. `/auth/login` trả 503 rõ ràng. `/auth/dev-login` là lối thử fixture chỉ khi bật flags trên loopback; cấu hình production từ chối bật nó.
+Direct Discord đã được cấu hình và thử thật local. Nhánh managed OIDC chưa cấu hình; API chạy không có provider trả 503 rõ ràng. `/auth/providers` chỉ báo provider đang bật, không trả secret. `/auth/dev-login` là lối thử fixture riêng chỉ khi bật flags trên loopback; lệnh `dev:discord` không bật nó và production từ chối bật nó.
+
+PKCE ràng buộc authorization code với verifier của client; nonce ràng buộc ID token trong OIDC. Nhánh OIDC có cả hai. Web OAuth2 docs Discord hiện không mô tả PKCE, nên bản Discord trực tiếp dùng flow confidential-client/state đã được kiểm tra thực tế, không quảng cáo có PKCE hoặc ID token. Muốn bổ sung PKCE cần kiểm chứng provider có thực sự enforce verifier; gửi tham số rồi bị bỏ qua không tạo bảo vệ.
 
 ## 5. CSRF, Origin và CORS
 
@@ -165,7 +179,7 @@ Workers + PostgreSQL đã được người dùng chọn; các phương án còn
 | Workers + D1 | Backend và database trong hệ sinh thái Cloudflare | D1 dùng SQLite semantics, cần chuyển SQL/migration và thiết kế lại transaction/concurrency; không thay trực tiếp PostgreSQL |
 | Backend Node + PostgreSQL được quản lý | Gần mã nền hiện đã kiểm tra nhất | Chọn dịch vụ hosting Node hoặc VPS có quyền; không bắt buộc dùng VPS Minecraft |
 
-Workers có API tương thích Node nhưng không tương đương máy Node thông thường; native PostgreSQL của bài thử không chạy như vậy trên Workers. Đánh giá Workers cần kiểm thử riêng handler/dependencies, session/OIDC/crypto, database, MCP transport và background jobs. 40 kiểm thử hiện tại xác nhận nền Node/PostgreSQL local và guard của công cụ setup Neon, chưa chứng minh chạy được trên Workers. [Cloudflare Node compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/).
+Workers có API tương thích Node nhưng không tương đương máy Node thông thường; native PostgreSQL của bài thử không chạy như vậy trên Workers. Đánh giá Workers cần kiểm thử riêng handler/dependencies, session/OAuth/crypto, database, MCP transport và background jobs. 53 kiểm thử hiện tại xác nhận nền Node/PostgreSQL local, Discord giả lập và guard của công cụ setup Neon; lần consent thật local không chứng minh runtime Workers. [Cloudflare Node compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/).
 
 **Hyperdrive** giúp Workers kết nối/pool tới PostgreSQL có sẵn; nó không cung cấp database PostgreSQL. Hyperdrive không hỗ trợ advisory locks: hai luồng runtime đã chuyển sang unique constraints/savepoint và row lock như mục 7; migration/seed dùng direct connection ngoài Workers. Cần kiểm thử runtime thật, không chỉ thay connection string. Query caching mặc định bật: chọn caching tắt cho binding Sune ban đầu để session, membership và thu hồi quyền đọc dữ liệu hiện hành. [Hyperdrive](https://developers.cloudflare.com/hyperdrive/), [Unsupported features](https://developers.cloudflare.com/hyperdrive/reference/supported-databases-and-features/), [Query caching](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/).
 
@@ -201,6 +215,6 @@ Log Sune chỉ ghi method, mẫu route, status và request ID. Nó bỏ query OA
 
 Đọc theo thứ tự: `backend/README.md` để chạy local; `backend/openapi.json` để xem hợp đồng thực; `backend/src/sessions.ts` và `reads.ts` để hiểu quyền; `backend/test/foundation.test.ts` để xem cả request được phép và bị từ chối.
 
-Một kiểm thử đạt chứng minh tình huống đó hoạt động trong môi trường thử, không chứng minh tất cả cấu hình production đều đúng. Hiện còn thiếu provider thật, upstream discovery, MCP OAuth, provisioning, worker/approval, frontend live, connector và billing. Audit đã được ghi cùng transaction, nhưng quyền database chưa làm nó bất biến trước database owner. Cần tách quyền migration/runtime, retention cho phiên/flow, backup và thử restore, edge protection và giới hạn chung trước khi public.
+Một kiểm thử đạt chứng minh tình huống đó hoạt động trong môi trường thử, không chứng minh tất cả cấu hình production đều đúng. Hiện đã thử Discord thật local nhưng còn thiếu auth/runtime public, upstream discovery, MCP OAuth, provisioning, worker/approval, frontend live, connector và billing. Audit đã được ghi cùng transaction, nhưng quyền database chưa làm nó bất biến trước database owner. Cần tách quyền migration/runtime, retention cho phiên/flow, backup và thử restore, edge protection và giới hạn chung trước khi public.
 
-Không cần gửi asset hoặc credential để chạy phần nền. Phần tiếp theo cần tên dịch vụ đăng nhập, thông tin MCP đã bỏ secret, đường HTTPS/private và nơi chạy Sune. Credential sẽ được nhập qua cấu hình local/secret store theo hướng dẫn khi đến bước đó.
+Không cần gửi asset hoặc credential trong chat. Discord credential/callback local đã chuẩn bị trong file riêng. Phần tiếp theo cần runtime role/Hyperdrive/Worker routing, callback HTTPS thật và thông tin MCP đã bỏ secret cùng đường HTTPS/private. Credential sẽ đưa vào secret store theo hướng dẫn khi đến bước deploy; không dùng database owner làm runtime credential.

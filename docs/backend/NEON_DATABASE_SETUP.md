@@ -9,7 +9,7 @@ Ngày: 2026-10-09. Đã kết nối PostgreSQL 18 trên Neon và tạo foundatio
 - Migration `001_foundation.sql` được ghi đúng một lần, checksum khớp file trong repo.
 - Các bảng Neon Auth trong `neon_auth` được giữ nguyên. Không đọc nội dung user/session của Neon Auth để thực hiện migration.
 - Không seed fixtures hoặc tạo tài khoản/workspace/server giả trên cloud; các bảng ứng dụng được kiểm tra đang rỗng.
-- 40 tests local đạt, gồm khởi tạo public mới cạnh schema auth, replay migration, từ chối database sai/bảng lạ và bảo toàn dữ liệu có sẵn.
+- 40 tests local đạt tại milestone database; suite hiện có 53 tests sau phần Discord. Guard tests gồm khởi tạo public mới cạnh schema auth, replay migration, từ chối database sai/bảng lạ và bảo toàn dữ liệu có sẵn.
 
 Các kết quả trên không chứng minh đăng nhập Discord, API Workers hoặc MCP live đã hoạt động.
 
@@ -46,4 +46,4 @@ Danh sách workspace rỗng là đúng khi chưa tạo workspace qua đăng nh�
 
 ## Phần tiếp theo
 
-Role quản trị trong `.env.setup` chỉ dùng migration. Cần tạo và kiểm chứng runtime role giới hạn quyền vào dữ liệu Sune trước Hyperdrive/Worker; không đưa owner credential vào Worker. Neon Auth hiện có chưa được chọn/xác minh như broker OIDC cho Sune; provider/callback/session integration là milestone riêng. Giữ frontend demo tới khi runtime/auth/live reads đã được kiểm chứng.
+Role quản trị trong `.env.setup` chỉ dùng migration. Cần tạo và kiểm chứng runtime role giới hạn quyền vào dữ liệu Sune trước Hyperdrive/Worker; không đưa owner credential vào Worker. Người dùng đã chọn Discord trực tiếp và thử thật bằng database local riêng; Neon Auth không tham gia flow, tài khoản thử không được ghi vào Neon. Giữ frontend demo tới khi runtime/auth/live reads đã được kiểm chứng; xem [Discord setup](DISCORD_OAUTH_SETUP.md).

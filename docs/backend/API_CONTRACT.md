@@ -8,7 +8,7 @@ Phần mở rộng SaaS instance/client grants/enrollment/usage nằm trong [SAA
 
 ## Quy ước chung
 
-- REST base `/api/v1`, JSON UTF-8, same-origin. Browser dùng session cookie; không dùng adapter/MCP bearer token. OIDC entry/callback ngoài base API.
+- REST base `/api/v1`, JSON UTF-8, same-origin. Browser dùng session cookie; không dùng adapter/MCP bearer token. Discord/OIDC entry/callback ngoài base API; provider chỉ bật một hướng cấu hình.
 - ID opaque string do backend cấp, timestamp RFC3339 UTC, đơn vị bytes/seconds/ms/% rõ trong tên. Các ID minh họa không phải ID tồn tại.
 - Success một object: `{"data":{...},"meta":{"requestId":"req_01"}}`. List: `{"data":{"items":[],"nextCursor":null},"meta":{"requestId":"req_01"}}`. Collection rỗng là thành công, không fallback server mẫu.
 - Error: `{"error":{"code":"POLICY_BLOCKED","message":"Action is blocked","retryable":false,"details":{"tool":"save_world"}},"meta":{"requestId":"req_01"}}`. `message` an toàn, frontend localize theo code; không trả stack/secret/raw host error.
@@ -50,8 +50,9 @@ Policy groups: status → get_server_status; players → get_online_players; log
 
 | Method/path | Request / response | Quyền và hành vi |
 | --- | --- | --- |
-| GET `/auth/login` (ngoài API) | `returnTo` local allowlisted path; 302 provider redirect | Khởi tạo code+PKCE+state; reject absolute/open redirect |
-| GET `/auth/callback` (ngoài API) | Provider code/state/issuer, 303 returnTo | Validate state/issuer/PKCE, tạo session, không đưa token vào URL/browser storage |
+| GET `/auth/providers` (ngoài API) | 200 `{providers:[{id,loginUrl}]}` trong envelope | Chỉ provider được cấu hình; mảng rỗng trước setup; no secrets |
+| GET `/auth/login` (ngoài API) | `returnTo` local allowlisted path; 302 provider redirect | Discord Code + browser-bound state; managed OIDC thêm PKCE/nonce; reject absolute/open redirect |
+| GET `/auth/callback` (ngoài API) | Provider code/state/issuer, 303 returnTo | Single-use browser-bound flow; Discord lấy profile server-side, OIDC xác minh ID token/PKCE/nonce; không đưa token vào URL/browser storage |
 | GET `/auth/signup`, GET `/auth/recovery` (ngoài API) | 302 tới flow provider hỗ trợ | Chưa bật nếu provider không hỗ trợ; không phải endpoint nhận password |
 | GET `/api/v1/session` | 200 Session; 401 nếu anonymous | User có thể chưa có workspace |
 | POST `/api/v1/session/logout` | `{}` → 204, thu hồi session/cookie | Session + CSRF; thao tác idempotent, không bắt key tenant |

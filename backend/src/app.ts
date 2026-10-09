@@ -8,6 +8,7 @@ import type { Config } from './config.js';
 import { ApiError, cursor, readCursor, hash } from './security.js';
 import { authenticate, csrf, cookieName, localLogin } from './sessions.js';
 import { registerOIDC } from './oidc.js';
+import { registerDiscord, type AuthFetch } from './discord.js';
 import { workspaceAccess, serverAccess, instanceAccess, workspaceDTO, serverDTO, instanceDTO, snapshot, policyDTO } from './reads.js';
 import { createWorkspace, renameWorkspace } from './workspaces.js';
 import { object, uuid, text, listQuery, workspaceParams, serverParams, instanceParams, workspaceBody, errorSchema, envelope, workspaceSchema, serverSchema, instanceSchema, collection } from './schema.js';
@@ -25,7 +26,8 @@ class QuietLogController extends Fastify.LogController {
   constructor() { super({ disableRequestLogging: true }); }
 }
 
-export async function buildApp(pool: pg.Pool, config: Config, options: { logging?: boolean; rateLimits?: boolean; logStream?: { write: (chunk:string) => void } } = {}) {
+export async function buildApp(pool: pg.Pool, config: Config, options: { logging?: boolean; rateLimits?: boolean; logStream?: { write: (chunk:string) => void }; authFetch?: AuthFetch } = {}) {
+  if (config.discord && config.oidc) throw new Error('Choose one web sign-in provider');
   const app = Fastify({
     logger: options.logging ? { level: 'info', redact: ['req.headers','req.body','res.headers','err'], ...(options.logStream ? {stream:options.logStream} : {}) } : false,
     logController: new QuietLogController(), requestIdHeader: false, genReqId: () => randomUUID(),
@@ -61,7 +63,10 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
     try { await pool.query('SELECT 1 FROM schema_migrations LIMIT 1'); } catch { throw new ApiError(503,'NOT_READY','Database migrations are not ready'); }
     return data(request,{ status: 'ready' });
   });
-  await registerOIDC(app,pool,config);
+  app.get('/auth/providers', { schema: { summary: 'List configured web sign-in providers', response: responses(envelope(object({ providers: { type: 'array', items: object({ id: { enum: ['discord','oidc'] }, loginUrl: { const: '/auth/login' } }) } }))) } }, async request =>
+    data(request,{ providers: config.discord ? [{ id: 'discord', loginUrl: '/auth/login' }] : config.oidc ? [{ id: 'oidc', loginUrl: '/auth/login' }] : [] }));
+  if (config.discord) await registerDiscord(app,pool,config,options.authFetch);
+  else await registerOIDC(app,pool,config);
   if (config.devLogin) app.post('/auth/dev-login', { schema: { body: object({}), response: responses(envelope(object({ environment: { const: 'fixture' } }))) }, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request,reply) => localLogin(pool,config,request,reply));
 
   await app.register(async api => {

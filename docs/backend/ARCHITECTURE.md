@@ -20,7 +20,7 @@ flowchart LR
   DB --> Worker[Worker + telemetry poller]
   Worker -->|TLS + credential riêng| Adapter[Adapter giới hạn một server]
   Adapter --> MC[Minecraft / panel / RCON]
-  API -->|OIDC code flow| Identity[Identity provider]
+  API -->|Discord OAuth2 code flow| Identity[Discord]
 ```
 
 Frontend không gọi MCP hoặc panel/RCON trực tiếp. API và MCP dùng chung authorization, typed tool registry, operation state machine và audit. Browser không nhận adapter token, RCON password hoặc quyền thực thi tùy ý. Không đưa dữ liệu thật vào public landing/workflow/marketing charts đang mô phỏng.
@@ -46,9 +46,9 @@ Giới hạn retention đề xuất: raw telemetry 7 ngày, aggregates 30 ngày,
 
 ## Identity và quyền
 
-Đề xuất OIDC Authorization Code + PKCE với identity provider bên ngoài; backend giữ token và cấp cookie `HttpOnly`, `Secure`, `SameSite=Lax`, có rotation/revocation. REST mutation kiểm tra Origin và CSRF token; same-origin proxy tránh cấu hình CORS rộng. Local development chỉ loopback. Không tự xây kho password/recovery email trong MVP.
+Người dùng đã chọn Discord trực tiếp: Authorization Code, state gắn trình duyệt, profile lấy server-side qua endpoint cố định; backend bỏ provider tokens và cấp cookie phiên Sune `HttpOnly`, `Secure`, `SameSite=Lax`, có rotation/revocation. Identity gắn `(https://discord.com, user ID)`, không theo email/tên. Nhánh managed OIDC với PKCE/nonce giữ làm phương án thay thế, không bật đồng thời. Không quảng cáo PKCE trên Discord khi web flow chưa được xác minh hỗ trợ. REST mutation kiểm tra Origin và CSRF token; same-origin proxy tránh cấu hình CORS rộng. Local development chỉ loopback. Không tự xây kho password/recovery email trong MVP; xem [Discord setup](DISCORD_OAUTH_SETUP.md).
 
-Các form email/password hiện tại chỉ là demo. Muốn auth thật cần một đợt tích hợp riêng: dùng provider login/signup/recovery, giữ layout và điều hướng; thay copy/checkbox đang cam kết “không tạo tài khoản”. Không gửi password của form demo lên một endpoint chưa được thiết kế. Provider phải hỗ trợ registration/recovery và callbacks cần thiết trước khi bật live auth.
+Các form email/password hiện tại chỉ là demo. Khi tích hợp web thật, nút Discord chuyển tới `/auth/login`, web đọc session và xử lý logout/CSRF theo hợp đồng; giữ layout và điều hướng, thay copy đang cam kết không tạo tài khoản. Không gửi password của form demo lên endpoint Sune. Đăng ký/khôi phục tài khoản Discord thực hiện tại Discord; Sune chưa có `/auth/signup` hoặc `/auth/recovery` riêng.
 
 Role đề xuất: owner/admin quản lý connection, membership và policy, quyết định approval; operator tạo yêu cầu thao tác; viewer chỉ đọc khi policy cho phép. Quyền hiệu lực là giao của membership, server policy, adapter capability, token scope và safety floor. `block` thắng mọi grant. Read mặc định allow; messages/save mặc định block, khi admin bật thì approval; lifecycle/moderation mặc định approval nếu supported; restore/delete luôn block trong MVP. Read policy v1 chỉ allow/block, writes chỉ approval/block. Chế độ live không bê nguyên default demo cho phép messages/commands và không cho policy UI hạ safety floor.
 

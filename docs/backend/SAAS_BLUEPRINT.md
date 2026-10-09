@@ -73,7 +73,7 @@ Credential encryption dùng key riêng secret manager, quyền đọc chỉ adap
 
 ## Auth và vòng đời endpoint
 
-Web dùng OIDC login và backend session cookie. Client MCP dùng resource authorization, audience bound **đúng canonical instance URI**, issuer/expiry/scopes; publish protected-resource metadata đúng path và discovery của authorization server. Backend user sign-in OIDC chưa tự đảm bảo provider đó đủ capability làm MCP OAuth authorization server; phải kiểm tra provider/client matrix trước chọn SDK.
+Web đã chọn Discord OAuth2 trực tiếp và backend session cookie; managed OIDC là phương án thay thế trong mã nền. Client MCP dùng resource authorization, audience bound **đúng canonical instance URI**, issuer/expiry/scopes; publish protected-resource metadata đúng path và discovery của authorization server. Đăng nhập dashboard không tự cấp MCP client token hoặc làm Discord thành authorization server cho các resource Sune; phải kiểm tra provider/client matrix trước chọn SDK MCP authorization.
 
 Baseline proposal vẫn là MCP 2026-07-28, được `latest` trỏ tới khi kiểm tra ngày 2026-10-08. Chốt SDK/client thực tế trước runtime, tách compatibility cho upstream cũ. Không dùng dashboard SSE thay transport MCP: [MCP authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), [MCP transports](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports).
 

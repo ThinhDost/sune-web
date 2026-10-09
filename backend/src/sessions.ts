@@ -3,14 +3,23 @@ import type pg from 'pg';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import type { Config } from './config.js';
 import { ApiError, hash, token, equal } from './security.js';
+import { transaction } from './db.js';
 export type Principal = { userId: string; displayName: string; csrfToken: string; expiresAt: Date };
 declare module 'fastify' { interface FastifyRequest { principal: Principal | null } }
 export const cookieName = (config: Config) => config.origin.startsWith('https:') ? '__Host-sune_session' : 'sune_session';
 export function sessionCookie(config: Config) { return { httpOnly: true, secure: config.origin.startsWith('https:'), sameSite: 'lax' as const, path: '/', maxAge: 60 * 60 * 8 }; }
-export async function issueSession(pool: pg.Pool, userId: string) {
+export async function issueSession(pool: pg.Pool | pg.PoolClient, userId: string) {
   const raw = token(), csrf = token();
   await pool.query('INSERT INTO sessions(token_hash,user_id,csrf_token,expires_at) VALUES($1,$2,$3,now()+interval \'8 hours\')', [hash(raw),userId,csrf]);
   return raw;
+}
+export async function finishSignIn(pool: pg.Pool, identity: { issuer: string; subject: string; displayName: string }, previous?: string) {
+  return transaction(pool, async client => {
+    const id = await resolveIdentity(client, identity.issuer, identity.subject, identity.displayName);
+    const raw = await issueSession(client, id);
+    if (previous && /^[A-Za-z0-9_-]{43}$/.test(previous)) await client.query('UPDATE sessions SET revoked_at=now() WHERE token_hash=$1', [hash(previous)]);
+    return raw;
+  });
 }
 export async function authenticate(pool: pg.Pool, config: Config, request: FastifyRequest) {
   const raw = request.cookies[cookieName(config)];

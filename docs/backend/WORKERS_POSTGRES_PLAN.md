@@ -13,7 +13,7 @@ flowchart LR
   Gateway --> Domain
   Domain --> Hyperdrive[Hyperdrive: pooling, query caching tắt]
   Hyperdrive --> PG[(PostgreSQL được quản lý)]
-  Login[Discord qua dịch vụ tài khoản] -. OIDC .-> API
+  Login[Discord trực tiếp] -. OAuth2 Authorization Code .-> API
   API -. MCP client qua HTTPS/private .-> Upstream[MCP hiện có tại PikaMC]
   Upstream --> RCON[RCON nội bộ tới Minecraft]
 ```
@@ -69,7 +69,7 @@ Migration và fixture seed vẫn dùng advisory lock trên kết nối quản tr
 Lộ trình các phần tiếp theo:
 
 1. Worker runtime + request-scoped database connections, bounded transactions, API contract/security tests trong Workers runtime; giữ frontend demo tới khi kiểm chứng.
-2. Cấu hình broker tài khoản hỗ trợ Discord → OIDC, login/callback/cookie/CSRF qua origin web thật; Google sau.
+2. Direct Discord OAuth2 đã có trên Node với 53 tests và consent thật local do người dùng xác nhận; cần kiểm chứng runtime/login/callback/cookie/CSRF qua origin web thật khi có Worker. Google sau.
 3. Discovery MCP an toàn, pin transport/protocol, mapping read-only, parsing bounded và ghi observations thật.
 4. Provision MCP instance và inbound resource authorization/client tests trước khi phát config dùng thật.
 5. Writes/approval và durable scheduling: thiết kế outbox PostgreSQL + consumers/scheduler Cloudflare. Queue có thể giao lại, nên không tự gửi lại lệnh Minecraft khi outcome unknown. Không dùng request timer làm job bền.
@@ -78,7 +78,7 @@ Lộ trình các phần tiếp theo:
 
 - Neon development connection và foundation tables đã có; còn cần runtime role giới hạn quyền và Hyperdrive binding. Secret giữ local/secret store, không chat/Git.
 - Cloudflare project/domain/routing và quyền provisioning khi đến bước deploy.
-- Dịch vụ tài khoản hỗ trợ Discord và OIDC; xem [hướng dẫn Discord](DISCORD_OAUTH_SETUP.md).
+- Client Secret Discord, callback HTTPS thật và flow key trong secret store; người dùng đã chuẩn bị credential/callback thử local. Không cần broker cho hướng Discord trực tiếp đã chọn; xem [hướng dẫn Discord](DISCORD_OAUTH_SETUP.md).
 - HTTPS/private route của PikaMC, server metadata/binding và tool result/schema đã xác minh; xem [đánh giá hướng dẫn Antigravity](PIKAMC_MCP_REVIEW.md).
 
-Có thể viết và kiểm thử adapter/runtime local trước các credential còn lại. Database cloud có foundation schema đã xác minh; Worker, login Discord và live MCP chưa hoạt động.
+Có thể viết và kiểm thử adapter/runtime local trước các credential còn lại. Database cloud có foundation schema đã xác minh; Discord đã có local tests và consent thật trên Node. Worker, login public và live MCP chưa hoạt động.

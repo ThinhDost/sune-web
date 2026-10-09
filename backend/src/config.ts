@@ -5,6 +5,7 @@ export type Config = {
   databaseUrl: string; databaseTls: boolean; fixtures: boolean; devLogin: boolean;
   cursorKey: Buffer; flowKey: Buffer;
   oidc?: { issuer: string; clientId: string; clientSecret: string };
+  discord?: { clientId: string; clientSecret: string };
 };
 export const isLoopback = (host: string) => ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(host);
 function key(env: NodeJS.ProcessEnv, name: string, required: boolean): Buffer {
@@ -38,10 +39,15 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     const issuer = new URL(oidc.issuer);
     if (issuer.protocol !== 'https:' || issuer.username || issuer.password || issuer.search || issuer.hash) throw new Error('OIDC issuer requires a trusted HTTPS URL');
   }
+  const discordSettings = [env.DISCORD_CLIENT_ID, env.DISCORD_CLIENT_SECRET].filter(Boolean);
+  if (discordSettings.length && discordSettings.length !== 2) throw new Error('Both Discord settings must be configured together');
+  const discord = discordSettings.length ? { clientId: env.DISCORD_CLIENT_ID!, clientSecret: env.DISCORD_CLIENT_SECRET! } : undefined;
+  if (discord && (!/^[1-9][0-9]{16,19}$/.test(discord.clientId) || BigInt(discord.clientId) > 18446744073709551615n || !discord.clientSecret.trim())) throw new Error('Invalid Discord settings');
+  if (discord && oidc) throw new Error('Choose direct Discord or managed OIDC, not both');
   return {
     mode: mode as Config['mode'], host, port, origin: url.origin, databaseUrl, databaseTls, fixtures, devLogin,
     cursorKey: key(env, 'CURSOR_SIGNING_KEY', mode === 'production'),
-    flowKey: key(env, 'OIDC_FLOW_KEY', mode === 'production' && !!oidc),
-    ...(oidc ? { oidc } : {})
+    flowKey: key(env, 'OIDC_FLOW_KEY', mode === 'production' && !!(oidc || discord)),
+    ...(oidc ? { oidc } : {}), ...(discord ? { discord } : {})
   };
 }
