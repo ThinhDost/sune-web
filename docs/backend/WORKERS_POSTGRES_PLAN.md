@@ -35,6 +35,8 @@ Quy trình chuẩn bị:
 5. Chạy migrations của repo bằng migration role từ môi trường quản trị được cấu hình; không tự tạo từng bảng bằng tay hoặc seed fixture trên cloud. Worker API không chạy DDL/migrations lúc nhận request.
 6. Tạo runtime role chỉ có quyền cần thiết và cấu hình Hyperdrive binding; giữ role quản trị/migration ngoài Worker. Đây là bước cần thực hiện và kiểm chứng trước deploy, chưa có role cloud được tạo.
 
+Để cung cấp connection string cho tác nhân local, nhập **chỉ URL** vào `NEON_DATABASE_URL="..."` trong `backend/.env.setup` trên máy bạn. File này bị Git ignore và không được API/demo tự động nạp. Chọn connection của branch/database phát triển, pooling tắt cho migration; không gửi password trong chat. Giữ nguyên query TLS trong input riêng này để tooling kiểm tra/chuyển cấu hình an toàn sau đó. Đây là dữ liệu setup, không phải `DATABASE_URL` dùng trực tiếp bởi `readConfig` hiện tại. Không cần chạy/dán câu lệnh `psql`, installer hay setup framework từ Neon để tạo bảng Sune: dùng migrations của repo. Không log/copy connection string vào tài liệu hoặc commit.
+
 ### Vào xem dữ liệu
 
 Trong project Neon, chọn **Postgres database → SQL Editor** để chạy SQL, hoặc **Tables** để xem hàng/cột qua giao diện. SQL Editor dùng branch/database đang chọn; bảng Sune chỉ xuất hiện sau migrations. Bạn không cần SSH/root hay terminal trên server Neon. [SQL Editor](https://neon.com/docs/get-started-with-neon/query-with-neon-sql-editor), [Tables](https://neon.com/docs/guides/tables).
