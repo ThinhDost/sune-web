@@ -30,7 +30,7 @@ gateway; other frontend assets are served statically.
 Use an authenticated Cloudflare account with Pages write access:
 
 ```powershell
-npx --yes wrangler@4.147.0 login --device --scopes account:read user:read pages:write
+..\backend\node_modules\.bin\wrangler.cmd login --device --scopes account:read user:read pages:write
 ..\backend\node_modules\.bin\wrangler.cmd pages deploy .\.pages-build\release-01 --project-name sune-web --branch main
 ```
 

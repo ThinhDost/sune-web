@@ -127,6 +127,12 @@ cancellation/failure, schemas, tenant isolation, CSRF, idempotency, ETag,
 concurrent sessions, logout and request limits. All 11 audio cases are retained;
 gateway tests verify service routing and callback recovery.
 
+The pinned toolchain was then patched to Wrangler 4.149.0 and Miniflare
+5.20261006.1-alpha, updating the transitive sharp package to 0.35.5. Full npm
+audit reports zero known advisories; all six workerd/PostgreSQL cases passed
+again. This changes deployment/test tooling, with no application source change
+or production secret rotation.
+
 Live Minecraft/MCP transport, host enrollment, operations, approvals and billing
 remain unimplemented. Frontend server views are samples. Expired sessions are
 rejected; scheduled retention, backup restore drills, sanitized monitoring and
