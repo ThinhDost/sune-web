@@ -209,9 +209,23 @@ test('OIDC flow encryption detects tampering and does not store a plaintext veri
   const bytes=Buffer.from(encrypted,'base64url'); bytes[28]=bytes[28]!^1; assert.throws(()=>unseal(bytes.toString('base64url'),config.flowKey)); assert.throws(()=>unseal(encrypted,randomBytes(32)));
 });
 test('Concurrent first OIDC logins resolve to one provider subject without email merging',async()=>{
+  const before=(await pool.query('SELECT count(*)::int AS n FROM users')).rows[0].n;
   const resolve=()=>transaction(pool,client=>resolveIdentity(client,'https://issuer.example','same-subject','Managed member'));
-  const results=await Promise.all([resolve(),resolve(),resolve()]); assert.equal(new Set(results).size,1);
+  const results=await Promise.all(Array.from({length:8},resolve)); assert.equal(new Set(results).size,1);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM users')).rows[0].n,before+1,'Losing concurrent logins must not leave orphan users');
   const other=await transaction(pool,client=>resolveIdentity(client,'https://other-issuer.example','same-subject','Managed member')); assert.notEqual(other,results[0]);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM users')).rows[0].n,before+2);
+});
+test('First-login identity and user roll back with the enclosing transaction',async()=>{
+  const subject=randomUUID(),before=(await pool.query('SELECT count(*)::int AS n FROM users')).rows[0].n;
+  await assert.rejects(transaction(pool,async client=>{
+    await resolveIdentity(client,'https://issuer.example',subject,'Rolled back member');
+    throw new Error('abort after identity resolution');
+  }),/abort after identity resolution/);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM users')).rows[0].n,before);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM identities WHERE issuer=$1 AND subject=$2',['https://issuer.example',subject])).rows[0].n,0);
+  const restored=await transaction(pool,client=>resolveIdentity(client,'https://issuer.example',subject,'Retried member'));
+  assert.equal((await pool.query('SELECT user_id FROM identities WHERE issuer=$1 AND subject=$2',['https://issuer.example',subject])).rows[0].user_id,restored);
 });
 test('OpenAPI 3.1 is generated from runtime routes and validates actual nullable responses',async()=>{
   const spec=app.swagger() as any; assert.equal(spec.openapi,'3.1.0'); assert.ok(spec.paths['/api/v1/workspaces/{workspaceId}/servers/{serverId}/snapshot']);

@@ -11,7 +11,10 @@ export async function createWorkspace(pool: pg.Pool, userId: string, name: strin
   if (!/^[\x21-\x7e]{16,128}$/.test(key)) throw new ApiError(400,'INVALID_IDEMPOTENCY_KEY','Use an opaque key with 16 to 128 ASCII characters');
   const path = '/api/v1/workspaces', normalized = normalizeName(name), bodyHash = hash(JSON.stringify({name:normalized}));
   return transaction(pool,async client => {
-    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[JSON.stringify([userId,path,key])]);
+    // Serialize creation for this principal using a row lock supported by pooled PostgreSQL.
+    // NO KEY UPDATE does not block foreign-key KEY SHARE locks on the user.
+    const principal = await client.query('SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE',[userId]);
+    if (!principal.rows[0]) throw new ApiError(401,'AUTH_REQUIRED','Sign in to continue');
     const prior = await client.query("SELECT * FROM idempotency_records WHERE principal_id=$1 AND method='POST' AND path=$2 AND key=$3 AND expires_at>now()",[userId,path,key]);
     if (prior.rows[0]) {
       if (prior.rows[0].body_hash!==bodyHash) throw new ApiError(409,'IDEMPOTENCY_CONFLICT','This key was used for a different request');

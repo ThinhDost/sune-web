@@ -32,10 +32,17 @@ export async function localLogin(pool: pg.Pool, config: Config, request: Fastify
   reply.setCookie(cookieName(config),raw,sessionCookie(config)); return { data: { environment: 'fixture' }, meta: { requestId: request.id } };
 }
 export async function resolveIdentity(client: pg.PoolClient, issuer: string, subject: string, displayName: string) {
-  // Concurrent first logins for the same issuer/subject share one user.
-  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[JSON.stringify([issuer,subject])]);
+  // The identity's unique constraint elects the winning first login.
+  // A savepoint removes the losing candidate user without aborting the caller's transaction.
   const existing = await client.query('SELECT user_id FROM identities WHERE issuer=$1 AND subject=$2',[issuer,subject]);
   if (existing.rows[0]) return existing.rows[0].user_id as string;
+  await client.query('SAVEPOINT identity_candidate');
   const id = randomUUID(); await client.query('INSERT INTO users(id,display_name) VALUES($1,$2)',[id,displayName]);
-  await client.query('INSERT INTO identities(issuer,subject,user_id) VALUES($1,$2,$3)',[issuer,subject,id]); return id;
+  const created = await client.query('INSERT INTO identities(issuer,subject,user_id) VALUES($1,$2,$3) ON CONFLICT (issuer,subject) DO NOTHING RETURNING user_id',[issuer,subject,id]);
+  if (created.rows[0]) { await client.query('RELEASE SAVEPOINT identity_candidate'); return id; }
+  await client.query('ROLLBACK TO SAVEPOINT identity_candidate');
+  await client.query('RELEASE SAVEPOINT identity_candidate');
+  const winner = await client.query('SELECT user_id FROM identities WHERE issuer=$1 AND subject=$2',[issuer,subject]);
+  if (!winner.rows[0]) throw new ApiError(503,'IDENTITY_RETRY','Sign in again to continue');
+  return winner.rows[0].user_id as string;
 }
