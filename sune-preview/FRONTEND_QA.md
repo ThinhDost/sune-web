@@ -1,5 +1,11 @@
 # Frontend completion check — 2026-10-05
 
+## Discord logo and account copy — 2026-10-09
+
+Published Pages release `c98ded50`. The account button uses the pinned Phosphor Discord logo, served locally as a currentColor mask. Removed the generic provider paragraph, deployment/demo status note and signed-in technical session paragraph. Recovery instructions and actionable error/retry messages remain; the sample dashboard button still identifies its purpose.
+
+Existing account browser checks passed locally and against production assets at desktop 1440×900 EN and phone 390×844 VI, light/dark, using mocked provider/session states. Checks include visible Discord icon, removed status/provider notes, loading/retry, callback cancellation, escaped profile, dashboard account access and logout error/retry. Screenshots were inspected; no JavaScript errors or horizontal overflow occurred. Production account script, icon mapping and Discord SVG match source exactly. JavaScript syntax and whitespace checks passed. Backend authorization and account credentials are unchanged; the user's pre-existing playlist remains outside this commit.
+
 ## Production Discord account flow — 2026-10-09
 
 Published Pages release `41c7cb25` at `https://sune-web.pages.dev`. Auth/API routes use the private `SUNE_API` service binding to the deployed `sune-api` Worker and Neon production database. Account routes now offer Discord sign-in, first-login account creation, recovery guidance, session status and real logout. Removed simulated email/password forms from those routes. Existing artwork, motion, music source and Minecraft/MCP sample behavior are retained.

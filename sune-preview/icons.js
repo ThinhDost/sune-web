@@ -8,7 +8,7 @@
     plus:'plus', check:'check', copy:'copy', search:'magnifying-glass', more:'dots-three', play:'play',
     pause:'pause', refresh:'arrows-clockwise', 'log-out':'sign-out', external:'arrow-square-out',
     globe:'globe', mail:'envelope-simple', lock:'lock-key', eye:'eye', music:'music-notes',
-    next:'skip-forward', prev:'skip-back', volume:'speaker-high', mute:'speaker-slash'
+    next:'skip-forward', prev:'skip-back', volume:'speaker-high', mute:'speaker-slash', discord:'discord-logo'
   };
   window.SuneIcons = {
     names,
