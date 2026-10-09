@@ -2,7 +2,7 @@
 
 Ngày: 2026-10-05. Người dùng xác nhận Minecraft và MCP server đã setup trên host PikaMC; muốn host web bằng Cloudflare. Tài liệu này cập nhật [kiến trúc](ARCHITECTURE.md), không xác nhận live connection hoặc deployment đã chạy. Cloudflare cho frontend là ý định đã có; vị trí backend và quyền chạy dịch vụ trên host còn chờ xác nhận.
 
-Cập nhật 2026-10-08: frontend hiện đã host trên Cloudflare Pages theo README/DEPLOY_CLOUDFLARE.md trong mã nguồn. Topology đề xuất hiện hành trong [SAAS_BLUEPRINT.md](SAAS_BLUEPRINT.md) giữ Pages và dùng compute riêng cho backend SaaS; PikaMC là upstream host, không mặc định là hạ tầng SaaS. Các so sánh topology bên dưới giữ làm tham khảo ngày 2026-10-05.
+Cập nhật 2026-10-09: frontend hiện đã host trên Cloudflare Pages. Người dùng đã chọn **Workers + PostgreSQL**, theo [WORKERS_POSTGRES_PLAN.md](WORKERS_POSTGRES_PLAN.md); PikaMC là upstream, không mặc định là hạ tầng SaaS. Phương án A bên dưới là tham khảo hybrid cũ; B là hướng đã chọn nhưng chưa có Worker deployment. Metadata bổ sung từ Antigravity được đánh giá trong [PIKAMC_MCP_REVIEW.md](PIKAMC_MCP_REVIEW.md).
 
 ## Những gì biết từ tài liệu và những gì chưa biết
 
@@ -75,12 +75,12 @@ Database host có thể là dịch vụ PostgreSQL được quản lý; người
 
 ### Khoảng cách tương thích của mã đã xây
 
-- `backend/src/migrate.ts`, `fixtures.ts`, `sessions.ts` và `workspaces.ts` dùng `pg_advisory_xact_lock`. Hyperdrive không hỗ trợ advisory locks. Cần thiết kế lại synchronization/deduplication và kiểm thử concurrent identity/workspace creation trước khi nối qua Hyperdrive; không coi chỉ đổi connection string là đủ. [Hyperdrive supported features](https://developers.cloudflare.com/hyperdrive/reference/supported-databases-and-features/).
+- `sessions.ts` và `workspaces.ts` đã chuyển khỏi advisory locks sang unique constraint/savepoint và row lock, được kiểm thử trên PostgreSQL local. `migrate.ts`/`fixtures.ts` vẫn dùng advisory lock, chỉ chạy trên connection quản trị/local trực tiếp, không qua Hyperdrive hoặc trong request Worker. Cần kiểm chứng concurrency/runtime trên Workers thật; không coi chỉ đổi connection string là đủ. [Hyperdrive supported features](https://developers.cloudflare.com/hyperdrive/reference/supported-databases-and-features/).
 - Hyperdrive bật query caching mặc định. Thiết kế đường đọc session/membership/revocation với caching tắt để không dùng quyền cũ; kiểm thử thu hồi quyền trong runtime thực. [Query caching](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/).
 - Kiểm thử handler/dependencies, crypto/OIDC/cookies, request-scoped database connections/transactions, MCP transport và durable job recovery trong Workers. Test Node/PostgreSQL hiện tại không thay các kiểm chứng đó.
 - D1 dùng SQLite semantics; nếu chọn D1 phải tạo kế hoạch chuyển SQL/migration/transaction và kiểm thử tenant constraints/concurrency riêng. Không sửa migration PostgreSQL đã commit như thể đó là migration D1.
 
-Phương án B là lựa chọn khả thi để đánh giá khi user muốn backend Cloudflare hoặc không có host chạy Node, không phải một thay đổi dependency đã được thực hiện. Nếu chọn B, main phải cập nhật ADR stack/storage/queue và contract tests trước skeleton. Nếu PikaMC chỉ có panel, phương án A vẫn dùng được với host backend riêng; không giả backend phải đặt vào Minecraft container.
+Phương án B đã được người dùng chọn. Runtime/storage và thứ tự triển khai được ghi tại [kế hoạch Workers](WORKERS_POSTGRES_PLAN.md); còn cần adapter/runtime tests trước deployment. PostgreSQL đề xuất dùng managed service, không phải PostgreSQL trong Minecraft container.
 
 ## Mapping MCP upstream cần discovery read-only
 
@@ -104,7 +104,7 @@ Sune approval/policy chỉ kiểm soát traffic đi qua Sune. Claude/Antigravity
 ## Điều cần chốt và cách bắt đầu
 
 1. Xác nhận host PikaMC có SSH và cho chạy dịch vụ riêng/daemon hay chỉ panel/container Minecraft.
-2. Chọn backend Node trên host có quyền (A) hoặc backend Workers (B); frontend Cloudflare phù hợp cả hai.
+2. Workers + PostgreSQL (B) đã được chọn; chuẩn bị managed database trong tài khoản người dùng và kiểm thử runtime Worker.
 3. Cho biết source/version MCP server hoặc tool catalog/schema đã redact. Discovery live chỉ bắt đầu qua TLS/private với credential cấu hình server-side, không gửi token trong chat.
 4. Trước deploy cần Cloudflare account/zone/domain, tunnel/service auth provisioning nếu chọn A, identity provider và tài nguyên DB. Không cần Cloudflare API token để viết skeleton local.
 

@@ -1,6 +1,6 @@
 # Sune SaaS — thiết kế backend cho MCP Server Minecraft
 
-Ngày: 2026-10-08. Trạng thái: đề xuất để xây dựng, chưa có runtime backend. Tài liệu này cập nhật định hướng sản phẩm và topology của [ARCHITECTURE.md](ARCHITECTURE.md); cơ chế operation/approval/idempotency trong [API_CONTRACT.md](API_CONTRACT.md) vẫn áp dụng. Không phải hướng dẫn kết nối tới dịch vụ đang chạy.
+Ngày: 2026-10-08, cập nhật topology 2026-10-09. Trạng thái: SaaS target design; nền Node/PostgreSQL đã chạy local, chưa có SaaS public. Người dùng đã chọn **Workers + PostgreSQL**; [WORKERS_POSTGRES_PLAN.md](WORKERS_POSTGRES_PLAN.md) chốt runtime/database hiện hành, [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) ghi phần thực đã có. Cơ chế operation/approval/idempotency trong [API_CONTRACT.md](API_CONTRACT.md) vẫn áp dụng.
 
 ## Sản phẩm và đối tượng
 
@@ -14,18 +14,18 @@ Frontend mới `#/dashboard/mcp` chỉ mô phỏng instance từ ID server mẫu
 
 ## Kiến trúc triển khai đề xuất
 
-Giữ HTML/CSS/JS trên **Cloudflare Pages hiện có**. Chọn backend TypeScript + Node LTS/Fastify + PostgreSQL trên compute riêng cho Sune; một modular monolith với process API/MCP gateway và process worker. Không bắt đầu bằng microservices hoặc Kubernetes. Chưa chọn vendor DB/compute, identity provider, authorization server hay payment provider thay người dùng.
+Giữ HTML/CSS/JS trên **Cloudflare Pages hiện có**. Target backend TypeScript chạy trên **Cloudflare Workers + managed PostgreSQL** qua Hyperdrive với query caching tắt; modular domain và API contracts được giữ. Đề xuất Neon cho database trong tài khoản của người dùng, chưa tạo project. Node/Fastify là nền local hiện có, không còn là target compute production. Durable consumers/scheduler Cloudflare, MCP resource authorization và identity provider còn cần xây/chốt; không cần Kubernetes/Docker/VPS SaaS cho hướng đã chọn.
 
 ```mermaid
 flowchart LR
   Browser[Web khách hàng] --> Pages[Cloudflare Pages + edge proxy]
-  Pages --> API[REST + web sessions]
+  Pages --> API[Workers REST + web sessions]
   AI[AI client của khách hàng] --> Edge[MCP hostname HTTPS]
-  Edge --> Gateway[MCP resource gateway]
+  Edge --> Gateway[Workers MCP resource gateway]
   API --> Domain[Workspace / policy / operations / entitlements]
   Gateway --> Domain
   Domain --> DB[(PostgreSQL + jobs + usage ledger)]
-  DB --> Worker[Durable worker + poller]
+  DB --> Worker[Cloudflare durable consumers + scheduler]
   Worker --> Bridge[Connector registry]
   Bridge --> Existing[MCP upstream có sẵn]
   Bridge --> Connector[Sune connector ở host]
@@ -37,9 +37,9 @@ flowchart LR
 
 Repo hiện có `Prepare-Pages.ps1` tạo `_worker.js` từ `Cloudflare-Audio-Worker.mjs` để hỗ trợ byte range cho nhạc. Khi thêm same-origin `/api` và `/auth`, phải hợp nhất routing vào Worker đó hoặc chuyển topology có kiểm chứng. Đừng chỉ thêm `/functions` rồi kỳ vọng nó chạy: Pages advanced mode bỏ qua `/functions` khi có `_worker.js`. Đường không thuộc API/auth phải tiếp tục phục vụ asset và byte range. Đợt này không thay Worker hoặc triển khai: [Cloudflare Pages advanced mode](https://developers.cloudflare.com/pages/functions/advanced-mode/).
 
-Proxy trỏ một origin cố định, strip các header service-auth do client gửi, inject credential edge→origin riêng, không cache API/auth/SSE, không buffer stream và xử lý redirect thủ công. Giữ nhiều `Set-Cookie` và canonical public app origin; chống CSRF/kiểm tra membership ở backend. MCP hostname dùng resource authorization, không đặt màn hình đăng nhập web Cloudflare Access trước AI client. Nếu dùng Access, chỉ bảo vệ origin riêng sau public proxy; service token của edge không thay token khách hàng. Tunnel origin là đường nối compute Sune tới Cloudflare, không tự bảo vệ đường tới host Minecraft: [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/).
+Pages routing tới Worker API dùng binding/destination cố định, không nhận origin URL từ request; không cache API/auth/SSE, không buffer stream và xử lý redirect có kiểm soát. Giữ nhiều `Set-Cookie` và canonical public app origin; chống CSRF/kiểm tra membership ở backend. MCP hostname dùng resource authorization, không đặt màn hình đăng nhập web Cloudflare Access trước AI client. Tunnel có thể cần cho secure upstream PikaMC, nhưng không bắt buộc cho Worker backend.
 
-Full Workers là lựa chọn khác nếu muốn toàn bộ backend trên Cloudflare, nhưng cần thiết kế runtime, durable scheduling và persistence phù hợp thay cho Node daemon. Node compatibility không phải toàn bộ Node runtime. Chưa cần đổi khỏi Pages để bắt đầu frontend/backend: [Workers Node compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/).
+Workers + PostgreSQL đã được chọn; runtime, durable scheduling và persistence phải được kiểm chứng riêng thay cho Node daemon. Node compatibility không phải toàn bộ Node runtime. Chưa cần đổi khỏi Pages; không coi nền local đã tự trở thành Worker deployment: [Workers Node compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/).
 
 ## Kết nối tới host
 

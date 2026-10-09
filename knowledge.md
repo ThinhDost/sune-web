@@ -1,6 +1,6 @@
 # Kiến thức từ dự án Sune
 
-Cập nhật: 2026-10-08. Tài liệu dành cho người mới, giải thích **mã đã xây** và phần còn trong kế hoạch. Sune là SaaS cung cấp MCP Server cho các host Minecraft. Backend nền chạy được trên máy local; website hiện vẫn dùng dữ liệu mẫu và chưa nối với backend này.
+Cập nhật: 2026-10-09. Tài liệu dành cho người mới, giải thích **mã đã xây** và phần còn trong kế hoạch. Sune là SaaS cung cấp MCP Server cho các host Minecraft. Backend nền Node/PostgreSQL chạy được local; target production đã chọn Workers + PostgreSQL. Website hiện vẫn dùng dữ liệu mẫu và chưa nối backend.
 
 ## 1. Frontend, backend và database là gì?
 
@@ -35,6 +35,8 @@ Mũi tên liền là phần đã kiểm tra chạy được. Mũi tên nét đ�
 | JSON Schema / Ajv | Kiểm tra cấu trúc dữ liệu | Từ chối trường lạ và kiểu sai. Schema là mã do dự án định nghĩa; không thực thi schema tùy ý do khách hàng đưa vào. |
 | OpenAPI 3.1 / `@fastify/swagger` | Hợp đồng API sinh từ route thực | Frontend có thể dựa vào đó khi bỏ dữ liệu mẫu. OpenAPI của phần nền không bao gồm mọi tính năng trong thiết kế tương lai. |
 | `node:test`, `embedded-postgres` | Kiểm thử với PostgreSQL tạm thật | Chỉ là công cụ phát triển. Không dùng PostgreSQL tạm làm database production. |
+| Cloudflare Workers / Hyperdrive | Runtime backend và pooling PostgreSQL trong hướng đã chọn | Chưa có Worker deployment. Hyperdrive kết nối tới DB có sẵn; không phải database. Query caching sẽ tắt để kiểm tra quyền hiện hành. |
+| Neon PostgreSQL | Nhà cung cấp managed database đề xuất | Chưa tạo project. Tài khoản/database thuộc người dùng; có Console, SQL Editor và Tables để truy cập. |
 
 Phiên bản dependency cụ thể nằm trong `backend/package.json` và `package-lock.json`. `npm ci` cài theo lockfile. Lựa chọn stack ưu tiên cùng ngôn ngữ với frontend và giao dịch dữ liệu rõ ràng; đổi lại, chúng ta phải vận hành một dịch vụ Node cùng PostgreSQL. [Node release schedule](https://nodejs.org/en/about/previous-releases), [Fastify schemas](https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/), [pg transactions](https://node-postgres.com/features/transactions).
 
@@ -55,6 +57,8 @@ Trong mã hiện tại, API lấy user từ phiên trong database, không tin `X
 Chúng ta sẽ dùng dịch vụ quản lý tài khoản làm trung gian. Dịch vụ đó xử lý Google/Discord; Sune nhận danh tính qua **OpenID Connect (OIDC)**. OAuth dùng để cấp quyền; OIDC bổ sung thông tin danh tính. Thư viện `openid-client` xử lý giao thức và kiểm tra token, thay vì tự viết thuật toán kiểm tra chữ ký. [openid-client](https://github.com/panva/openid-client).
 
 Ưu tiên đã chọn: **Discord trước, Google sau**. Dịch vụ tài khoản trung gian chưa được chọn. Tạo Discord application là bước chuẩn bị; callback và credential phải cấu hình theo dịch vụ được chọn trước khi bật đăng nhập thật. Backend hiện nhận OIDC từ dịch vụ trung gian; nếu muốn đăng nhập Discord trực tiếp thì cần xây và kiểm thử flow OAuth riêng, không chỉ đổi các biến OIDC.
+
+Hướng dẫn thao tác portal ở [DISCORD_OAUTH_SETUP.md](docs/backend/DISCORD_OAUTH_SETUP.md). Application ID/Client ID là định danh công khai; OAuth Client Secret và Bot Token có mục đích khác nhau. Đăng nhập web cần OAuth credential, không cần quyền bot Administrator. Scope `identify` lấy danh tính; `email` chỉ thêm khi cần. **Least privilege** nghĩa là chỉ xin/cấp quyền cần cho chức năng hiện tại, kể cả với Discord, database và MCP.
 
 ### Application trên portal và hai callback
 
@@ -111,6 +115,8 @@ Log Minecraft và tên người chơi cũng là dữ liệu không đáng tin. A
 
 **Idempotency** giúp xử lý request bị gửi lại do mạng chậm hoặc bấm hai lần. `Idempotency-Key` giống nhau và body giống nhau trả cùng workspace; body khác trả 409. Key có hạn 24 giờ. Khi phát lại, backend vẫn kiểm tra quyền hiện tại; người đã mất membership không được lấy dữ liệu từ kết quả cũ. Năm request tạo đồng thời đã được kiểm tra chỉ tạo một workspace và một audit.
 
+Để chuẩn bị Hyperdrive, API tạo workspace đã chuyển từ advisory lock sang khóa hàng user `FOR NO KEY UPDATE`; các lần tạo của cùng user chờ nhau trong transaction. Đăng nhập đầu dùng unique `(issuer, subject)` quyết định request thắng và **savepoint** để rollback user tạm của request thua. Savepoint là điểm quay lại bên trong transaction, không phải backup database. Tám lần đăng nhập đầu đồng thời được kiểm tra chỉ tạo một user; lỗi ở transaction ngoài cũng rollback user/identity. Migration và fixture seed vẫn chạy trực tiếp ở môi trường quản trị/local, không qua Hyperdrive.
+
 **ETag/If-Match** ngăn lưu đè bản mới. Bạn đọc revision 1; người khác đã đổi thành revision 2. Gửi `If-Match: "1"` bị trả 412 để bạn tải lại. Thiếu header trả 428. Đây là kiểm soát xung đột; không thay phân quyền.
 
 Cursor phân trang được ký HMAC và ràng buộc với người dùng/workspace/collection. Chỉnh cursor hoặc dùng cursor của console cho danh sách server bị từ chối. HMAC chống sửa; nội dung cursor không được mã hóa và không chứa secret. Không dùng cursor làm token đăng nhập.
@@ -143,23 +149,29 @@ Có thể đưa yêu cầu này cho Agent cũ:
 
 Không cần đưa lại hướng dẫn cũ hoặc gửi token trong chat. Ví dụ kết nối trong README dùng HTTP public, nên cần chuẩn bị HTTPS/đường riêng trước khi Sune gọi upstream thật. Kết nối Agent từng thành công chứng minh đã truy cập được dịch vụ ở thời điểm đó; chưa chứng minh hợp đồng status/player/log, quyền theo Minecraft instance hay khả năng xử lý lệnh trùng.
 
+Đã đọc hướng dẫn Antigravity bạn cung cấp: client ghi hai tool `ping` và `minecraft_command` (gửi console command qua RCON). Server name/version và protocol version còn chưa biết; `pikamc-agent` chỉ là alias client. Không có outputSchema cấu trúc hay binding instance đã xác minh. Sune sẽ ánh xạ typed reads vào lệnh cố định nếu host hỗ trợ, không mở raw console cho khách hàng. Prefix filter `startsWith` trong code mẫu không thay exact mapping, phân quyền và MCP transport đúng. `spark profiler start/stop` thay đổi trạng thái profiler, không phải chỉ đọc. Chi tiết ở [PIKAMC_MCP_REVIEW.md](docs/backend/PIKAMC_MCP_REVIEW.md).
+
 ## 10. HTTPS, Cloudflare và bí mật
 
 **TLS/HTTPS** bảo vệ dữ liệu trên đường truyền và xác minh đích bằng certificate. Production public origin bắt buộc HTTPS. PostgreSQL remote yêu cầu TLS với kiểm tra certificate; cấu hình không cho dùng query URL để âm thầm tắt kiểm tra. HTTP loopback chỉ được dùng cho bài thử local.
 
 Cloudflare Pages tiếp tục phục vụ frontend. **Cloudflare Workers có thể chạy backend API; không bắt buộc thuê thêm VPS cho Sune.** Cloudflare vận hành môi trường thực thi, còn chúng ta vẫn chịu trách nhiệm mã, quyền truy cập và dữ liệu. Database là dịch vụ lưu trữ riêng: có thể dùng PostgreSQL do nhà cung cấp quản lý, hoặc Cloudflare D1. “Dịch vụ riêng” không có nghĩa bạn phải sở hữu/quản trị một máy riêng. [Cloudflare Workers](https://developers.cloudflare.com/workers/), [D1](https://developers.cloudflare.com/d1/).
 
-| Phương án để đánh giá | Lợi ích | Phần phải làm |
+Workers + PostgreSQL đã được người dùng chọn; các phương án còn lại trong bảng dùng để hiểu sự đánh đổi.
+
+| Phương án | Lợi ích | Phần phải làm |
 | --- | --- | --- |
 | Workers + PostgreSQL được quản lý | Giữ mô hình dữ liệu PostgreSQL, giảm vận hành máy | Điều chỉnh runtime, kết nối, khóa đồng thời và kiểm thử Workers; cần dịch vụ DB ngoài Workers |
 | Workers + D1 | Backend và database trong hệ sinh thái Cloudflare | D1 dùng SQLite semantics, cần chuyển SQL/migration và thiết kế lại transaction/concurrency; không thay trực tiếp PostgreSQL |
 | Backend Node + PostgreSQL được quản lý | Gần mã nền hiện đã kiểm tra nhất | Chọn dịch vụ hosting Node hoặc VPS có quyền; không bắt buộc dùng VPS Minecraft |
 
-Workers có API tương thích Node nhưng không tương đương máy Node thông thường; native PostgreSQL của bài thử không chạy như vậy trên Workers. Đánh giá Workers cần kiểm thử riêng handler/dependencies, session/OIDC/crypto, database, MCP transport và background jobs. 33 kiểm thử hiện tại xác nhận nền Node/PostgreSQL local, chưa chứng minh chạy được trên Workers. [Cloudflare Node compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/).
+Workers có API tương thích Node nhưng không tương đương máy Node thông thường; native PostgreSQL của bài thử không chạy như vậy trên Workers. Đánh giá Workers cần kiểm thử riêng handler/dependencies, session/OIDC/crypto, database, MCP transport và background jobs. 34 kiểm thử hiện tại xác nhận nền Node/PostgreSQL local, chưa chứng minh chạy được trên Workers. [Cloudflare Node compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/).
 
-**Hyperdrive** giúp Workers kết nối/pool tới PostgreSQL có sẵn; nó không cung cấp database PostgreSQL. Hyperdrive không hỗ trợ advisory locks, trong khi mã hiện dùng `pg_advisory_xact_lock` cho migration, fixture seed, nhận diện tài khoản và idempotency tạo workspace. Trước khi chọn đường này phải thay cơ chế khóa bằng thiết kế phù hợp (ví dụ unique constraints/row locks với xử lý xung đột) và kiểm thử cạnh tranh; không chỉ thay connection string. Query caching mặc định bật: đường kiểm tra session, membership và thu hồi quyền phải đọc dữ liệu hiện hành, nên thiết kế kết nối tương ứng với caching tắt. [Hyperdrive](https://developers.cloudflare.com/hyperdrive/), [Unsupported features](https://developers.cloudflare.com/hyperdrive/reference/supported-databases-and-features/), [Query caching](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/).
+**Hyperdrive** giúp Workers kết nối/pool tới PostgreSQL có sẵn; nó không cung cấp database PostgreSQL. Hyperdrive không hỗ trợ advisory locks: hai luồng runtime đã chuyển sang unique constraints/savepoint và row lock như mục 7; migration/seed dùng direct connection ngoài Workers. Cần kiểm thử runtime thật, không chỉ thay connection string. Query caching mặc định bật: chọn caching tắt cho binding Sune ban đầu để session, membership và thu hồi quyền đọc dữ liệu hiện hành. [Hyperdrive](https://developers.cloudflare.com/hyperdrive/), [Unsupported features](https://developers.cloudflare.com/hyperdrive/reference/supported-databases-and-features/), [Query caching](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/).
 
-Hướng nên đánh giá trước là Workers + PostgreSQL được quản lý để giữ mô hình dữ liệu đã xây và giảm quản trị máy. Đây là đề xuất, chưa chuyển stack, chọn nhà cung cấp, tạo tài nguyên trả phí hoặc deploy.
+Hướng đã chọn là Workers + PostgreSQL được quản lý để giữ mô hình dữ liệu đã xây và giảm quản trị máy. Đề xuất Neon, tạo database trong tài khoản của bạn; chưa provision tài nguyên hoặc deploy. Bạn dùng **Neon Console → project → Postgres database → SQL Editor/Tables** để xem dữ liệu, không cần SSH. Các bảng Sune xuất hiện sau khi chạy migrations. Có thể dùng client PostgreSQL với role/password và TLS; connection string chứa password là secret. Xem [kế hoạch và cách tạo DB](docs/backend/WORKERS_POSTGRES_PLAN.md), [Neon SQL Editor](https://neon.com/docs/get-started-with-neon/query-with-neon-sql-editor), [Tables](https://neon.com/docs/guides/tables).
+
+Phân biệt **tài khoản Neon Console**, **role PostgreSQL** và **tài khoản Sune**: tài khoản Console quản lý project; DB role quyết định truy vấn nào được phép; user Sune được backend giới hạn theo workspace. Role owner/migration có thể đổi schema nên không đưa vào Worker runtime. Role chỉ đọc phù hợp khi bạn muốn xem dữ liệu; runtime role chỉ cấp quyền ứng dụng cần. Đây là thiết kế least privilege còn cần cấu hình/kiểm chứng trên DB cloud, không phải role đã tạo.
 
 ### Có cần Docker không?
 
