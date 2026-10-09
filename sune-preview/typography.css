@@ -1,4 +1,4 @@
-/* Two interface families, with a dedicated mono face for code and transcripts. */
+/* Rounded display/body type, readable small UI copy, and dedicated numeric/mono roles. */
 :root{--sans:'M PLUS Rounded 1c',Arial,sans-serif;--heading:var(--sans);--numbers:'Chakra Petch',var(--sans)}
 :root #app .eyebrow,:root #app .section-label,:root #app .lang-control,.bmo-section-name{font-family:var(--sans)}
 :root #app .metric-number,:root #app .preview-metrics strong,
@@ -13,3 +13,12 @@
 }
 /* Rounded display letters need a little more breathing room than the old face. */
 :root #app .anime-scene-copy h1{letter-spacing:-.035em}
+/* Keep rounded display type; small navigation/supporting copy uses the local UI face. */
+:root{--small-copy:'Geist',Arial,sans-serif}
+:root #app .footer-column,:root #app .footer-brand p,:root #app .footer-bottom,
+:root #app .public-nav-links,:root #app .product-nav-links,:root #app .lang-control,
+:root #app .anime-scene-status,:root #app .living-motion-control{
+ font-family:var(--small-copy);letter-spacing:normal
+}
+:root #app .footer-column a{font-size:15px;line-height:1.65;font-weight:400}
+:root #app .footer-column h4{font-weight:600;letter-spacing:normal}

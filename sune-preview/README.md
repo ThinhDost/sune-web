@@ -46,6 +46,10 @@ The UI uses flat surfaces, a floating pill navigation, rounded panels, bold M PL
 
 `flat-ui.css` applies the shared styling across landing, account, setup and dashboard views. `flat-motion.js` adds a GSAP hero entrance, subtle button feedback and scroll-linked navigation selection. Existing scroll reveals, automatic sample walkthrough and music morph remain active; reduced motion and the visual pause control suppress decorative transitions. Route cleanup disposes timelines, triggers and listeners.
 
+Same-route language/theme redraws preserve the reading position before tearing down GSAP pins: the footer bottom, an active pin's progress, or the visible content section. Restoration waits for rebuilt layout/fonts and yields to new user input; route navigation still starts at the top. Repeated language controls preserve the focused instance rather than moving footer keyboard focus to the header.
+
+Rounded headings and body copy remain. Small navigation/supporting labels and footer text use the existing local Geist face; footer links are 15px for better readability. Numeric and code font roles are unchanged.
+
 ## Music controls
 
 Click the supplied dancing BMO GIF at the bottom right to open the playlist, then press Play or choose a track. The original transparent GIF is retained as `assets/companions/bmo-dancing.gif`; opening the panel does not start playback. A canvas still of the current frame replaces the animation while visual motion is paused or reduced motion is enabled. The panel fades and lifts into place above the dancer using GSAP. The GIF stays visible and clickable throughout the transition, with a clear gap below the panel. Interrupted opening/closing transitions continue from their current pose, including rapid repeated clicks. Reduced motion or the visual pause preference makes opening/closing immediate. Playback starts only after interaction. Controls include pause, previous/next, seeking, mute, volume and a looping playlist. Music continues across routes, language, theme and hero scenes. Track, volume and mute preferences persist; a page reload starts paused. Intro voice is not included.

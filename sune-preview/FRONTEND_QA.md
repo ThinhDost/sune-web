@@ -1,5 +1,15 @@
 # Frontend completion check — 2026-10-05
 
+## Language scroll restoration and readable small text — 2026-10-09
+
+Reproduced a roughly 5,000px upward jump when switching language at the footer: removing portal/console pin spacers during a full redraw clamped native scroll. Same-route redraws now capture the viewport before cleanup and restore the page bottom, active pin progress or reading-section offset after rebuilding. Refresh temporarily disables native smooth scrolling; a font/layout follow-up yields to new user input. Top-of-page and route-navigation behavior remain intact. Footer language controls retain their own keyboard focus instead of focusing the matching header control.
+
+Small navigation/supporting text and footer copy use the existing local Geist face. Footer links are 15px with normal letter spacing; rounded display/body and numeric/mono roles remain. Browser platform-font inspection confirmed Geist for the checked Vietnamese footer link without fallback. Desktop dark and phone light screenshots were inspected.
+
+Local Chrome regression checks passed at 1440×900 dark with motion, 390×844 light with motion, 1280×720 light/reduced motion and 1440×900 dark with GSAP blocked. Each case covers four EN/VI footer switches, section anchoring, footer focus, new user scroll taking priority, route reset and no overflow/JavaScript errors. Motion cases also preserve portal and console progress within 0.01. Additional checks keep hero at scroll zero when changing language. Existing mocked account checks passed across desktop/phone, both languages and both themes after the shared renderer change.
+
+Production release `c548349e` publishes the fix. The same four-case browser regression matrix passed against the public website without mocked assets: repeated language changes, footer focus, section/pin preservation, hero at top, user-scroll cancellation and route reset. These are installed Chrome results; OS-specific text rasterization, physical devices and Safari/Firefox are not claimed. The pre-existing uncommitted playlist remains unchanged and outside this task's commit.
+
 ## Discord logo and account copy — 2026-10-09
 
 Published Pages release `c98ded50`. The account button uses the pinned Phosphor Discord logo, served locally as a currentColor mask. Removed the generic provider paragraph, deployment/demo status note and signed-in technical session paragraph. Recovery instructions and actionable error/retry messages remain; the sample dashboard button still identifies its purpose.

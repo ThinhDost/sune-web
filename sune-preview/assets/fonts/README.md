@@ -1,6 +1,7 @@
 # Sune typography
 
 - M PLUS Rounded 1c: interface/body/headings, weights 400, 500, 700 and 800.
+- Geist: small navigation and footer copy; the existing local 400/500/600/700 faces remain available. Footer links use 15px rather than 14px.
 - Chakra Petch: metric values, session/ping numbers, section/step indices and music counts, weights 500 and 600.
 - Geist Mono: existing command, transcript and configuration font.
 

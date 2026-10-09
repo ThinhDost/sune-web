@@ -23,7 +23,7 @@
   const mark = '<img class="brand-mark sune-logo" src="assets/brand/logo01-small.png" alt="" width="192" height="192" decoding="async" aria-hidden="true">';
   const escape = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const system = matchMedia('(prefers-color-scheme: dark)');
-  let cleanup, hasRendered = false;
+  let cleanup, hasRendered = false, cancelViewportRestore;
   function applyTheme(){
     const dark = state.theme === 'dark' || (state.theme === 'system' && system.matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -97,13 +97,52 @@
     assetLoads.set(path,guarded);document.head.appendChild(el);return guarded;
   }
   function routeFromHash(){const hash=location.hash.slice(1);return hash.startsWith('/')?hash.split('?')[0]:'/';}
+  function rememberViewport(root){
+    const y=window.scrollY, max=document.documentElement.scrollHeight-innerHeight;
+    const position={x:window.scrollX,y,bottom:y>0 && max-y<=2};
+    if(position.bottom || y<=2)return position;
+    const pin=window.ScrollTrigger?.getAll().find(trigger=>trigger.vars.pin && trigger.isActive && trigger.vars.id);
+    if(pin)return {...position,pin:pin.vars.id,progress:pin.progress};
+    const sections=[...root.querySelectorAll('section[id],footer')];
+    const anchor=sections.filter(el=>el.getBoundingClientRect().bottom>120)
+      .sort((a,b)=>Math.abs(a.getBoundingClientRect().top-120)-Math.abs(b.getBoundingClientRect().top-120))[0];
+    return anchor?{...position,anchor:anchor.id?'#'+CSS.escape(anchor.id):'footer',offset:anchor.getBoundingClientRect().top}:position;
+  }
+  function restoreViewport(root,position){
+    let cancelled=false,frame;
+    const events=['wheel','touchstart','pointerdown','keydown'];
+    const stop=()=>{cancelled=true;cancelAnimationFrame(frame);events.forEach(event=>window.removeEventListener(event,stop,true));if(cancelViewportRestore===stop)cancelViewportRestore=null;};
+    const restore=()=>{
+      if(cancelled)return;
+      const style=document.documentElement.style,behavior=style.scrollBehavior;
+      style.scrollBehavior='auto';
+      try{
+        window.ScrollTrigger?.refresh();
+        let top=position.y;
+        const pin=position.pin && window.ScrollTrigger?.getById(position.pin);
+        const anchor=position.anchor && root.querySelector(position.anchor);
+        if(position.bottom)top=document.documentElement.scrollHeight-innerHeight;
+        else if(pin)top=pin.start+(pin.end-pin.start)*position.progress;
+        else if(anchor)top=window.scrollY+anchor.getBoundingClientRect().top-position.offset;
+        window.scrollTo({left:position.x,top:Math.max(0,top),behavior:'instant'});
+        window.ScrollTrigger?.update();
+      }finally{style.scrollBehavior=behavior;}
+    };
+    // Capture before teardown; restore after all pin spacers have been rebuilt.
+    restore();cancelViewportRestore=stop;
+    events.forEach(event=>window.addEventListener(event,stop,{capture:true,passive:true}));
+    Promise.resolve(document.fonts?.ready).then(()=>{if(!cancelled)frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>{restore();stop();});});});
+  }
   function render(scroll=true){
     const root=document.querySelector('#app'), previousRoute=state.route, active=document.activeElement;
-    let focusSelector;
+    cancelViewportRestore?.();
+    const viewport=!scroll && previousRoute===routeFromHash()?rememberViewport(root):null;
+    let focusSelector,focusIndex=0;
     if(!scroll && root.contains(active)){
       if(active.id)focusSelector='#'+CSS.escape(active.id);
       else if(active.name)focusSelector='[name="'+CSS.escape(active.name)+'"]';
       else {const hook=[...active.attributes].find(attribute=>attribute.name.startsWith('data-'));if(hook)focusSelector='['+hook.name+'="'+CSS.escape(hook.value)+'"]';}
+      if(focusSelector)focusIndex=[...root.querySelectorAll(focusSelector)].indexOf(active);
     }
     const dialog=document.querySelector('#confirmation');
     if(dialog.open)dialog.close();dialog.querySelectorAll('button').forEach(button=>button.onclick=null);dialog.replaceChildren();dialog.onclose=null;dialog.onclick=null;
@@ -137,7 +176,8 @@
     // Let native restoration recover a reload in the landing portal journey.
     if(scroll && (hasRendered || state.route !== '/'))window.scrollTo({top:0,behavior:'instant'});
     if(hasRendered && previousRoute!==state.route)main?.focus({preventScroll:true});
-    else if(focusSelector)root.querySelector(focusSelector)?.focus({preventScroll:true});
+    else if(focusSelector)root.querySelectorAll(focusSelector)[Math.max(0,focusIndex)]?.focus({preventScroll:true});
+    if(viewport)restoreViewport(root,viewport);
     hasRendered=true;
     window.dispatchEvent(new CustomEvent('sune:render', {detail:{route:state.route,lang:state.lang}}));
   }
