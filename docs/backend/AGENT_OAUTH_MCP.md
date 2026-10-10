@@ -1,6 +1,6 @@
 # Agent OAuth và MCP gateway — mốc 2
 
-Ngày 2026-10-10. Phần này đã xây trong mã và kiểm thử bằng workerd/PostgreSQL riêng, **chưa deploy**. Discord vẫn đăng nhập dashboard. Agent có OAuth riêng và chỉ đọc observations đã lưu; [connector](CONNECTOR_PROTOCOL.md) hiện đã thu thập từ Minecraft thật trong test local. Thu phí tiếp tục ngoài phạm vi.
+Ngày 2026-10-10. Phần này đã kiểm thử bằng workerd/PostgreSQL riêng và deploy production sau yêu cầu của người dùng. Discord vẫn đăng nhập dashboard. Agent có OAuth riêng và chỉ đọc observations đã lưu; [connector](CONNECTOR_PROTOCOL.md) đã gửi observations Minecraft thật qua HTTPS production. Antigravity CLI consent/call đang kiểm chứng. Thu phí tiếp tục ngoài phạm vi.
 
 ## Đường đi của một yêu cầu
 
@@ -36,12 +36,12 @@ SDK `@modelcontextprotocol/server` 2.3.1 xử lý JSON-RPC/Streamable HTTP, lega
 
 Tools hiện chỉ `get_server_status`, `get_online_players`, `read_console_logs`, và chỉ hiện khi connection capability/policy cho phép. Logs là history đã lưu, không console command; raw `minecraft_command`, shell và write tools không được đăng ký. Không manufacture metrics/log/player observations. Freshness vẫn 30 giây; không có observation thì unavailable/null. Minecraft log/player text là dữ liệu không đáng tin và không phải chỉ dẫn cho Agent.
 
-## Kiểm chứng và chuẩn bị deploy sau
+## Kiểm chứng và rollout
 
 67 ca Node/PostgreSQL và 11 ca workerd/PostgreSQL đã qua, dùng runtime role hạn chế và database tạm. Bộ workerd có DCR/PKCE/consent, SDK client 2.3.1, protocol 2026-07-28, legacy 2025-11-25, replay đồng thời, resource isolation, CSRF, revoke, role loss, suspend, binding/policy changes. Gateway tests xác minh OAuth discovery proxy, preview isolation và không buffer SSE. Đây là kiểm thử phần mềm; **chưa chứng minh Minecraft thật hoặc Antigravity CLI tương thích**.
 
 Người dùng báo Antigravity CLI **1.3.2**; binary cài trên máy khi kiểm tra báo **1.3.3**. Help xác nhận `agy mcp add --type http sune <MCP_URL>`; [tài liệu CLI chính thức](https://www.antigravity.google/docs/mcp?tab=cli) mô tả `serverUrl` và OAuth. Profile được giữ theo tài liệu, nhưng chưa chạy consent/call bằng CLI thật. Không dùng help thiếu OAuth flags làm bằng chứng rằng CLI không hỗ trợ OAuth. Gemini CLI có profile khác; không tự thay bằng `httpUrl` hoặc đưa bearer vào chat.
 
-Một lần deploy được yêu cầu sau này cần: migrate 002+003+004 trên đúng database, cập nhật least-privilege grants, tạo/bind một KV namespace riêng `OAUTH_KV`, bật `MCP_ENABLED`, publish Worker và Pages gateway chứa routing discovery/OAuth. Không có ID KV giả trong config. Mặc định repo vẫn `MCP_ENABLED=false`; push Git không publish. Connector/observation thật đã được chứng minh local; cloud rollout và user/client onboarding còn cần kiểm tra riêng.
+Production đã áp dụng migrations 001–004, cập nhật least-privilege grants, bind KV riêng `sune-agent-oauth`, bật `MCP_ENABLED=true` và publish Worker/Pages gateway với routing discovery/OAuth. Push Git không publish. Connector/observations thật đã qua HTTPS production; client onboarding còn kiểm chứng riêng. Sau báo lỗi `csrf_rejected`, test Chrome tái hiện `Origin:null` do `no-referrer`. Trang consent dùng `same-origin`; các phản hồi chuyển hướng/token/lỗi vẫn `no-referrer`. CSP chỉ cho form đi tới Sune và origin của redirect URI đã được thư viện xác minh, để Chrome cho phép chuyển hướng về client. Exact Origin, CSRF, browser-bound handle và replay gates vẫn bắt buộc.
 
 Nguồn: [MCP authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), [MCP transports](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports), [Cloudflare OAuth provider](https://github.com/cloudflare/workers-oauth-provider), [Antigravity MCP](https://www.antigravity.google/docs/mcp).

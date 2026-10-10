@@ -1,6 +1,6 @@
 # Sune connector chỉ đọc — 2026-10-10
 
-Đã xây và kiểm chứng trên Minecraft Java **1.21.11**, Java **21**, Windows x64. Mã mới chưa migrate/deploy cloud. Connector không phụ thuộc PikaMC và chưa thực thi lệnh quản trị. Billing ngoài phạm vi.
+Đã xây và kiểm chứng trên Minecraft Java **1.21.11**, Java **21**, Windows x64; API/migration 004 và artifact connector đã deploy. Artifact public đã enroll và gửi observations RCON thật qua HTTPS production, người dùng xác nhận instance ready. Connector không phụ thuộc PikaMC và chưa thực thi lệnh quản trị. Billing ngoài phạm vi. Xem [bằng chứng rollout](PRODUCTION_DEPLOYMENT.md).
 
 ## Luồng và ranh giới tin cậy
 

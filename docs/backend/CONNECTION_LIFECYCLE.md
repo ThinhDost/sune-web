@@ -1,6 +1,6 @@
 # Connection/server/MCP instance APIs — mốc 1
 
-Ngày: 2026-10-10. Mã đã xây và kiểm thử local; **chưa migrate database cloud hoặc deploy phần này**. OpenAPI tại `backend/openapi.json` là hợp đồng thực. Giữ nguyên frontend trong mốc này. Không có thu phí, payment gateway hoặc subscription.
+Ngày: 2026-10-10. Mã đã kiểm thử local và deploy production theo yêu cầu triển khai bản MCP chỉ đọc; migration 002 đã áp dụng. OpenAPI tại `backend/openapi.json` là hợp đồng thực. Frontend đã nối API theo mốc 4, giữ thiết kế hiện có. Không có thu phí, payment gateway hoặc subscription. Xem [bằng chứng rollout](PRODUCTION_DEPLOYMENT.md).
 
 ## Luồng hiện có
 

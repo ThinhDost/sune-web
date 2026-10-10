@@ -77,7 +77,14 @@ export async function agentOAuth(request:Request,pool:pg.Pool,config:Config,env:
         const details=await helpers.describeConsent(authRequest),consent=await helpers.beginConsent(authRequest);
         await pool.query("INSERT INTO auth_exchange_guards(key_hash,user_id,expires_at) VALUES($1,$2,now()+interval '10 minutes')",[hash(JSON.stringify(['consent',path,consent.handle])),principal.userId]);
         const headers=consent.headers;for(const [key,value]of Object.entries(secureHeaders))headers.set(key,value);
-        headers.set('Content-Type','text/html; charset=utf-8');headers.set('Content-Security-Policy',"default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+        // no-referrer makes native HTML form POSTs send Origin:null. Keep the
+        // same-origin proof while withholding OAuth URLs from external clients.
+        headers.set('Referrer-Policy','same-origin');
+        headers.set('Content-Type','text/html; charset=utf-8');
+        // Chrome applies form-action to the approval redirect as well. Permit
+        // only the origin of the exact redirect URI validated by the provider.
+        const redirectOrigin=new URL(details.redirectUri).origin;
+        headers.set('Content-Security-Policy',`default-src 'none'; form-action 'self' ${redirectOrigin}; frame-ancestors 'none'; base-uri 'none'`);
         return new Response(`<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Cấp quyền MCP — Sune</title><h1>Cho phép ${escape(details.clientName)} đọc ${escape(instance.name)}?</h1><p>Tên client do ứng dụng tự đăng ký, chưa được Sune xác minh.</p><p>Quyền: đọc trạng thái, người chơi và log khi server hỗ trợ và chính sách cho phép. Không cấp quyền thay đổi server.</p><p>Kết quả đăng nhập sẽ gửi tới <strong>${escape(details.redirectHost)}</strong>.</p>${details.redirectIsLoopback?'<p>Đây là ứng dụng trên máy của bạn. Chỉ tiếp tục nếu bạn vừa yêu cầu kết nối.</p>':''}<form method="post"><input type="hidden" name="handle" value="${escape(consent.handle)}"><input type="hidden" name="csrf" value="${escape(principal.csrfToken)}"><button name="decision" value="approve">Cho phép đọc</button> <button name="decision" value="deny">Từ chối</button></form></html>`,{headers});
       }
       if(request.method!=='POST')return failure(405,'method_not_allowed');

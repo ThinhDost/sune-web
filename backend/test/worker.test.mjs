@@ -74,8 +74,7 @@ async function mcpFixture(){
   assert.equal(enabled.status,200,await enabled.clone().text());
   return {a,other,wid,cid,sid,iid,resource:origin+'/mcp/'+iid,issuer:'/oauth/'+iid};
 }
-async function authorizeClient(f,{decision='approve',clientId,scope='mcp:read',resource=f.resource}={}){
-  const redirect='http://127.0.0.1:54321/callback';
+async function authorizeClient(f,{decision='approve',clientId,scope='mcp:read',resource=f.resource,submit=true,redirect='http://127.0.0.1:54321/callback'}={}){
   if(!clientId){
     const registered=await fetchWorker(f.issuer+'/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({client_name:'Agent <script>unsafe</script>',redirect_uris:[redirect],token_endpoint_auth_method:'none',grant_types:['authorization_code','refresh_token'],response_types:['code']})});
     assert.equal(registered.status,201,await registered.clone().text());clientId=(await registered.json()).client_id;
@@ -88,6 +87,7 @@ async function authorizeClient(f,{decision='approve',clientId,scope='mcp:read',r
   assert.ok(html.includes('&#60;script&#62;'));assert.ok(!html.includes('<script>'));assert.match(page.headers.get('content-security-policy'),/frame-ancestors 'none'/);
   const handle=/name="handle" value="([^"]+)"/.exec(html)[1],consentCookie=page.headers.getSetCookie().map(value=>value.split(';')[0]).join('; ');
   const body=new URLSearchParams({handle,decision,csrf:f.a.csrf});
+  if(!submit)return {page,html,path,verifier,clientId,redirect,handle,consentCookie,body};
   const result=await fetchWorker(f.issuer+'/authorize',{method:'POST',body,headers:{cookie:f.a.cookie+'; '+consentCookie,origin,'content-type':'application/x-www-form-urlencoded'}});
   const code=result.headers.get('location')?new URL(result.headers.get('location')).searchParams.get('code'):null;
   return {page,html,path,verifier,clientId,redirect,handle,consentCookie,body,result,code};
@@ -192,6 +192,51 @@ test('Agent authorization rejects wrong resource, CSRF, consent replay, PKCE and
   const page=await fetchWorker(a.path,{headers:{cookie:f.a.cookie}}),html=await page.text(),handle=/name="handle" value="([^"]+)"/.exec(html)[1];
   const cookies=page.headers.getSetCookie().map(value=>value.split(';')[0]).join('; ');
   const invalidCsrf=await fetchWorker(f.issuer+'/authorize',{method:'POST',headers:{...headers,cookie:f.a.cookie+'; '+cookies},body:new URLSearchParams({handle,decision:'approve',csrf:'wrong'})});assert.equal(invalidCsrf.status,403);
+  for(const source of [undefined,'null','https://evil.invalid']){
+    const hostileHeaders={...headers,cookie:f.a.cookie+'; '+cookies};
+    if(source===undefined)delete hostileHeaders.origin;else hostileHeaders.origin=source;
+    const rejected=await fetchWorker(f.issuer+'/authorize',{method:'POST',headers:hostileHeaders,body:new URLSearchParams({handle,decision:'approve',csrf:f.a.csrf})});
+    assert.equal(rejected.status,403);assert.equal((await rejected.json()).error,'csrf_rejected');
+  }
+});
+
+test('Browser-generated consent POST preserves Origin, completes PKCE and hides referrer from loopback',{
+  skip:!process.env.SUNE_PLAYWRIGHT_MODULE,timeout:60000
+},async()=>{
+  const {chromium}=await import(process.env.SUNE_PLAYWRIGHT_MODULE);
+  let postedOrigin,postStatus,callbackUrl,callbackReferrer,browser;
+  const receiver=createHttpServer((request,response)=>{
+    if(request.url.startsWith('/callback?')){callbackUrl=new URL(request.url,'http://127.0.0.1:'+receiver.address().port);callbackReferrer=request.headers.referer;}
+    response.writeHead(200,{'content-type':'text/plain','cache-control':'no-store'}).end('Consent received by isolated test client');
+  });
+  await new Promise(done=>receiver.listen(0,'127.0.0.1',done));
+  try{
+    const f=await mcpFixture(),a=await authorizeClient(f,{submit:false,redirect:'http://127.0.0.1:'+receiver.address().port+'/callback'});
+    browser=await chromium.launch({channel:'chrome',headless:true});
+    const context=await browser.newContext();
+    // Disposable test sessions only. The browser generates Origin and submits
+    // the form; no hand-written Origin header can mask a policy regression.
+    const pairs=[f.a.cookie,...a.page.headers.getSetCookie().map(value=>value.split(';')[0])];
+    await context.addCookies(pairs.map(pair=>{const split=pair.indexOf('=');return {name:pair.slice(0,split),value:pair.slice(split+1),url:origin,secure:true,httpOnly:true,sameSite:'Lax'};}));
+    await context.route(origin+'/**',async route=>{
+      const request=route.request(),url=new URL(request.url());
+      if(url.origin===origin && url.pathname===f.issuer+'/authorize'){
+        const response=request.method()==='GET'?a.page:await fetchWorker(url.pathname+url.search,{method:request.method(),headers:await request.allHeaders(),body:request.postDataBuffer()});
+        if(request.method()==='POST'){postedOrigin=(await request.allHeaders()).origin;postStatus=response.status;}
+        const responseHeaders=Object.fromEntries(response.headers);delete responseHeaders['set-cookie'];
+        await route.fulfill({status:response.status,headers:responseHeaders,body:request.method()==='GET'?a.html:Buffer.from(await response.arrayBuffer())});
+      }else await route.abort();
+    });
+    const page=await context.newPage();await page.goto(origin+a.path);
+    await Promise.all([page.waitForNavigation(),page.getByRole('button',{name:'Cho phép đọc',exact:true}).click()]);
+    assert.equal(postedOrigin,origin,'Browser form POST must carry the canonical origin');
+    assert.equal(postStatus,302);assert.equal(callbackReferrer,undefined,'OAuth query must not reach the loopback client as Referer');
+    assert.ok(callbackUrl,'Browser must reach the validated client redirect after approval');
+    assert.equal(callbackUrl.searchParams.get('state'),'client-state');
+    a.code=callbackUrl.searchParams.get('code');assert.ok(a.code);
+    const issued=await exchange(f,a);assert.equal(issued.status,200);
+    const tokens=await issued.json();assert.equal((await rpc(f,tokens.access_token,'tools/list')).status,200);
+  }finally{await browser?.close();await new Promise(done=>receiver.close(done));}
 });
 
 test('PostgreSQL rejects token replay, cross-instance use, grant revocation, policy and binding changes immediately',async()=>{

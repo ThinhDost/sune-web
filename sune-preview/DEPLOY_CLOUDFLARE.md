@@ -56,8 +56,8 @@ streamed `206` responses for the bundled music files, including suffix ranges,
 tracks in memory. The builder supplies exact track sizes for each release.
 The source route manifest also sends `/auth/*`, `/api/*`, `/mcp/*`, `/oauth/*`,
 `/.well-known/oauth-protected-resource/*`, `/.well-known/oauth-authorization-server/*`,
-`/healthz` and `/readyz` to the gateway. The OAuth/discovery additions are part of
-the unpublished MCP candidate, not the deployed Discord release. Production uses only the canonical
+`/healthz` and `/readyz` to the gateway. OAuth/discovery routes are published with
+the read-only MCP release of 2026-10-10. Production uses only the canonical
 `https://sune-web.pages.dev` origin; preview URLs return 403 for backend routes.
 Gateway requests preserve cookies and redirects, replace the client IP header
 and never fall back to the static SPA if the backend binding is missing.
@@ -72,11 +72,10 @@ node .\Cloudflare-Gateway.test.mjs
 Eleven stream/range cases pass. Public verification checked desktop/mobile,
 portal skip, docs/connect/dashboard, fonts, partial music responses and actual
 playback plus seeking to 50%. No JavaScript or unexpected HTTP errors occurred.
-Discord account views use the real production backend. The published
-Minecraft/MCP/automation views remain demonstrations; source dashboard/setup
-now use the API, with samples only in explicit `?demo=1` mode. Publish these only
-with the matching backend, migrations and OAuth KV; see the candidate rollout
-section in [PRODUCTION_DEPLOYMENT.md](../docs/backend/PRODUCTION_DEPLOYMENT.md).
+Discord, dashboard and connector setup use the production API. Samples require
+explicit `?demo=1` mode; administrative operations/automations remain unavailable.
+The paired Worker/Pages release includes migrations 001–004 and OAuth KV; see
+the rollout evidence in [PRODUCTION_DEPLOYMENT.md](../docs/backend/PRODUCTION_DEPLOYMENT.md).
 Register `https://sune-web.pages.dev/auth/callback`
 in Discord Developer Portal → Sune → OAuth2, retaining the local redirect.
 The Python preview server serves static assets only, so it cannot verify this

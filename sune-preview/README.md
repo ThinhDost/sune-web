@@ -2,7 +2,7 @@
 
 A frontend using plain HTML, CSS and JavaScript, with locally bundled fonts, character artwork and music. The [public website](https://sune-web.pages.dev/#/signin) connects account views to the production Discord backend. The local Python server previews assets and sample server views without a build step; it does not proxy authentication.
 
-Source now includes the [API workspace and connector setup](../docs/backend/LIVE_WORKSPACE.md), verified locally and awaiting a paired backend/Pages rollout. Default dashboard/setup routes use the real session/API; `#/dashboard/overview?demo=1` and `#/connect?demo=1` explicitly retain the sample experience. Empty/unavailable reads never fall back to fixtures. The published website has not received this change yet.
+The published website includes the [API workspace and connector setup](../docs/backend/LIVE_WORKSPACE.md). Default dashboard/setup routes use the real session/API; `#/dashboard/overview?demo=1` and `#/connect?demo=1` explicitly retain the sample experience. Empty/unavailable reads never fall back to fixtures. Real Antigravity OAuth/calls remain under verification; deployment details are in [PRODUCTION_DEPLOYMENT.md](../docs/backend/PRODUCTION_DEPLOYMENT.md).
 
 ## Preview
 
@@ -30,7 +30,7 @@ Open http://127.0.0.1:4173/. The Python preview server supports byte ranges for 
 - Interaction states: `#/states`
 - Design system: `#/design`
 
-Sune is intended as a SaaS platform providing MCP servers for Minecraft hosts. Each connected Minecraft server has a scoped Sune endpoint for authorized AI clients; a Sune connector or existing host MCP supplies host access. The current implementation previews this model without provisioning services.
+Sune provides scoped MCP endpoints for Minecraft hosts. The read-only connector supplies observations from private RCON; an existing host MCP adapter remains future work. Instances share a gateway and do not provision a separate VPS per customer. Administrative operations and billing remain outside this release.
 
 English/Vietnamese and light/dark/system preferences persist in the browser. Sample server commands/companion interactions remain in explicit demo mode. Live source reads scoped API observations and uses instance endpoints returned by the backend, with unavailable metrics shown as null. Discord first sign-in creates a real Sune account. Copying a configuration does not authorize a client or establish a connection. Host passwords, Discord tokens, MCP tokens and CSRF values are not stored in browser storage.
 
@@ -38,7 +38,7 @@ English/Vietnamese and light/dark/system preferences persist in the browser. Sam
 
 `session.js` checks `/auth/providers` and `/api/v1/session` using same-origin requests. `account-view.js` handles loading, anonymous/authenticated states, network retry, callback errors and logout. There are no Sune password/email forms. Discord handles account recovery. The dashboard account link displays the escaped Discord name and opens the account/logout screen; phone navigation scrolls to reach it.
 
-The primary button opens a fixed `/auth/login` URL. The server owns OAuth state and redirects back to the sample dashboard. Session cookies are HttpOnly/Secure; CSRF stays in memory and accompanies logout. Nothing writes session/CSRF values to browser storage. A failed logout remains visible for retry. Plain Python preview has no backend binding, so it shows an unavailable sign-in check while the demo remains accessible. Use the production URL for real sign-in.
+The primary button opens a fixed `/auth/login` URL. The server owns OAuth state and redirects back to the dashboard. Session cookies are HttpOnly/Secure; CSRF stays in memory and accompanies logout. Nothing writes session/CSRF values to browser storage. A failed logout remains visible for retry. Plain Python preview has no backend binding, so it shows an unavailable sign-in check while the demo remains accessible. Use the production URL for real sign-in.
 
 The generated Pages gateway routes auth/API requests through `SUNE_API`, a private binding to the `sune-api` Worker. Preview deployment URLs cannot use production authentication. See [deployment instructions](DEPLOY_CLOUDFLARE.md) and [backend architecture/database access](../docs/backend/PRODUCTION_DEPLOYMENT.md).
 

@@ -85,12 +85,16 @@ export default {
     try {
       return await database.run(pool, async () => {
         const mcpAvailable=env.MCP_ENABLED==='true' && !!env.OAUTH_KV;
-        if(oauthInstanceId(url.pathname)) {
+        const instanceId=oauthInstanceId(url.pathname);
+        if(instanceId) {
           if(!mcpAvailable)return failure(503,'MCP_NOT_READY','MCP authorization is not enabled');
           const oauthRequest=new Request(request.url,{method:request.method,headers:request.headers,...(payload?{body:new Uint8Array(payload)}:{})});
           const response=await agentOAuth(oauthRequest,pool,config,{OAUTH_KV:env.OAUTH_KV},ctx as Parameters<typeof agentOAuth>[4]);
           const responseHeaders=new Headers(response.headers);
           for(const [name,value]of Object.entries(securityHeaders))responseHeaders.set(name,value);
+          // The consent form needs a non-null browser-generated POST Origin.
+          // Keep no-referrer for redirects, errors, discovery and token/MCP data.
+          if(request.method==='GET' && url.pathname===`/oauth/${instanceId}/authorize` && response.status===200 && responseHeaders.get('content-type')?.startsWith('text/html'))responseHeaders.set('referrer-policy','same-origin');
           if(!response.body)return new Response(null,{status:response.status,headers:responseHeaders});
           // SDK SSE responses remain streams. Keep the request's DB sockets alive
           // until delivery completes/cancels, bounded by the transport deadline.

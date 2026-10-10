@@ -340,3 +340,25 @@ Frontend ở Cloudflare Pages (`sune-web.pages.dev`); backend ở Worker `sune-a
 **Packaging và deploy:** gateway biết route OAuth chưa đủ; Pages `_routes.json` còn phải chuyển discovery/authorize/token tới Worker. Đã sửa manifest và kiểm tra artifact/routes trong gói 137 files. Git push không publish. Worker bundle gần 4 MiB raw/716 KiB gzip; [Cloudflare đã chuyển giới hạn lên 64 MiB uncompressed](https://developers.cloudflare.com/changelog/post/2026-09-04-increased-worker-size-limit/). Kích thước vừa giới hạn không chứng minh CPU/startup, quota KV hay tải production đã đạt; phải đo khi rollout/vận hành, không tự đổi sang gói trả phí.
 
 **Bằng chứng hiện tại:** 56 layout cases Chrome và luồng UI với API giả lập đạt; kiểm thử backend/Minecraft thật là bằng chứng riêng. Đã kiểm tra null/zero/stale, cross-selection, viewer, empty workspace, unavailable, mất response/phiên, revoke và clipboard lỗi; desktop/mobile ảnh đại diện đã xem. Chưa có Antigravity CLI consent/call thật, cloud deployment mới, player join/tải lớn hoặc Safari/Firefox. Xem [LIVE_WORKSPACE.md](docs/backend/LIVE_WORKSPACE.md). Typed writes/approvals, renewal/rotation và vận hành còn ở mốc 5–6; billing hoãn.
+
+## 17. Deploy bản MCP chỉ đọc — 2026-10-10
+
+Các mục trước ghi lại trạng thái từng mốc. Sau khi bạn yêu cầu triển khai, migrations 001–004, Worker và Pages đã lên production. Dashboard mặc định gọi API; dữ liệu mẫu chỉ còn khi chủ động chọn demo. Artifact connector public đã enroll và gửi dữ liệu Minecraft thật qua HTTPS; bạn đã xác nhận instance ready. Antigravity CLI consent/call/revoke còn đang kiểm chứng, nên chưa kết luận toàn bộ MVP hoàn tất.
+
+**Deploy khác Git push:** commit/push lưu và chia sẻ mã nguồn. Với cấu hình hiện tại, Wrangler mới đưa mã lên Cloudflare. Worker và Pages là hai bản phát hành riêng: API phải sẵn sàng trước khi frontend gọi route mới. Database cần migrations có checksum, áp dụng đúng thứ tự. Không sửa migration đã chạy hoặc xóa database để sửa một lỗi giao diện/OAuth.
+
+**Nơi dữ liệu sống:** Neon quản lý PostgreSQL `sune_production`; Hyperdrive giúp Worker dùng các kết nối đến đó. Vào Neon Console → SQL Editor → chọn đúng database để xem bảng. Worker dùng role hạn chế `sune_runtime`, không credential owner. KV riêng chứa thông tin OAuth của AI client; database giữ quyền hiện hành và replay guards. Discord session, Agent grant và connector credential vẫn là ba quyền khác nhau.
+
+**Backup phải thử khôi phục:** trước migration, snapshot foundation được lưu trong thư mục có ACL riêng, rồi đọc lại file và khôi phục vào PostgreSQL tạm trên loopback. So sánh 16 bảng/6 dòng đã thành công. Điều này chứng minh dữ liệu ứng dụng foundation trong snapshot có thể phục hồi; chưa thay thế kế hoạch backup liên tục/offsite hoặc toàn bộ cấu hình Neon. Script này từ chối database đã có migrations sau 001. Không khôi phục snapshot cũ đè lên production để rollback code vì sẽ mất dữ liệu mới.
+
+**Máy test và cloud:** Minecraft thử chạy trên Windows với RCON loopback, connector gửi ra HTTPS; Sune không cần mở RCON ra Internet. Kết thúc chương trình thử thì dữ liệu phải thành stale/unavailable, không tiếp tục giả trạng thái fresh. Quyền host PikaMC chưa được xác minh không ảnh hưởng luồng này. Docker chưa cần cho runtime đang dùng. Thu phí và lệnh quản trị chưa được bật.
+
+## 18. Vì sao OAuth thật gặp lỗi CSRF — 2026-10-10
+
+**CSRF là gì?** Một website khác có thể dụ trình duyệt gửi yêu cầu trong khi cookie đăng nhập của bạn còn tồn tại. Sune kiểm tra `Origin` — nguồn trang gửi yêu cầu — và một token gắn với session để ngăn việc đồng ý quyền ngoài ý muốn. PKCE bảo vệ bước đổi code của Agent; nó không thay thế bảo vệ form đồng ý của admin.
+
+**Lỗi lần này:** trang cấp quyền dùng `Referrer-Policy: no-referrer`. Với form HTML, trình duyệt có thể gửi `Origin: null` theo [Fetch Standard](https://fetch.spec.whatwg.org/), dù trang là Sune. Backend đòi đúng origin nên trả `csrf_rejected`. Kiểm thử cũ tự điền header Origin đã bỏ sót hành vi thật này; Chrome đã tái hiện lỗi.
+
+**Cách sửa:** riêng HTML consent dùng `same-origin`, giữ Origin khi form gửi về Sune và không gửi Referer sang client bên ngoài. Redirect/token/lỗi vẫn `no-referrer`. Không chấp nhận Origin null, không bỏ CSRF token và không tự đồng ý cho Agent. CSP còn giới hạn nơi form được đi tới: Chrome kiểm tra cả redirect, nên cho phép thêm origin của callback đã được OAuth xác minh. Các URL khác vẫn không được tự do dùng làm callback. Xem [CSP Standard](https://www.w3.org/TR/CSP/).
+
+**Kiểm chứng:** Chrome tự bấm form, tự tạo Origin, nhận code tại HTTP loopback thật, rồi client thử đổi code bằng PKCE và đọc MCP. Không chèn Origin bằng tay để làm bài kiểm thử qua. Bộ cuối đạt 13 ca workerd/PostgreSQL; yêu cầu thiếu/null/nguồn lạ hoặc token sai vẫn bị từ chối. Không đọc cookie/token thật của bạn. Phần còn lại cần chính Antigravity CLI của bạn Authenticate và gọi tool để chứng minh tương thích thực tế.

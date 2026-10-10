@@ -14,7 +14,7 @@
   "vars": {
     "PUBLIC_ORIGIN": "https://sune-web.pages.dev",
     "DISCORD_CLIENT_ID": "1558007339959848970",
-    "MCP_ENABLED": "false"
+    "MCP_ENABLED": "true"
   },
   "ratelimits": [
     {
@@ -42,6 +42,12 @@
     {
       "binding": "HYPERDRIVE",
       "id": "b949c2507b354c9d87b945927e6dc31a"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "OAUTH_KV",
+      "id": "59d060563bc24ec1ab63fd9bc51f69b1"
     }
   ]
 }

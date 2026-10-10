@@ -1,16 +1,18 @@
 # Sune production deployment
 
-Updated 2026-10-09. Public origin: `https://sune-web.pages.dev`.
+Updated 2026-10-10. Public origin: `https://sune-web.pages.dev`. Read-only MCP is deployed; real Antigravity consent/call/revoke verification is pending.
 
 ## Runtime and database
 
 ```text
 Browser → Cloudflare Pages sune-web
   music → existing streamed byte-range handler
-  /auth, /api, /mcp, /healthz, /readyz
+  /auth, /api, /mcp, /oauth, OAuth discovery, /healthz, /readyz
     → private SUNE_API service binding → sune-api Worker
       → Hyperdrive sune-production → Neon sune_production
       → fixed Discord OAuth2/token/profile endpoints
+      → dedicated OAuth KV (Agent clients/tokens)
+Minecraft → private RCON → Node 24 connector → HTTPS reports → Worker
 ```
 
 `workers_dev: false` and `preview_urls: false` keep the backend private. Both
@@ -43,7 +45,7 @@ Fastify's asynchronous plugin boot did not run unchanged in workerd. The small
 Sune, while reusing the domain SQL, OAuth logic and route definitions. Local Node
 execution retains Fastify. Production has no Node listening server.
 
-Build time produces 8 validators and 18 serializers. Requests compile no schema
+Build time produces 20 validators and 27 serializers. Requests compile no schema
 or client code. Startup uses static data only. Each request owns its application
 and pg pool (maximum two connections); AsyncLocalStorage separates concurrent
 requests and `waitUntil` closes pools. Hyperdrive provides the durable origin pool.
@@ -108,7 +110,7 @@ For database tools, select production in Neon's Connect dialog and store the
 credential locally. Do not paste session/CSRF/credential rows into chat or put
 owner credentials in frontend/Worker variables.
 
-## Verification and remaining scope
+## Discord foundation release history — 2026-10-09
 
 Worker version `bf8dac67-8370-4bb4-a4b4-0b616cf5163d` and Pages release
 `41c7cb25` were published on 2026-10-09. Public health/readiness/providers return
@@ -133,55 +135,88 @@ audit reports zero known advisories; all six workerd/PostgreSQL cases passed
 again. This changes deployment/test tooling, with no application source change
 or production secret rotation.
 
-In this deployed release, Minecraft/MCP and host enrollment are unavailable and
-frontend server views are samples. In source, lifecycle/MCP/connector and API
-dashboard are now implemented and tested locally. Operations/approvals and
-credential renewal/rotation remain follow-up work; billing is deferred. Expired
-sessions are rejected; scheduled retention, backup restore drills, sanitized
-monitoring and global abuse controls are follow-up operational work.
+That foundation release did not include live Minecraft/MCP or host enrollment.
+The read-only rollout below supersedes that limitation. Operations/approvals,
+credential renewal/rotation, scheduled retention, sanitized monitoring and global
+abuse controls remain follow-up work; billing is deferred.
 
-## Unpublished read-only MCP candidate — 2026-10-10
+## Read-only MCP rollout — 2026-10-10
 
-The candidate is concrete and locally verified; it has not changed production.
-See [LIVE_WORKSPACE.md](LIVE_WORKSPACE.md) for frontend and connector evidence.
-Source keeps `MCP_ENABLED=false` and has no production `OAUTH_KV` binding.
-Production changes require a corresponding user request under the root AGENTS.md.
+The user explicitly requested this rollout. Source milestone `c44c48b` added
+the live workspace and downloadable connector. Production now has migrations
+001–004, reviewed runtime privileges, `MCP_ENABLED=true` and dedicated KV
+`sune-agent-oauth` bound as `OAUTH_KV`. Existing Discord/session/cursor keys were
+preserved; development database `users` and Neon Auth were untouched. No fixtures,
+administrative commands, billing or paid-plan upgrade were introduced.
 
-After that authorization, use this order:
+| Resource | Recorded deployment |
+| --- | --- |
+| Worker before rollout | `bf8dac67-8370-4bb4-a4b4-0b616cf5163d` |
+| Pages before rollout | `c548349e-0f65-4930-b16c-ec69a8269f2c` |
+| Initial read-only Worker | `6047f298-6c4f-4c7f-892b-e8871d18869f` |
+| Current Worker, browser OAuth fix | `730cbcdb-aaf7-411d-90ea-2216fafc8699` |
+| Read-only Pages | `a77d72fa.sune-web.pages.dev` (canonical origin unchanged) |
 
-1. Confirm the existing Cloudflare account/project/Worker and Neon
-   `sune_production` targets. Verify a recoverable database backup/restore point
-   and record the current Worker/Pages release before mutations. Do not seed
-   fixtures or change the development database.
-2. Build the pinned source, then run `node dist/scripts/production-database.js`
-   to apply immutable migrations 002–004 and the reviewed runtime grants.
-   Verify migration checksums and runtime privileges without exposing private
-   rows. These migrations add fields/tables compatible with the old release;
-   do not edit them or drop customer data as a rollback.
-3. Reuse a dedicated OAuth KV namespace if one exists for this application;
-   otherwise create `sune-agent-oauth` with `wrangler kv namespace create`.
-   Add its returned ID as the `OAUTH_KV` binding in `kv_namespaces`, and enable
-   `vars.MCP_ENABLED="true"`. Keep preview environments isolated. Existing
-   Discord/session/cursor keys persist; KV holds OAuth material and is never
-   copied to frontend assets. Check account KV permissions and capacity first;
-   a paid upgrade is not implicitly authorized.
-4. Deploy `sune-api` with its existing private service binding, Hyperdrive TLS
-   and secrets. Smoke-test Discord, session, health and MCP discovery before
-   publishing Pages. A ready instance needs real connector data, not a seed.
-5. Build the standalone connector and a fresh Pages bundle. Verify OAuth and
-   discovery route coverage, bundle SHA256, absence of private files, and the
-   exact preserved playlist contents. Upload Pages only after the backend is
-   healthy. Git pushes alone do not publish this project.
-6. With the user/operator, enroll the authorized local Minecraft test host,
-   check/register it and activate one scoped instance. Add its endpoint to
-   Antigravity CLI 1.3.3 and let the user complete Sune OAuth consent. Verify
-   status/players, dashboard agreement and revoke denial without reading or
-   recording the client's token store. Keep client compatibility marked
-   unverified until this succeeds; do not weaken OAuth to make a test pass.
+Before migrations, a one-time foundation snapshot captured 16 tables/6 rows in
+a read-only consistent transaction. The saved artifact was reread and restored
+into isolated loopback PostgreSQL; exact row JSON was compared. Private files
+and verification proof stay under `backend/.local/backups` with Windows ACLs,
+outside Git/Pages. `scripts/backup-foundation-production.mjs` refuses any schema
+history beyond 001 and is not a general current-database backup command. This
+checks recovery of foundation application data, not all Neon roles/infrastructure,
+continuous/offsite backup or restoration of later customer data.
 
-Stop promotion on a failed check. To contain a problem, disable MCP and restore
-the prior Worker/Pages releases while preserving database additions and private
-keys; separately revoke any affected connector/grants if needed. Do not claim a
-production read-only MVP until the real client flow succeeds. This rollout does
-not add administrative commands, payments, renewal, load testing or restore
-drills; those remain explicit later milestones.
+Migration checksums and runtime grants were verified through the restricted
+connection. Direct database setup negotiated verified TLS 1.3 and
+SCRAM-SHA-256-PLUS. Hyperdrive keeps caching disabled and TLS verify-full.
+The current upload is 4093.28 KiB raw / 716.49 KiB gzip; measured Worker startup
+is 80 ms. These observations do not establish sustained production capacity.
+
+Pages packaging included 137 files and the unchanged playlist/art assets, with
+OAuth/discovery routes and no private configuration. Six published asset hashes
+matched source. Public health/readiness/providers returned 200, anonymous session
+and MCP returned 401, discovery returned 200 JSON, preview API returned 403, and
+audio range returned 206. Ten anonymous production Chrome layout cases passed
+(desktop EN/light and phone VI/dark, five routes), with no JavaScript error,
+overflow or accidental sample fallback. This is not authenticated browser QA.
+
+The user saved a short-lived enrollment code locally, then checked/registered
+the connector and confirmed a ready instance. The published standalone artifact
+(SHA256 `6cd7eba0b2a857d1cbcb9e5d1cfdaf3d2548b7bfc88b81cf9316a151b58b5185`)
+enrolled and uploaded actual loopback RCON observations over production HTTPS.
+It observed zero players. Minecraft and connector are bounded test processes on
+Windows; stopping them makes observations stale. This is independent of PikaMC.
+
+### Browser OAuth correction
+
+Antigravity CLI 1.3.3 was given an instance endpoint without static bearer headers.
+The user reported `csrf_rejected` during Authenticate. A Chrome/workerd regression
+reproduced the cause: `Referrer-Policy: no-referrer` makes native HTML form POSTs
+send `Origin:null`. Consent HTML now uses `same-origin`; redirects, errors,
+discovery and token/MCP responses retain `no-referrer`. Exact Origin and session
+CSRF remain required, including rejection of missing/null/foreign Origin even
+with the correct token. CSP permits only Sune and the validated callback origin;
+Chrome otherwise blocks the post-consent redirect with `form-action 'self'`.
+
+The final suite passed 13 workerd/PostgreSQL cases, including Chrome form submission
+to a real loopback callback, absence of a cross-origin Referer, PKCE exchange and
+MCP read. One real-Minecraft test was skipped in that run because the separate
+production connector test already owned its ports; the preceding milestone ran
+that test successfully. Earlier Node suite: 72 passing cases. Post-deploy public
+health/session/discovery/anonymous-consent checks passed again. Real Antigravity
+consent/read/revoke confirmation is still pending; the software test is separate.
+
+To rerun the Chrome case, set `SUNE_PLAYWRIGHT_MODULE` to an installed Playwright
+ES module file URL, with Chrome installed, then run `npm run worker:test`. Without
+that environment variable the browser case is explicitly skipped. Tests use
+disposable local sessions/database; never supply actual browser cookies or read
+the client's OAuth token store.
+
+### Containment and remaining scope
+
+To contain a problem, disable MCP and restore the recorded Worker/Pages releases
+while preserving migrations and private keys; revoke affected connector/grants
+if needed. Do not drop customer data or restore an old snapshot over production
+as a routine rollback. Client read/revoke, renewal/rotation, scheduled retention,
+sanitized monitoring, a broader backup plan, multi-host integration and load tests
+remain. This release has no administrative execution or payments.

@@ -1,12 +1,12 @@
 # Sune backend — thiết kế và trạng thái triển khai
 
-Ngày cập nhật: 2026-10-10. Backend đã chạy **production Workers + Hyperdrive + Neon PostgreSQL**, cung cấp session và API theo workspace. Frontend có đăng nhập Discord trực tiếp; người dùng đã xác nhận consent, đăng xuất và đăng nhập lại thật trên website public. 53 tests Node và 6 tests workerd đạt. Sune là SaaS cung cấp MCP Server cho các host Minecraft; live MCP/Minecraft vẫn là phần tiếp theo.
+Ngày cập nhật: 2026-10-10. Backend **production Workers + Hyperdrive + Neon PostgreSQL** đã có session, API theo workspace, lifecycle, OAuth/MCP chỉ đọc và connector enrollment/report. Frontend dùng API, mẫu chỉ ở explicit demo. Người dùng đã xác nhận Discord login/logout và instance ready sau enrollment Minecraft thử; Antigravity CLI consent/call đang kiểm chứng. Mốc connector đạt 72 Node và 13 workerd tests; xem [bằng chứng rollout](PRODUCTION_DEPLOYMENT.md) cho bản production và bản sửa CSRF.
 
 - [Trạng thái triển khai](IMPLEMENTATION_STATUS.md): route thực, cách kiểm chứng, giới hạn và đầu vào còn cần.
-- [API vòng đời kết nối](CONNECTION_LIFECYCLE.md): phần mới đã xây, kiểm thử local; draft/check/register/server/instance, chưa deploy hoặc kết nối Minecraft thật.
-- [Agent OAuth/MCP](AGENT_OAUTH_MCP.md): gateway chỉ đọc, consent/PKCE, replay guards và quản lý grants; đã kiểm thử local, chưa deploy.
-- [Connector chỉ đọc](CONNECTOR_PROTOCOL.md): enrollment/report, RCON private và cách chạy lại kiểm thử Minecraft thật trên Windows; 72 Node và 13 workerd tests đạt, chưa deploy cloud.
-- [Workspace/API và phân phối connector](LIVE_WORKSPACE.md): source frontend nối API, explicit demo, 56 Chrome layout cases và file Node độc lập đã thử Minecraft thật; chưa publish hoặc xác minh Antigravity CLI.
+- [API vòng đời kết nối](CONNECTION_LIFECYCLE.md): draft/check/register/server/instance đã deploy và dùng với host thử.
+- [Agent OAuth/MCP](AGENT_OAUTH_MCP.md): gateway chỉ đọc, consent/PKCE, replay guards và quản lý grants đã deploy; client thật đang kiểm chứng.
+- [Connector chỉ đọc](CONNECTOR_PROTOCOL.md): enrollment/report, RCON private, artifact public và kiểm thử Minecraft thật trên Windows.
+- [Workspace/API và phân phối connector](LIVE_WORKSPACE.md): frontend API đã publish, explicit demo, 56 Chrome layout cases và artifact đã gửi report thật qua HTTPS.
 - [Lộ trình hoàn thành MCP](MCP_DELIVERY_PLAN.md): sáu mốc từ connection APIs tới connector/MCP MVP và SaaS; client đầu tiên Antigravity, không phụ thuộc quyền quản lý PikaMC.
 - [Chạy backend](../../backend/README.md), [OpenAPI 3.1 thực](../../backend/openapi.json), [kiến thức cho người mới](../../knowledge.md).
 - [Workers + PostgreSQL](WORKERS_POSTGRES_PLAN.md): kiến trúc đã chọn, database Neon đề xuất, cách tạo và vào xem dữ liệu.

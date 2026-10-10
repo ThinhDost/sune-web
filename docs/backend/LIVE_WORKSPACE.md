@@ -1,6 +1,6 @@
 # Dashboard dùng API thật — 2026-10-10
 
-Đã xây trong source và kiểm thử local; chưa publish frontend/backend mới. Đây là phần UI của mốc 4; **chưa khẳng định MVP đã hoàn tất** vì Antigravity CLI chưa consent/call endpoint cloud. Migrations 002–004/OAuth KV và rollout cần được thực hiện trước khi cung cấp luồng mới trên web public.
+Đã publish frontend/backend sau khi người dùng yêu cầu triển khai bản MCP chỉ đọc. Migrations 001–004 và OAuth KV đã cấu hình production; người dùng enroll/check/register host thử và xác nhận instance ready. Đây là phần UI của mốc 4; **chưa khẳng định MVP đã hoàn tất** vì Antigravity CLI consent/call endpoint cloud đang kiểm chứng. Xem [bằng chứng rollout](PRODUCTION_DEPLOYMENT.md).
 
 ## Luồng và nguồn dữ liệu
 
