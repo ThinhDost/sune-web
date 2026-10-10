@@ -52,7 +52,7 @@ Nguồn: [MCP authorization](https://modelcontextprotocol.io/specification/2026-
 
 ## Mốc 3 — connector và một Minecraft server thử nghiệm thật
 
-**Trạng thái:** Node connector/enrollment/report đã xây, hợp đồng ở [CONNECTOR_PROTOCOL.md](CONNECTOR_PROTOCOL.md). Đã kiểm chứng Minecraft Java 1.21.11 thật trên Windows qua RCON → binary connector → workerd/PostgreSQL → MCP; 72 Node và 13 workerd tests đạt. Server thử có 0 người chơi và được dừng sau test. Credential renewal/rotation còn ở mốc 6; PikaMC adapter chưa xây. Không deploy cloud trong mốc này.
+**Trạng thái:** Node connector/enrollment/report đã xây, hợp đồng ở [CONNECTOR_PROTOCOL.md](CONNECTOR_PROTOCOL.md). Đã kiểm chứng Minecraft Java 1.21.11 thật trên Windows qua RCON → binary connector → workerd/PostgreSQL → MCP; mốc này đạt 72 Node và 13 workerd tests. Server thử có 0 người chơi và được dừng sau test. Renewal/rotation đã được bổ sung trong source ở bước vận hành dưới đây, chưa rollout; PikaMC adapter chưa xây. Không deploy cloud trong mốc này.
 
 Ưu tiên connector do Sune kiểm soát để triển khai nhánh khách hàng chưa có MCP. Thiết kế package Node/TypeScript chạy dưới tài khoản hạn chế cạnh Minecraft, trước hết trong môi trường phát triển do dự án kiểm soát. Package/runtime này còn là đề xuất; không mặc định mọi panel cho cài Node hoặc chạy tiến trình. Plugin Minecraft/panel adapter sẽ là các lựa chọn sau khi có target cụ thể.
 
@@ -83,6 +83,8 @@ Chỉ bật một số write tools được adapter hỗ trợ và đã kiểm t
 **Hoàn tất khi:** duplicate approval/job không gây thực thi lặp ở các tình huống đã xác minh; thay quyền/binding/policy trước dispatch bị chặn; crash/timeout được reconcile hoặc giữ unknown trung thực; outcome và người/client yêu cầu truy vết được. Thử write trên test server trước khi bật cho host thật.
 
 ## Mốc 6 — vận hành và phát hành SaaS
+
+**Đã xây trước mốc write:** [connector credential rotation và phục hồi](CONNECTOR_ROTATION.md), migration 005; source có auto-renew, pending-intent recovery, machine audit, clock/lock guards và bounded backoff. Chưa deploy. Retention, restore, monitoring, nhiều host thật và global limits vẫn chưa hoàn tất.
 
 Hoàn thiện tenant/instance rate/concurrency limits, usage ledger, secret rotation, session/grant retention, monitoring đã lọc dữ liệu và diễn tập restore database. Chứng minh hai host độc lập không chia sẻ credential/scope. Global commercial quota không đồng nghĩa per-location IP rate limit hiện có.
 

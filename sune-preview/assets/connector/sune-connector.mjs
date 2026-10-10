@@ -1,8 +1,11 @@
 // scripts/connector.ts
-import { readFile, writeFile, rename, mkdir, open, unlink } from "node:fs/promises";
+import { resolve } from "node:path";
+
+// src/connector-client.ts
+import { readFile, rename, open, unlink, realpath, stat } from "node:fs/promises";
 import { setTimeout as pause } from "node:timers/promises";
-import { resolve, dirname } from "node:path";
-import { randomUUID } from "node:crypto";
+import { dirname } from "node:path";
+import { randomUUID, randomBytes } from "node:crypto";
 
 // src/rcon-reader.ts
 import { createConnection, isIP } from "node:net";
@@ -74,25 +77,66 @@ async function readRconPlayers(options) {
   });
 }
 
-// scripts/connector.ts
-var file = resolve(process.argv[2] ?? ".local/connector/settings.json");
-var once = process.argv[3] === "--once";
-if (process.argv.length > 4 || process.argv[3] && !once) throw new Error("CONNECTOR_ARGUMENT_INVALID");
-async function save(settings) {
-  await mkdir(dirname(file), { recursive: true });
-  await writeFile(file + ".tmp", JSON.stringify(settings, null, 2) + "\n", { mode: 384 });
-  await rename(file + ".tmp", file);
+// src/connector-client.ts
+var secret = /^[A-Za-z0-9_-]{43}$/;
+var uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+var failure = (code) => new Error(code);
+var DeliveryError = class extends Error {
+  constructor(status, retryAfter = 0) {
+    super(status === 401 ? "CREDENTIAL_REJECTED" : status === 409 ? "CONNECTOR_CONFLICT" : status === 429 ? "SUNE_RATE_LIMITED" : "SUNE_REQUEST_REJECTED");
+    this.status = status;
+    this.retryAfter = retryAfter;
+  }
+  status;
+  retryAfter;
+  get transient() {
+    return this.status === 408 || this.status === 429 || this.status >= 500;
+  }
+};
+function retryDelay(failures, retryAfter = 0, random = Math.random) {
+  const ceiling = Math.min(12e4, 1e4 * 2 ** Math.min(Math.max(failures - 1, 0), 4));
+  return Math.max(Math.floor(ceiling * (0.5 + random() * 0.5)), Math.min(12e4, Math.max(0, retryAfter)));
 }
-async function post(origin, path, body, credential) {
-  const response = await fetch(origin + path, { method: "POST", redirect: "error", signal: AbortSignal.timeout(8e3), headers: { "content-type": "application/json", ...credential ? { authorization: "Bearer " + credential } : {} }, body: JSON.stringify(body) });
+async function save(file, settings) {
+  const temporary = file + "." + randomUUID() + ".tmp", handle = await open(temporary, "wx", 384);
+  try {
+    await handle.writeFile(JSON.stringify(settings, null, 2) + "\n");
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+  try {
+    await rename(temporary, file);
+  } finally {
+    await unlink(temporary).catch(() => {
+    });
+  }
+  if (process.platform !== "win32") {
+    const directory = await open(dirname(file), "r");
+    try {
+      await directory.sync();
+    } finally {
+      await directory.close();
+    }
+  }
+}
+async function request(origin, path, signal, credential, body) {
+  const response = await fetch(origin + path, {
+    method: body === void 0 ? "GET" : "POST",
+    redirect: "error",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(8e3)]),
+    headers: { ...body === void 0 ? {} : { "content-type": "application/json" }, ...credential ? { authorization: "Bearer " + credential } : {} },
+    ...body === void 0 ? {} : { body: JSON.stringify(body) }
+  });
   if (!response.ok) {
+    const header = response.headers.get("retry-after"), seconds = header && /^\d{1,6}$/.test(header) ? Number(header) : 0;
     await response.body?.cancel();
-    throw new Error(response.status === 401 ? "CREDENTIAL_REJECTED" : response.status === 409 ? "REPORT_OR_ENROLLMENT_CONFLICT" : "SUNE_REQUEST_FAILED");
+    throw new DeliveryError(response.status, seconds * 1e3);
   }
   if (response.status === 204) return void 0;
   if (!response.body || Number(response.headers.get("content-length")) > 16384) {
     await response.body?.cancel();
-    throw new Error("SUNE_RESPONSE_INVALID");
+    throw failure("SUNE_RESPONSE_INVALID");
   }
   const reader = response.body.getReader(), chunks = [];
   let size = 0;
@@ -101,7 +145,7 @@ async function post(origin, path, body, credential) {
       const part = await reader.read();
       if (part.done) break;
       size += part.value.byteLength;
-      if (size > 16384) throw new Error("SUNE_RESPONSE_INVALID");
+      if (size > 16384) throw failure("SUNE_RESPONSE_INVALID");
       chunks.push(part.value);
     }
   } finally {
@@ -109,70 +153,172 @@ async function post(origin, path, body, credential) {
     });
     reader.releaseLock();
   }
-  return JSON.parse(Buffer.concat(chunks, size).toString("utf8")).data;
+  try {
+    return JSON.parse(Buffer.concat(chunks, size).toString("utf8")).data;
+  } catch {
+    throw failure("SUNE_RESPONSE_INVALID");
+  }
 }
-async function main() {
-  const settings = JSON.parse(await readFile(file, "utf8")), url = new URL(settings.origin);
-  if (url.username || url.password || url.pathname !== "/" || url.search || url.hash || url.protocol !== "https:" && !(process.env.SUNE_CONNECTOR_LOCAL_TEST === "true" && url.protocol === "http:" && ["127.0.0.1", "[::1]"].includes(url.hostname))) throw new Error("SUNE_ORIGIN_INVALID");
-  settings.origin = url.origin;
-  if (!settings.deploymentId) {
-    settings.deploymentId = randomUUID();
-    await save(settings);
-  }
-  if (!settings.credential) {
-    if (!settings.enrollmentCode) throw new Error("ENROLLMENT_CODE_REQUIRED");
-    const enrollment = await post(settings.origin, "/api/v1/connectors/enroll", { code: settings.enrollmentCode, deploymentId: settings.deploymentId });
-    settings.connectorId = enrollment.connectorId;
-    settings.credential = enrollment.credential;
-    settings.sequence = "0";
-    delete settings.enrollmentCode;
-    await save(settings);
-  }
-  const controller = new AbortController();
-  process.once("SIGINT", () => controller.abort());
-  process.once("SIGTERM", () => controller.abort());
-  while (!controller.signal.aborted) {
-    settings.sequence = (BigInt(settings.sequence ?? "0") + 1n).toString();
-    await save(settings);
-    const report = { version: 1, sequence: settings.sequence, deploymentId: settings.deploymentId, connectionState: "unreachable", observedAt: null, sample: null };
+function identity(value, settings) {
+  if (!value || typeof value !== "object") throw failure("SUNE_RESPONSE_INVALID");
+  const row = value;
+  if (!uuid.test(row.connectorId ?? "") || !uuid.test(row.connectionId ?? "") || row.deploymentId !== settings.deploymentId || row.pollSeconds !== 10 || !Number.isInteger(row.bindingVersion) || row.bindingVersion < 1 || !Number.isInteger(row.generation) || row.generation < 1 || typeof row.expiresAt !== "string" || !Number.isFinite(Date.parse(row.expiresAt)) || Date.parse(row.expiresAt) <= Date.now() || settings.connectorId && row.connectorId !== settings.connectorId || settings.connectionId && row.connectionId !== settings.connectionId || settings.bindingVersion && row.bindingVersion !== settings.bindingVersion || settings.generation && row.generation < settings.generation) throw failure("SUNE_RESPONSE_INVALID");
+  return row;
+}
+function metadata(settings, row) {
+  settings.connectorId = row.connectorId;
+  settings.connectionId = row.connectionId;
+  settings.bindingVersion = row.bindingVersion;
+  settings.generation = row.generation;
+  settings.expiresAt = row.expiresAt;
+}
+async function maintainCredential(file, settings, signal, refresh, forceRotate) {
+  const path = "/api/v1/connectors/" + settings.connectorId;
+  if (settings.pendingRotation) {
+    const pending = settings.pendingRotation;
+    let result;
     try {
-      report.sample = await readRconPlayers({ host: settings.rconHost, port: settings.rconPort, password: settings.rconPassword });
-      report.connectionState = "connected";
-      report.observedAt = (/* @__PURE__ */ new Date()).toISOString();
-    } catch {
-      console.log("Minecraft observation unavailable");
-    }
-    try {
-      await post(settings.origin, "/api/v1/connectors/" + settings.connectorId + "/reports", report, settings.credential);
+      result = identity(await request(settings.origin, path + "/identity", signal, pending.nextCredential), settings);
     } catch (error) {
-      const code = error instanceof Error ? error.message : "";
-      console.log(["CREDENTIAL_REJECTED", "REPORT_OR_ENROLLMENT_CONFLICT"].includes(code) ? code : "Observation delivery unavailable");
-      if (["CREDENTIAL_REJECTED", "REPORT_OR_ENROLLMENT_CONFLICT"].includes(code)) {
-        process.exitCode = 1;
-        break;
-      }
-      if (once) {
-        process.exitCode = 1;
-        break;
-      }
+      if (!(error instanceof DeliveryError) || error.status !== 401) throw error;
     }
-    if (once) break;
-    await pause(1e4, void 0, { signal: controller.signal }).catch(() => {
+    if (!result) {
+      identity(await request(settings.origin, path + "/identity", signal, settings.credential), settings);
+      result = identity(await request(settings.origin, path + "/credential-rotations", signal, settings.credential, { ...pending, deploymentId: settings.deploymentId }), settings);
+    }
+    metadata(settings, result);
+    settings.credential = pending.nextCredential;
+    delete settings.pendingRotation;
+    await save(file, settings);
+    return true;
+  }
+  if (refresh || !settings.expiresAt) {
+    metadata(settings, identity(await request(settings.origin, path + "/identity", signal, settings.credential), settings));
+    await save(file, settings);
+  }
+  if (forceRotate || Date.parse(settings.expiresAt) - Date.now() <= 864e5) {
+    settings.pendingRotation = { rotationId: randomUUID(), nextCredential: randomBytes(32).toString("base64url") };
+    await save(file, settings);
+    return maintainCredential(file, settings, signal, false, false);
+  }
+  return false;
+}
+async function load(file) {
+  if ((await stat(file)).size > 65536) throw failure("CONNECTOR_SETTINGS_INVALID");
+  const settings = JSON.parse(await readFile(file, "utf8"));
+  if (!settings || typeof settings !== "object" || typeof settings.origin !== "string" || typeof settings.rconHost !== "string" || !Number.isInteger(settings.rconPort) || settings.rconPort < 1 || settings.rconPort > 65535 || typeof settings.rconPassword !== "string" || !settings.rconPassword || settings.credential !== void 0 && !secret.test(settings.credential) || settings.connectorId !== void 0 && !uuid.test(settings.connectorId) || settings.enrollmentCode !== void 0 && !secret.test(settings.enrollmentCode) || settings.deploymentId !== void 0 && !uuid.test(settings.deploymentId) || settings.sequence !== void 0 && (!/^(0|[1-9][0-9]{0,18})$/.test(settings.sequence) || BigInt(settings.sequence) > 9223372036854775807n) || settings.pendingRotation !== void 0 && (!settings.credential || !settings.connectorId || !uuid.test(settings.pendingRotation?.rotationId ?? "") || !secret.test(settings.pendingRotation?.nextCredential ?? ""))) throw failure("CONNECTOR_SETTINGS_INVALID");
+  const url = new URL(settings.origin);
+  if (url.username || url.password || url.pathname !== "/" || url.search || url.hash || url.protocol !== "https:" && !(process.env.SUNE_CONNECTOR_LOCAL_TEST === "true" && url.protocol === "http:" && ["127.0.0.1", "[::1]"].includes(url.hostname))) throw failure("SUNE_ORIGIN_INVALID");
+  settings.origin = url.origin;
+  if (settings.credential && !settings.connectorId) throw failure("CONNECTOR_SETTINGS_INVALID");
+  if (settings.connectionId !== void 0 && !uuid.test(settings.connectionId) || settings.bindingVersion !== void 0 && (!Number.isInteger(settings.bindingVersion) || settings.bindingVersion < 1) || settings.generation !== void 0 && (!Number.isInteger(settings.generation) || settings.generation < 1) || settings.expiresAt !== void 0 && (typeof settings.expiresAt !== "string" || !Number.isFinite(Date.parse(settings.expiresAt)))) throw failure("CONNECTOR_SETTINGS_INVALID");
+  if (!settings.deploymentId) {
+    if (settings.credential) throw failure("CONNECTOR_SETTINGS_INVALID");
+    settings.deploymentId = randomUUID();
+    await save(file, settings);
+  }
+  return settings;
+}
+async function run(file, options) {
+  const settings = await load(file);
+  let failures = 0, refresh = true, forceRotate = options.rotate === true;
+  while (!options.signal.aborted) {
+    let delay = 1e4;
+    try {
+      if (!settings.credential) {
+        if (!settings.enrollmentCode) throw failure("ENROLLMENT_CODE_REQUIRED");
+        const value = await request(settings.origin, "/api/v1/connectors/enroll", options.signal, void 0, { code: settings.enrollmentCode, deploymentId: settings.deploymentId });
+        const row = identity(value, settings), credential = value.credential;
+        if (!credential || !secret.test(credential)) throw failure("SUNE_RESPONSE_INVALID");
+        metadata(settings, row);
+        settings.credential = credential;
+        settings.sequence = "0";
+        delete settings.enrollmentCode;
+        await save(file, settings);
+        refresh = false;
+      }
+      if (await maintainCredential(file, settings, options.signal, refresh, forceRotate)) forceRotate = false;
+      refresh = false;
+      const next = BigInt(settings.sequence ?? "0") + 1n;
+      if (next > 9223372036854775807n) throw failure("SEQUENCE_EXHAUSTED");
+      settings.sequence = next.toString();
+      await save(file, settings);
+      const report = { version: 1, sequence: settings.sequence, deploymentId: settings.deploymentId, connectionState: "unreachable", observedAt: null, sample: null };
+      try {
+        report.sample = await readRconPlayers({ host: settings.rconHost, port: settings.rconPort, password: settings.rconPassword });
+        report.connectionState = "connected";
+        report.observedAt = (/* @__PURE__ */ new Date()).toISOString();
+      } catch (error) {
+        if (error instanceof Error && error.message === "RCON_CONFIGURATION_INVALID") throw error;
+        console.log("Minecraft observation unavailable");
+      }
+      if (options.signal.aborted) break;
+      await request(settings.origin, "/api/v1/connectors/" + settings.connectorId + "/reports", options.signal, settings.credential, report);
+      failures = 0;
+    } catch (error) {
+      if (options.signal.aborted) break;
+      if (error instanceof DeliveryError && !error.transient) throw error;
+      if (!(error instanceof DeliveryError) && !(error instanceof TypeError) && !(error instanceof DOMException)) throw error;
+      console.log("Sune connection unavailable; retrying with bounded backoff");
+      if (options.once) throw failure("SUNE_DELIVERY_UNAVAILABLE");
+      delay = retryDelay(++failures, error instanceof DeliveryError ? error.retryAfter : 0);
+    }
+    if (options.once) break;
+    await pause(delay, void 0, { signal: options.signal }).catch(() => {
     });
   }
 }
-async function lockedMain() {
-  await mkdir(dirname(file), { recursive: true });
-  const lock = await open(file + ".lock", "wx", 384);
+async function recover(lockPath) {
+  const stored = await readFile(lockPath, "utf8");
+  const pid = /^\d+$/.test(stored) ? Number(stored) : JSON.parse(stored).pid;
+  if (!pid || !Number.isInteger(pid) || pid <= 0) throw failure("CONNECTOR_LOCK_INVALID");
   try {
-    await lock.writeFile(String(process.pid));
-    await main();
+    process.kill(pid, 0);
+    throw failure("CONNECTOR_LOCK_ACTIVE");
+  } catch (error) {
+    if (error.code !== "ESRCH") throw failure("CONNECTOR_LOCK_ACTIVE");
+  }
+  if (await readFile(lockPath, "utf8") !== stored) throw failure("CONNECTOR_LOCK_CHANGED");
+  await unlink(lockPath);
+}
+async function runLockedConnector(settingsPath, options) {
+  const file = await realpath(settingsPath), lockPath = file + ".lock";
+  if (options.recoverLock) {
+    const guard = await open(lockPath + ".recovery", "wx", 384);
+    try {
+      await guard.writeFile(String(process.pid));
+      try {
+        await recover(lockPath);
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+    } finally {
+      await guard.close();
+      await unlink(lockPath + ".recovery");
+    }
+  }
+  const lock = await open(lockPath, "wx", 384);
+  try {
+    await lock.writeFile(JSON.stringify({ pid: process.pid, nonce: randomUUID() }));
+    await lock.sync();
+    await run(file, options);
   } finally {
     await lock.close();
-    await unlink(file + ".lock");
+    await unlink(lockPath);
   }
 }
-lockedMain().catch(() => {
-  console.error("Connector could not start; check private settings, enrollment and process lock");
+
+// scripts/connector.ts
+var controller = new AbortController();
+process.once("SIGINT", () => controller.abort());
+process.once("SIGTERM", () => controller.abort());
+async function main() {
+  const flags = process.argv.slice(3);
+  if (flags.some((flag) => !["--once", "--rotate", "--recover-lock"].includes(flag)) || new Set(flags).size !== flags.length) throw new Error("CONNECTOR_ARGUMENT_INVALID");
+  await runLockedConnector(resolve(process.argv[2] ?? ".local/connector/settings.json"), { once: flags.includes("--once"), rotate: flags.includes("--rotate"), recoverLock: flags.includes("--recover-lock"), signal: controller.signal });
+}
+main().catch((error) => {
+  const code = error instanceof Error && /^(CONNECTOR_[A-Z_]+|CREDENTIAL_REJECTED|ENROLLMENT_CODE_REQUIRED|SUNE_[A-Z_]+|SEQUENCE_EXHAUSTED|RCON_CONFIGURATION_INVALID)$/.test(error.message) ? error.message : "CONNECTOR_START_FAILED";
+  console.error(code + "; check private settings, connection authorization and process lock");
   process.exitCode = 1;
 });

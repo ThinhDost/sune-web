@@ -370,3 +370,50 @@ Luồng đã xác nhận: Minecraft thử → RCON private → connector → HTT
 **Đăng nhập thành công chưa kiểm chứng thu hồi:** access token có thể còn thời hạn, nhưng admin phải có cách chặn các request mới ngay. Sune kiểm tra grant và membership trong PostgreSQL trên mỗi request/tool call, thay vì chỉ chờ token hết hạn. Kiểm thử phần mềm đã xác nhận; bạn cũng đã thu hồi Agent grant và xác nhận request Antigravity mới bị chặn/yêu cầu Authenticate lại. Dashboard sau đó vẫn cho bạn xem đúng server/0 người chơi/dữ liệu mới, phù hợp với hai loại quyền độc lập.
 
 **Thu hồi Agent khác thu hồi connector:** Agent mất quyền đọc, trong khi connector vẫn có thể gửi dữ liệu cho dashboard. Thu hồi connector chặn machine credential của host và khiến grant liên quan mất hiệu lực theo binding/state. Thu hồi không xóa dữ liệu đã trả cho Agent và không hủy ngược một response đang trên đường về. Để kiểm tra, cần request/tool call mới, tránh dùng câu trả lời đã lưu trong hội thoại.
+
+## 20. Gia hạn credential, luồng phục hồi và kiến trúc vận hành — 2026-10-10
+
+Phần này đã được xây trong source với migration 005; **chưa triển khai production**. Website public hiện vẫn ở bản MCP chỉ đọc với migrations 001–004. Git commit/push không tự cập nhật Worker, Pages hoặc Neon. Hợp đồng và cách tái hiện ở [CONNECTOR_ROTATION.md](docs/backend/CONNECTOR_ROTATION.md).
+
+**Tech stack tiếp tục dùng:** TypeScript để kiểm tra kiểu khi build; Node.js 24 chạy connector tại host và có API mạng/file; esbuild đóng gói thành một file `.mjs` chỉ import Node built-ins; Cloudflare Workers xử lý API ngắn; Hyperdrive nối Worker với Neon PostgreSQL. Fastify vẫn là runtime local và nguồn schema chung cho Worker. Không cần Docker, queue hoặc máy backend mới cho bước đổi credential này. Docker có thể hữu ích cho đóng gói vận hành sau, nhưng không phải điều kiện để Node chạy cạnh Minecraft.
+
+**Vì sao kiến trúc này:** host chủ động gửi HTTPS ra Sune nên không phải công khai RCON hoặc cấp SSH cho web. Worker không giữ tiến trình lâu dài; mọi Worker instance kiểm tra cùng credential/binding trong PostgreSQL. Giao dịch database đảm bảo đổi hash, expiry và nhật ký cùng thành công hoặc cùng thất bại. Đây là công việc ngắn, không có bước chạy lệnh Minecraft, nên row lock/giao dịch đủ để serialize một connector. Queue/outbox sẽ phù hợp cho các tác vụ quản trị ở bước sau, khi có thời gian chờ và kết quả thực thi cần theo dõi.
+
+```mermaid
+sequenceDiagram
+  participant C as Connector tại host
+  participant F as Settings riêng trên host
+  participant W as Sune Worker
+  participant D as PostgreSQL
+  C->>F: Lưu credential mới và rotationId đang chờ
+  C->>W: HTTPS POST rotation, bearer cũ
+  W->>D: Khóa binding/connector, kiểm tra thời hạn
+  W->>D: Transaction: hash mới, generation, expiry, receipt, machine event
+  D-->>W: Commit
+  W-->>C: Metadata, không trả secret mới
+  C->>F: Dùng credential mới, xóa trạng thái chờ
+  Note over C,W: Nếu mất phản hồi hoặc restart
+  C->>W: GET identity bằng credential mới đã lưu
+  W->>D: Kiểm tra credential/binding hiện hành
+  W-->>C: Metadata hợp lệ hoặc từ chối
+```
+
+**Credential là gì?** Nó là bằng chứng cho một connector được enroll; người cầm nó có thể báo dữ liệu cho connection đó. Nó khác cookie Discord của admin và token OAuth của Agent. Connector tạo credential mới từ 32 byte ngẫu nhiên. Database chỉ giữ hash SHA256 để so sánh, không có plaintext có thể lấy lại. Credential mới vẫn phải được lưu riêng tại host để gửi trong Authorization header. Hash không bảo vệ được file settings bị đọc trộm; HTTPS, ACL và quyền tài khoản host vẫn cần thiết.
+
+**Gia hạn khác mở rộng quyền:** mỗi lần đổi tạo generation mới và hạn 7 ngày; tự đổi khi còn không quá 24 giờ. Workspace, deployment, binding version và quyền Agent không đổi. Sequence báo cáo vẫn tăng qua các thế hệ credential. Bearer cũ mất quyền report ngay khi commit, nên không tồn tại khoảng cùng hai token được phép gửi dữ liệu. Nếu host đã hết hạn hoặc bị revoke, không tự gia hạn/tái enroll để vượt quyết định của admin.
+
+**Mất response không có nghĩa chưa thành công:** server có thể đã commit rồi mạng ngắt. Connector lưu ý định/secret mới trước khi gọi để có thể kiểm tra nó sau restart. Database giữ một receipt cho mỗi connector: bearer cũ được thử lại đúng ý định trong 10 phút và chỉ nhận metadata cũ, không kéo dài hạn. Nếu receipt đã hết thời hạn nhưng credential mới còn hợp lệ, GET identity vẫn xác minh được kết quả. Hai ý định khác nhau cùng dùng credential cũ chỉ có một ý định thành công. Nếu lỗi ghi machine event, transaction rollback cả thay đổi credential.
+
+**Nhật ký phải ghi đúng chủ thể:** đổi credential là hành động của machine, không tự gán cho admin đã enroll. `connector_credential_events` ghi connector, generation, expiry và thời điểm; không ghi token/password/request body. Runtime được INSERT nhưng không UPDATE/DELETE nhật ký. Do cần đổi hash, role `sune_runtime` được bổ sung quyền UPDATE đúng cột credential; nó vẫn không sửa connector tenant/deployment/state, audit người dùng hoặc tạo bảng. Giảm quyền SQL giúp hạn chế thiệt hại nếu code có lỗi, dù không thay thế kiểm tra quyền trong API.
+
+**Đồng hồ và giao dịch:** PostgreSQL `now()` giữ thời điểm bắt đầu giao dịch, còn `clock_timestamp()` đọc thời gian hiện tại. Nếu chờ khóa lâu, dùng now() có thể kiểm tra bằng thời gian cũ; dùng đồng hồ Worker lại có thể lệch database. Vì vậy kiểm tra expiry sau khi lấy khóa dùng clock_timestamp() của PostgreSQL. Bài test đã phát hiện lỗi ranh giới hết hạn giữa Windows/Node và database. Máy host vẫn nên có giờ đúng vì dùng giờ đó để quyết định khi nào renew và ghi observation. Xem [tài liệu PostgreSQL về thời gian](https://www.postgresql.org/docs/18/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT).
+
+**Backoff/jitter giúp gì?** Mạng lỗi mà mọi connector gọi lại liên tục sẽ gây thêm tải lúc Sune đang phục hồi. Khi timeout, 429 hoặc 5xx, thời gian chờ tăng và thêm độ ngẫu nhiên, tối đa 120 giây. 401/403/409 và lỗi schema dừng để operator xử lý; không thử mãi một credential bị thu hồi. Không thay dữ liệu mất kết nối bằng mẫu. Mỗi báo cáo mới lấy sample và sequence mới; trạng thái cũ vẫn stale/unavailable theo hợp đồng.
+
+**File và process crash:** ghi file tạm cùng thư mục → sync dữ liệu → rename giúp tránh settings bị ghi dở. [Node FileHandle.sync](https://nodejs.org/docs/latest-v24.x/api/fs.html#filehandlesync) đồng bộ dữ liệu file, nhưng không cam kết mọi filesystem/phần cứng chịu được mất điện. Lock file ngăn hai process dùng cùng settings; đường dẫn được canonicalize. `--recover-lock` chỉ xóa lock có PID đã chết, từ chối PID đang chạy/không xác minh được. Lock recovery cũng được serialize để hai process cứu hộ không xóa lock mới của nhau. Mode 0600 không thay thế Windows ACL; temp file sau crash cũng có thể chứa secret. Lock này không ngăn người sao chép settings chạy trên máy khác.
+
+**Rotation không chữa được host bị xâm nhập:** người đã lấy credential hiện hành có thể tự renew trước khi hết hạn. Khi nghi lộ, admin phải revoke connection, bảo vệ host/đổi RCON password rồi enroll một draft mới. Hết hạn quá 7 ngày cũng cần enroll lại; không có grace period để sống lại credential cũ. Initial enrollment vẫn trả credential một lần: nếu mất response trước khi lưu, cần draft/code mới. Luồng phục hồi mới xử lý đổi credential, không giải quyết mọi lỗi enrollment.
+
+**Phần còn lại:** typed operations/approval, dispatch/outbox và kết quả unknown khi mất liên lạc; global technical quotas, retention, monitoring đã lọc dữ liệu, backup/restore đầy đủ và nhiều host thật. Thu phí vẫn ngoài phạm vi. Triển khai migration 005/Worker/artifact mới chỉ khi có yêu cầu rollout tương ứng.
+
+**Bằng chứng phần mới:** 80/80 kiểm thử Node/PostgreSQL đạt; 13 ca workerd đạt, gồm Chrome consent thật với session thử. Ca Minecraft thật chạy riêng với file standalone mới 16,693 bytes: enroll, đọc list, upload, OAuth/MCP, đổi credential, Agent tiếp tục đọc bằng token cũ và revoke chặn cả machine/Agent. Một bài test SIGKILL đúng process connector ngay sau database commit, rồi phục hồi secret đã lưu và lock của PID chết sau khi receipt hết hạn; không in token/password. Minecraft vẫn có 0 người chơi, được dừng sau test. Package Pages 137 files không chứa settings/database files; không publish hoặc sửa database production. Chưa chứng minh cloud rotation, multi-host, tải hoặc khả năng chịu mất điện. Một fixture freshness được đặt bằng API clock lùi 1 giây để tránh test lệch đồng hồ; quy tắc freshness production giữ nguyên.

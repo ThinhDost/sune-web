@@ -225,3 +225,15 @@ if needed. Do not drop customer data or restore an old snapshot over production
 as a routine rollback. Renewal/rotation, scheduled retention,
 sanitized monitoring, a broader backup plan, multi-host integration and load tests
 remain. This release has no administrative execution or payments.
+
+### Source successor: connector rotation, not rolled out
+
+Migration 005, scoped runtime grants, identity/rotation routes and the renewed
+standalone connector are now implemented and locally verified. See
+[the rotation contract and rollout order](CONNECTOR_ROTATION.md). Production
+recorded above remains migrations 001–004 and the 8,343-byte connector release.
+The 16,693-byte source candidate requires database/grants and Worker updates
+before Pages publishes it. No production migration, secret upload or deployment
+was performed for this source milestone. Foundation-only backup tooling cannot
+back up the current schema; prepare and restore-test a current backup before
+any requested migration 005 rollout.

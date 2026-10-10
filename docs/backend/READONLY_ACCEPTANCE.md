@@ -26,4 +26,4 @@ Worker bản sửa: `730cbcdb-aaf7-411d-90ea-2216fafc8699`; Pages `a77d72fa`, or
 
 Server/connector Windows là tiến trình thử có thời hạn, không hosting 24/7. Sau khi dừng, observation phải chuyển thành dữ liệu cũ/unavailable; grant thử đã thu hồi nên CLI cần consent mới để dùng lại. World/settings được giữ trong thư mục private ignored `.local`, không xuất bản credential.
 
-Chưa kiểm chứng player join, nhiều host thật, sustained load, physical devices hoặc Safari/Firefox. Typed operations/approvals, credential renewal/rotation, retention, sanitized monitoring và backup/restore rộng hơn còn ở mốc 5–6. Existing-MCP PikaMC adapter chưa triển khai. Thu phí tiếp tục ngoài phạm vi; bản này không có lệnh quản trị.
+Chưa kiểm chứng player join, nhiều host thật, sustained load, physical devices hoặc Safari/Firefox. Bản production ở đây chưa có renewal/rotation; [source tiếp theo đã xây và kiểm chứng](CONNECTOR_ROTATION.md), nhưng chưa rollout. Typed operations/approvals, retention, sanitized monitoring và backup/restore rộng hơn còn ở mốc 5–6. Existing-MCP PikaMC adapter chưa triển khai. Thu phí tiếp tục ngoài phạm vi; bản này không có lệnh quản trị.

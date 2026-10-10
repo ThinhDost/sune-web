@@ -103,9 +103,9 @@ async function connectorMcpRoundtrip(sample,rconSettings){
   const issued=await write(path+'/enrollments',{},1);assert.equal(issued.status,201,await issued.clone().text());const code=(await issued.json()).data.code,deploymentId=randomUUID();
   let credential,relay,settingsFile;
   const send=sequence=>fetchWorker('/api/v1/connectors/'+credential.connectorId+'/reports',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+credential.credential},body:JSON.stringify({version:1,sequence,deploymentId,connectionState:'connected',observedAt:new Date().toISOString(),sample})});
-  async function runDriver(expectedExit=0){
+  async function runDriver(expectedExit=0,flags=[]){
     const entry=process.env.SUNE_CONNECTOR_RELEASE_TEST==='true'?'../sune-preview/assets/connector/sune-connector.mjs':'dist/scripts/connector.js';
-    const child=spawn(process.execPath,[entry,settingsFile,'--once'],{env:{...process.env,SUNE_CONNECTOR_LOCAL_TEST:'true'},stdio:['ignore','pipe','pipe'],windowsHide:true});
+    const child=spawn(process.execPath,[entry,settingsFile,'--once',...flags],{env:{...process.env,SUNE_CONNECTOR_LOCAL_TEST:'true'},stdio:['ignore','pipe','pipe'],windowsHide:true});
     let output='';for(const stream of [child.stdout,child.stderr])stream.on('data',chunk=>{output=(output+chunk.toString()).slice(-16384);});
     const timer=setTimeout(()=>child.kill(),15000);
     try{const exit=await new Promise((done,reject)=>{child.once('error',reject);child.once('exit',done);});assert.equal(exit,expectedExit,'Private connector process exit status');}finally{clearTimeout(timer);if(child.exitCode===null)child.kill();}
@@ -118,9 +118,9 @@ async function connectorMcpRoundtrip(sample,rconSettings){
     // A loopback-only test relay feeds canonical requests to the real workerd
     // bundle. It is not a production HTTP gateway or a TLS deployment.
     relay=createHttpServer(async(req,res)=>{try{
-      if(req.method!=='POST' || !/^\/api\/v1\/connectors\/(enroll|[a-f0-9-]+\/reports)$/.test(req.url??'')){res.writeHead(404).end();return;}
+      if(!['GET','POST'].includes(req.method) || !/^\/api\/v1\/connectors\/(enroll|[a-f0-9-]+\/(reports|identity|credential-rotations))$/.test(req.url??'')){res.writeHead(404).end();return;}
       let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>16384){res.writeHead(413).end();return;}chunks.push(chunk);}
-      const response=await fetchWorker(req.url,{method:'POST',body:Buffer.concat(chunks),headers:{'content-type':'application/json',...(req.headers.authorization?{authorization:req.headers.authorization}:{})}});
+      const response=await fetchWorker(req.url,{method:req.method,...(req.method==='GET'?{}:{body:Buffer.concat(chunks)}),headers:{'content-type':'application/json',...(req.headers.authorization?{authorization:req.headers.authorization}:{})}});
       res.writeHead(response.status,{'content-type':'application/json'});res.end(Buffer.from(await response.arrayBuffer()));
     }catch{res.writeHead(503).end();}});await new Promise(done=>relay.listen(0,'127.0.0.1',done));
     settingsFile=join(await mkdtemp('.local/minecraft-test/connector-run-'),'settings.json');
@@ -139,8 +139,20 @@ async function connectorMcpRoundtrip(sample,rconSettings){
   const status=await rpc(f,tokens.access_token,'tools/call',{name:'get_server_status',arguments:{}});assert.equal(status.status,200,await status.clone().text());const snapshot=JSON.parse((await status.json()).result.content[0].text);
   assert.equal(snapshot.metrics.playersOnline,sample.playersOnline);assert.equal(snapshot.source.adapterVersion,'sune-rcon/1');assert.equal(snapshot.freshness.state,'fresh');assert.equal(snapshot.metrics.memoryUsedBytes,null);
   const players=JSON.parse((await (await rpc(f,tokens.access_token,'tools/call',{name:'get_online_players',arguments:{}})).json()).result.content[0].text);assert.deepEqual(players.items.map(p=>p.name),sample.players);
+  const oldCredential=credential.credential;
+  if(rconSettings)credential=await runDriver(0,['--rotate']);
+  else {
+    const nextCredential=randomBytes(32).toString('base64url');
+    const rotated=await fetchWorker('/api/v1/connectors/'+credential.connectorId+'/credential-rotations',{method:'POST',headers:{authorization:'Bearer '+credential.credential,'content-type':'application/json'},body:JSON.stringify({deploymentId,rotationId:randomUUID(),nextCredential})});
+    assert.equal(rotated.status,200,await rotated.clone().text());credential={...credential,...(await rotated.json()).data,credential:nextCredential};assert.equal((await send('3')).status,204);
+  }
+  assert.equal(credential.generation,2);
+  const identity=await fetchWorker('/api/v1/connectors/'+credential.connectorId+'/identity',{headers:{authorization:'Bearer '+credential.credential}});assert.equal(identity.status,200);assert.equal((await identity.json()).data.generation,2);
+  assert.equal((await fetchWorker('/api/v1/connectors/'+credential.connectorId+'/identity',{headers:{authorization:'Bearer '+oldCredential}})).status,401);
+  // A machine rotation does not change the binding or revoke the Agent grant.
+  const afterRotation=await rpc(f,tokens.access_token,'tools/call',{name:'get_server_status',arguments:{}});assert.equal(afterRotation.status,200);assert.equal(JSON.parse((await afterRotation.json()).result.content[0].text).freshness.state,'fresh');
   const connection=(await (await fetchWorker(path,{headers:{cookie:a.cookie}})).json()).data;
-  const revoked=await write(path+'/revoke',{},connection.revision);assert.equal(revoked.status,200,await revoked.clone().text());assert.equal((await send('3')).status,401);assert.equal((await rpc(f,tokens.access_token,'tools/list')).status,401);
+  const revoked=await write(path+'/revoke',{},connection.revision);assert.equal(revoked.status,200,await revoked.clone().text());assert.equal((await send('4')).status,401);assert.equal((await rpc(f,tokens.access_token,'tools/list')).status,401);
   if(rconSettings)await runDriver(1);
   }finally{if(relay)await new Promise(done=>relay.close(done));}
 }

@@ -1,0 +1,147 @@
+import { readFile,rename,open,unlink,realpath,stat } from 'node:fs/promises';
+import { setTimeout as pause } from 'node:timers/promises';
+import { dirname } from 'node:path';
+import { randomUUID,randomBytes } from 'node:crypto';
+import { readRconPlayers } from './rcon-reader.js';
+import type { ConnectorReport } from './connector.js';
+
+type Identity={connectorId:string;connectionId:string;deploymentId:string;bindingVersion:number;generation:number;expiresAt:string;pollSeconds:10};
+export type ConnectorSettings={origin:string;rconHost:string;rconPort:number;rconPassword:string;enrollmentCode?:string;
+  connectorId?:string;credential?:string;deploymentId?:string;sequence?:string;connectionId?:string;bindingVersion?:number;generation?:number;expiresAt?:string;
+  pendingRotation?:{rotationId:string;nextCredential:string}};
+type Options={once?:boolean;rotate?:boolean;recoverLock?:boolean;signal:AbortSignal};
+const secret=/^[A-Za-z0-9_-]{43}$/,uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const failure=(code:string)=>new Error(code);
+class DeliveryError extends Error {
+  constructor(readonly status:number,readonly retryAfter=0){super(status===401?'CREDENTIAL_REJECTED':status===409?'CONNECTOR_CONFLICT':status===429?'SUNE_RATE_LIMITED':'SUNE_REQUEST_REJECTED');}
+  get transient(){return this.status===408 || this.status===429 || this.status>=500;}
+}
+export function retryDelay(failures:number,retryAfter=0,random=Math.random) {
+  const ceiling=Math.min(120000,10000*2**Math.min(Math.max(failures-1,0),4));
+  return Math.max(Math.floor(ceiling*(0.5+random()*0.5)),Math.min(120000,Math.max(0,retryAfter)));
+}
+// Persist the pending secret before mutation. fsync + same-directory rename
+// protects process-crash recovery. Windows file security comes from ACLs.
+async function save(file:string,settings:ConnectorSettings) {
+  const temporary=file+'.'+randomUUID()+'.tmp',handle=await open(temporary,'wx',0o600);
+  try{await handle.writeFile(JSON.stringify(settings,null,2)+'\n');await handle.sync();}finally{await handle.close();}
+  try{await rename(temporary,file);}finally{await unlink(temporary).catch(()=>{});}
+  if(process.platform!=='win32') {const directory=await open(dirname(file),'r');try{await directory.sync();}finally{await directory.close();}}
+}
+async function request(origin:string,path:string,signal:AbortSignal,credential?:string,body?:unknown) {
+  const response=await fetch(origin+path,{method:body===undefined?'GET':'POST',redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(8000)]),
+    headers:{...(body===undefined?{}:{'content-type':'application/json'}),...(credential?{authorization:'Bearer '+credential}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  if(!response.ok) {
+    const header=response.headers.get('retry-after'),seconds=header && /^\d{1,6}$/.test(header)?Number(header):0;
+    await response.body?.cancel();throw new DeliveryError(response.status,seconds*1000);
+  }
+  if(response.status===204)return undefined;
+  if(!response.body || Number(response.headers.get('content-length'))>16384){await response.body?.cancel();throw failure('SUNE_RESPONSE_INVALID');}
+  const reader=response.body.getReader(),chunks:Uint8Array[]=[];let size=0;
+  try{while(true){const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>16384)throw failure('SUNE_RESPONSE_INVALID');chunks.push(part.value);}}
+  finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+  try{return JSON.parse(Buffer.concat(chunks,size).toString('utf8')).data as unknown;}catch{throw failure('SUNE_RESPONSE_INVALID');}
+}
+function identity(value:unknown,settings:ConnectorSettings):Identity {
+  if(!value || typeof value!=='object')throw failure('SUNE_RESPONSE_INVALID');
+  const row=value as Identity;
+  if(!uuid.test(row.connectorId ?? '') || !uuid.test(row.connectionId ?? '') || row.deploymentId!==settings.deploymentId || row.pollSeconds!==10 ||
+    !Number.isInteger(row.bindingVersion) || row.bindingVersion<1 || !Number.isInteger(row.generation) || row.generation<1 || typeof row.expiresAt!=='string' || !Number.isFinite(Date.parse(row.expiresAt)) || Date.parse(row.expiresAt)<=Date.now() ||
+    (settings.connectorId && row.connectorId!==settings.connectorId) || (settings.connectionId && row.connectionId!==settings.connectionId) ||
+    (settings.bindingVersion && row.bindingVersion!==settings.bindingVersion) || (settings.generation && row.generation<settings.generation))throw failure('SUNE_RESPONSE_INVALID');
+  return row;
+}
+function metadata(settings:ConnectorSettings,row:Identity){settings.connectorId=row.connectorId;settings.connectionId=row.connectionId;settings.bindingVersion=row.bindingVersion;settings.generation=row.generation;settings.expiresAt=row.expiresAt;}
+async function maintainCredential(file:string,settings:ConnectorSettings,signal:AbortSignal,refresh:boolean,forceRotate:boolean):Promise<boolean> {
+  const path='/api/v1/connectors/'+settings.connectorId;
+  if(settings.pendingRotation) {
+    const pending=settings.pendingRotation;let result:Identity|undefined;
+    try{result=identity(await request(settings.origin,path+'/identity',signal,pending.nextCredential),settings);}
+    catch(error){if(!(error instanceof DeliveryError) || error.status!==401)throw error;}
+    if(!result) {
+      // Expiry/revocation never authorizes automatic re-enrollment. A live old
+      // token can retry only the pending intent saved on this machine.
+      identity(await request(settings.origin,path+'/identity',signal,settings.credential),settings);
+      result=identity(await request(settings.origin,path+'/credential-rotations',signal,settings.credential,{...pending,deploymentId:settings.deploymentId}),settings);
+    }
+    metadata(settings,result);settings.credential=pending.nextCredential;delete settings.pendingRotation;await save(file,settings);return true;
+  }
+  if(refresh || !settings.expiresAt) {metadata(settings,identity(await request(settings.origin,path+'/identity',signal,settings.credential),settings));await save(file,settings);}
+  if(forceRotate || Date.parse(settings.expiresAt!)-Date.now()<=86400000) {
+    settings.pendingRotation={rotationId:randomUUID(),nextCredential:randomBytes(32).toString('base64url')};await save(file,settings);
+    return maintainCredential(file,settings,signal,false,false);
+  }
+  return false;
+}
+async function load(file:string) {
+  if((await stat(file)).size>65536)throw failure('CONNECTOR_SETTINGS_INVALID');
+  const settings=JSON.parse(await readFile(file,'utf8')) as ConnectorSettings;
+  if(!settings || typeof settings!=='object' || typeof settings.origin!=='string' || typeof settings.rconHost!=='string' || !Number.isInteger(settings.rconPort) || settings.rconPort<1 || settings.rconPort>65535 || typeof settings.rconPassword!=='string' || !settings.rconPassword ||
+    (settings.credential!==undefined && !secret.test(settings.credential)) || (settings.connectorId!==undefined && !uuid.test(settings.connectorId)) ||
+    (settings.enrollmentCode!==undefined && !secret.test(settings.enrollmentCode)) || (settings.deploymentId!==undefined && !uuid.test(settings.deploymentId)) ||
+    (settings.sequence!==undefined && (!/^(0|[1-9][0-9]{0,18})$/.test(settings.sequence) || BigInt(settings.sequence)>9223372036854775807n)) ||
+    (settings.pendingRotation!==undefined && (!settings.credential || !settings.connectorId || !uuid.test(settings.pendingRotation?.rotationId ?? '') || !secret.test(settings.pendingRotation?.nextCredential ?? ''))))throw failure('CONNECTOR_SETTINGS_INVALID');
+  const url=new URL(settings.origin);
+  if(url.username || url.password || url.pathname!=='/' || url.search || url.hash || (url.protocol!=='https:' && !(process.env.SUNE_CONNECTOR_LOCAL_TEST==='true' && url.protocol==='http:' && ['127.0.0.1','[::1]'].includes(url.hostname))))throw failure('SUNE_ORIGIN_INVALID');
+  settings.origin=url.origin;
+  if(settings.credential && !settings.connectorId)throw failure('CONNECTOR_SETTINGS_INVALID');
+  if((settings.connectionId!==undefined && !uuid.test(settings.connectionId)) || (settings.bindingVersion!==undefined && (!Number.isInteger(settings.bindingVersion) || settings.bindingVersion<1)) ||
+    (settings.generation!==undefined && (!Number.isInteger(settings.generation) || settings.generation<1)) || (settings.expiresAt!==undefined && (typeof settings.expiresAt!=='string' || !Number.isFinite(Date.parse(settings.expiresAt)))))throw failure('CONNECTOR_SETTINGS_INVALID');
+  if(!settings.deploymentId){if(settings.credential)throw failure('CONNECTOR_SETTINGS_INVALID');settings.deploymentId=randomUUID();await save(file,settings);}
+  return settings;
+}
+async function run(file:string,options:Options) {
+  const settings=await load(file);let failures=0,refresh=true,forceRotate=options.rotate===true;
+  while(!options.signal.aborted) {
+    let delay=10000;
+    try {
+      if(!settings.credential) {
+        if(!settings.enrollmentCode)throw failure('ENROLLMENT_CODE_REQUIRED');
+        const value=await request(settings.origin,'/api/v1/connectors/enroll',options.signal,undefined,{code:settings.enrollmentCode,deploymentId:settings.deploymentId});
+        const row=identity(value,settings),credential=(value as {credential?:string}).credential;
+        if(!credential || !secret.test(credential))throw failure('SUNE_RESPONSE_INVALID');
+        metadata(settings,row);settings.credential=credential;settings.sequence='0';delete settings.enrollmentCode;await save(file,settings);refresh=false;
+      }
+      if(await maintainCredential(file,settings,options.signal,refresh,forceRotate))forceRotate=false;
+      refresh=false;
+      const next=BigInt(settings.sequence ?? '0')+1n;if(next>9223372036854775807n)throw failure('SEQUENCE_EXHAUSTED');
+      settings.sequence=next.toString();await save(file,settings);
+      const report:ConnectorReport={version:1,sequence:settings.sequence,deploymentId:settings.deploymentId!,connectionState:'unreachable',observedAt:null,sample:null};
+      try{report.sample=await readRconPlayers({host:settings.rconHost,port:settings.rconPort,password:settings.rconPassword});report.connectionState='connected';report.observedAt=new Date().toISOString();}
+      catch(error){if(error instanceof Error && error.message==='RCON_CONFIGURATION_INVALID')throw error;console.log('Minecraft observation unavailable');}
+      if(options.signal.aborted)break;
+      await request(settings.origin,'/api/v1/connectors/'+settings.connectorId+'/reports',options.signal,settings.credential,report);failures=0;
+    }catch(error) {
+      if(options.signal.aborted)break;
+      if(error instanceof DeliveryError && !error.transient)throw error;
+      if(!(error instanceof DeliveryError) && !(error instanceof TypeError) && !(error instanceof DOMException))throw error;
+      console.log('Sune connection unavailable; retrying with bounded backoff');
+      if(options.once)throw failure('SUNE_DELIVERY_UNAVAILABLE');
+      delay=retryDelay(++failures,error instanceof DeliveryError?error.retryAfter:0);
+    }
+    if(options.once)break;
+    await pause(delay,undefined,{signal:options.signal}).catch(()=>{});
+  }
+}
+async function recover(lockPath:string) {
+  const stored=await readFile(lockPath,'utf8');
+  const pid=/^\d+$/.test(stored)?Number(stored):(JSON.parse(stored) as {pid?:number}).pid;
+  if(!pid || !Number.isInteger(pid) || pid<=0)throw failure('CONNECTOR_LOCK_INVALID');
+  try{process.kill(pid,0);throw failure('CONNECTOR_LOCK_ACTIVE');}
+  catch(error){if((error as NodeJS.ErrnoException).code!=='ESRCH')throw failure('CONNECTOR_LOCK_ACTIVE');}
+  if(await readFile(lockPath,'utf8')!==stored)throw failure('CONNECTOR_LOCK_CHANGED');
+  await unlink(lockPath);
+}
+export async function runLockedConnector(settingsPath:string,options:Options) {
+  const file=await realpath(settingsPath),lockPath=file+'.lock';
+  if(options.recoverLock) {
+    // Serialize explicit recovery too: two rescuers must not unlink a new lock
+    // between checking a dead PID and acquiring their own process lock.
+    const guard=await open(lockPath+'.recovery','wx',0o600);
+    try{await guard.writeFile(String(process.pid));try{await recover(lockPath);}catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;}}
+    finally{await guard.close();await unlink(lockPath+'.recovery');}
+  }
+  const lock=await open(lockPath,'wx',0o600);
+  try{await lock.writeFile(JSON.stringify({pid:process.pid,nonce:randomUUID()}));await lock.sync();await run(file,options);}
+  finally{await lock.close();await unlink(lockPath);}
+}

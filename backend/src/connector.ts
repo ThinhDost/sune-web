@@ -37,14 +37,61 @@ export async function claimEnrollment(pool:pg.Pool,code:string,deploymentId:stri
     if(!initial)throw new ApiError(401,'ENROLLMENT_INVALID','Ask an administrator for a new enrollment code');
     await adminAccess(client,initial.workspace_id,initial.issuer_id,true);
     const row=(await client.query('SELECT * FROM connector_enrollments WHERE code_hash=$1 FOR UPDATE',[hash(code)])).rows[0];
-    if(!row || row.consumed_at || row.revoked_at || row.expires_at.getTime()<=Date.now())throw new ApiError(401,'ENROLLMENT_INVALID','Ask an administrator for a new enrollment code');
+    const now=(await client.query('SELECT clock_timestamp() AS now')).rows[0].now as Date;
+    if(!row || row.consumed_at || row.revoked_at || row.expires_at.getTime()<=now.getTime())throw new ApiError(401,'ENROLLMENT_INVALID','Ask an administrator for a new enrollment code');
     const connection=(await client.query('SELECT * FROM connections WHERE workspace_id=$1 AND id=$2 FOR UPDATE',[row.workspace_id,row.connection_id])).rows[0];
     if(connection.mode!=='connector' || connection.state!=='draft' || connection.binding_version!==row.binding_version)throw new ApiError(409,'BINDING_INVALIDATED','Create a new connector draft');
     const id=randomUUID(),credential=token();
     const connector=(await client.query("INSERT INTO connectors(workspace_id,connection_id,id,deployment_id,binding_version,credential_hash,state) VALUES($1,$2,$3,$4,$5,$6,'active') RETURNING *",[row.workspace_id,row.connection_id,id,deploymentId,row.binding_version,hash(credential)])).rows[0];
     await client.query('UPDATE connector_enrollments SET consumed_at=now(),encrypted_code=NULL WHERE workspace_id=$1 AND id=$2',[row.workspace_id,row.id]);
     await client.query("INSERT INTO audit_events(workspace_id,id,actor_id,action,request_id,resource_type,resource_id) VALUES($1,$2,$3,'connector.enrolled',$4,'connector',$5)",[row.workspace_id,randomUUID(),row.issuer_id,randomUUID(),id]);
-    return {connectorId:id,connectionId:row.connection_id,bindingVersion:row.binding_version,credential,expiresAt:connector.expires_at.toISOString(),pollSeconds:10};
+    return {...identityDTO(connector),credential};
+  });
+}
+const unauthorized=()=>new ApiError(401,'CONNECTOR_UNAUTHORIZED','Enroll an authorized connector');
+function validBinding(row:pg.QueryResultRow|undefined) {
+  if(!row || row.state!=='active' || row.expires_at.getTime()<=row.validated_at.getTime() || row.connection_state==='revoked' || row.binding_version!==row.current_binding)throw unauthorized();
+  return row;
+}
+function identityDTO(row:pg.QueryResultRow) {
+  return {connectorId:row.id,connectionId:row.connection_id,deploymentId:row.deployment_id,bindingVersion:row.binding_version,generation:row.credential_generation,expiresAt:row.expires_at.toISOString(),pollSeconds:10};
+}
+const connectorJoin=`SELECT k.*,c.binding_version AS current_binding,c.state AS connection_state FROM connectors k
+  JOIN connections c ON (c.workspace_id,c.id)=(k.workspace_id,k.connection_id)`;
+export async function connectorIdentity(pool:pg.Pool,id:string,credential:string) {
+  const row=(await pool.query(connectorJoin.replace('SELECT k.*,','SELECT clock_timestamp() AS validated_at,k.*,')+' WHERE k.id=$1 AND k.credential_hash=$2',[id,hash(credential)])).rows[0];
+  return identityDTO(validBinding(row));
+}
+async function lockedConnector(client:pg.PoolClient,id:string,credential?:string) {
+  const row=(await client.query(connectorJoin+' WHERE k.id=$1'+(credential?' AND k.credential_hash=$2':'')+' FOR UPDATE OF k,c',credential?[id,hash(credential)]:[id])).rows[0];
+  // Database time after lock acquisition: transaction now() is frozen and a
+  // Worker/Windows host clock can differ from PostgreSQL's clock.
+  const now=(await client.query('SELECT clock_timestamp() AS now')).rows[0].now as Date;
+  if(row)row.validated_at=now;return validBinding(row);
+}
+export async function rotateCredential(pool:pg.Pool,id:string,credential:string,input:{rotationId:string;deploymentId:string;nextCredential:string}) {
+  return transaction(pool,async client=>{
+    // Same lock scope/order as reports: serialize this connector and its binding.
+    // The receipt is examined under these locks, including on a retry.
+    const row=await lockedConnector(client,id);
+    if(row.deployment_id!==input.deploymentId)throw unauthorized();
+    const previous=hash(credential),next=hash(input.nextCredential);
+    const receipt=(await client.query('SELECT * FROM connector_rotation_receipts WHERE workspace_id=$1 AND connector_id=$2',[row.workspace_id,id])).rows[0];
+    if(receipt?.rotation_id===input.rotationId) {
+      if(receipt.previous_hash!==previous || receipt.next_hash!==next || receipt.generation!==row.credential_generation || row.credential_hash!==next || receipt.valid_until.getTime()<=row.validated_at.getTime())throw unauthorized();
+      return identityDTO(row); // Does not extend expiry, rotate again or append another event.
+    }
+    if(row.credential_hash!==previous)throw unauthorized();
+    if(previous===next)throw new ApiError(400,'CREDENTIAL_UNCHANGED','Generate a new random connector credential');
+    if(row.credential_rotated_at && row.validated_at.getTime()-row.credential_rotated_at.getTime()<60000)throw new ApiError(429,'ROTATION_RATE_LIMITED','Wait before rotating this connector again');
+    if(row.credential_generation===2147483647)throw new ApiError(409,'GENERATION_EXHAUSTED','Enroll a new connector');
+    const updated=(await client.query(`UPDATE connectors SET credential_hash=$3,credential_generation=credential_generation+1,
+      credential_rotated_at=clock_timestamp(),expires_at=clock_timestamp()+interval '7 days' WHERE workspace_id=$1 AND id=$2 RETURNING *`,[row.workspace_id,id,next])).rows[0];
+    await client.query(`INSERT INTO connector_rotation_receipts(workspace_id,connector_id,rotation_id,previous_hash,next_hash,generation)
+      VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(workspace_id,connector_id) DO UPDATE SET rotation_id=excluded.rotation_id,
+      previous_hash=excluded.previous_hash,next_hash=excluded.next_hash,generation=excluded.generation,valid_until=clock_timestamp()+interval '10 minutes'`,[row.workspace_id,id,input.rotationId,previous,next,updated.credential_generation]);
+    await client.query('INSERT INTO connector_credential_events(workspace_id,connector_id,id,rotation_id,generation,expires_at) VALUES($1,$2,$3,$4,$5,$6)',[row.workspace_id,id,randomUUID(),input.rotationId,updated.credential_generation,updated.expires_at]);
+    return identityDTO(updated);
   });
 }
 export async function ingestReport(pool:pg.Pool,id:string,credential:string,report:ConnectorReport) {
@@ -55,9 +102,8 @@ export async function ingestReport(pool:pg.Pool,id:string,credential:string,repo
   const observed=report.observedAt?Date.parse(report.observedAt):null;
   if(observed!==null && (!Number.isFinite(observed) || observed>Date.now()+5000 || (report.connectionState==='connected' && observed<Date.now()-30000)))throw new ApiError(400,'INVALID_OBSERVATION_TIME','Report a recent successful observation');
   await transaction(pool,async client=>{
-    const row=(await client.query(`SELECT k.*,c.binding_version AS current_binding,c.state AS connection_state FROM connectors k JOIN connections c ON (c.workspace_id,c.id)=(k.workspace_id,k.connection_id)
-      WHERE k.id=$1 AND k.credential_hash=$2 FOR UPDATE OF k,c`,[id,hash(credential)])).rows[0];
-    if(!row || row.state!=='active' || row.expires_at.getTime()<=Date.now() || row.connection_state==='revoked' || row.binding_version!==row.current_binding || row.deployment_id!==report.deploymentId)throw new ApiError(401,'CONNECTOR_UNAUTHORIZED','Enroll an authorized connector');
+    const row=await lockedConnector(client,id,credential);
+    if(row.deployment_id!==report.deploymentId)throw unauthorized();
     // No workspace lock here: reports serialize only this connector/connection.
     if(BigInt(report.sequence)<=BigInt(row.sequence))throw new ApiError(409,'REPORT_REPLAY','Use a new increasing report sequence');
     const previous=(await client.query('SELECT last_observed_at FROM connector_reports WHERE workspace_id=$1 AND connector_id=$2',[row.workspace_id,id])).rows[0];

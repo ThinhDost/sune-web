@@ -21,7 +21,9 @@ export async function grantRuntimePrivileges(client:pg.Client) {
   await client.query('GRANT UPDATE(used_at) ON auth_exchange_guards TO sune_runtime');
   await client.query('GRANT SELECT,INSERT ON connector_enrollments,connectors,connector_reports,observations TO sune_runtime');
   await client.query('GRANT UPDATE(encrypted_code,revoked_at,consumed_at) ON connector_enrollments TO sune_runtime');
-  await client.query('GRANT UPDATE(sequence) ON connectors TO sune_runtime');
+  await client.query('GRANT UPDATE(sequence,credential_hash,credential_generation,credential_rotated_at,expires_at) ON connectors TO sune_runtime');
+  await client.query('GRANT SELECT,INSERT ON connector_rotation_receipts,connector_credential_events TO sune_runtime');
+  await client.query('GRANT UPDATE(rotation_id,previous_hash,next_hash,generation,valid_until) ON connector_rotation_receipts TO sune_runtime');
   await client.query('GRANT UPDATE(body,received_at,last_observed_at) ON connector_reports TO sune_runtime');
   await client.query('GRANT UPDATE(payload,players,observed_at,received_at,source_kind,connection_state,binding_version) ON observations TO sune_runtime');
 }

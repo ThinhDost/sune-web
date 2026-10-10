@@ -4,6 +4,8 @@ A frontend using plain HTML, CSS and JavaScript, with locally bundled fonts, cha
 
 The published website includes the [API workspace and connector setup](../docs/backend/LIVE_WORKSPACE.md). Default dashboard/setup routes use the real session/API; `#/dashboard/overview?demo=1` and `#/connect?demo=1` explicitly retain the sample experience. Empty/unavailable reads never fall back to fixtures. The user confirmed real Antigravity OAuth/status/player reads, grant revocation denial and matching fresh dashboard data. Deployment details are in [PRODUCTION_DEPLOYMENT.md](../docs/backend/PRODUCTION_DEPLOYMENT.md).
 
+The downloadable connector asset in source now includes [credential rotation/recovery](../docs/backend/CONNECTOR_ROTATION.md). This candidate is not published and needs migration 005 plus the new Worker first; the public artifact remains the previous release. Frontend interface/layout code is unchanged for this backend milestone.
+
 ## Preview
 
 From this directory, run:

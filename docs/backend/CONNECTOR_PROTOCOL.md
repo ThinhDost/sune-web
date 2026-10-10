@@ -34,6 +34,8 @@ Xem [OpenAPI](../../backend/openapi.json); JSON không nhận field ngoài schem
 | --- | --- |
 | `POST /api/v1/workspaces/{wid}/connections/{cid}/enrollments` | Admin session/CSRF/Origin, `Idempotency-Key`, `If-Match`, `{}`. Chỉ connector draft chưa enroll. Trả id, bindingVersion, expiresAt và code; retry sau consume/expiry/revoke trả code null |
 | `POST /api/v1/connectors/enroll` | `{code,deploymentId}`; code 43 ký tự base64url, UUID. Claim atomically một lần, recheck current role/binding. Trả connectorId, connectionId, bindingVersion, credential, expiresAt, pollSeconds=10 |
+| `GET /api/v1/connectors/{id}/identity` | Bản source cần migration 005: machine bearer hiện hành; metadata không có secret, gồm deploymentId và generation |
+| `POST /api/v1/connectors/{id}/credential-rotations` | Bản source cần migration 005: machine bearer và `{rotationId,deploymentId,nextCredential}`; đổi hash/hạn/generation atomically, receipt retry có giới hạn |
 | `POST /api/v1/connectors/{id}/reports` | `Authorization: Bearer <machine credential>`; report dưới đây. Thành công 204; sai/expired/revoked credential/binding 401, replay/time regression 409 |
 
 ```json
@@ -55,7 +57,7 @@ Report lỗi có `connectionState:"unreachable"`, `observedAt:null`, `sample:nul
 
 Migration `004_connector_observations.sql` thêm enrollment, machine identity và latest report; observation lưu binding version. Mã enrollment ngẫu nhiên 256 bit sống 10 phút, được hash để lookup và mã hóa bằng key riêng dẫn xuất từ flow key để retry admin có kiểm soát. Claim xóa ciphertext. Machine credential ngẫu nhiên 256 bit chỉ lưu hash ở PostgreSQL, sống 7 ngày và chỉ có quyền report cho connection/deployment của nó.
 
-Connection revoke chặn upload và MCP ngay khi database được kiểm tra; thay binding chặn credential/observation cũ. Issuer phải còn admin lúc claim; sau claim, machine identity độc lập với phiên Discord của issuer và tồn tại tới expiry/revoke. Runtime SQL role không được sửa credential hash hoặc audit. Credential rotation/renewal chưa có: bản hiện tại phải tạo draft mới khi hết hạn/mất response enroll. Chưa dùng như dịch vụ dài hạn không giám sát.
+Connection revoke chặn upload và MCP ngay khi database được kiểm tra; thay binding chặn credential/observation cũ. Issuer phải còn admin lúc claim; sau claim, machine identity độc lập với phiên Discord của issuer. **Production vẫn ở migration 004**, chưa tự renew và cần draft mới khi hết hạn/mất response enroll. **Source mới có migration 005** và [gia hạn/rotation có phục hồi](CONNECTOR_ROTATION.md): tự đổi khi còn ≤24 giờ, bearer cũ mất quyền report ngay, retry đúng ý định không kéo dài hạn. Runtime được UPDATE đúng cột credential cần thiết, không sửa tenant/deployment/state hoặc audit. Chưa có retention/monitoring/backup đầy đủ.
 
 ## Chạy connector
 
@@ -71,7 +73,7 @@ Build trong `backend` với Node 24: `npm ci --ignore-scripts`, `npm run build`.
 }
 ```
 
-Ví dụ là placeholder, không phải dịch vụ live đã bật. Chạy `node dist/scripts/connector.js .local/connector/settings.json`; thêm `--once` để gửi một report rồi thoát. File được cập nhật atomically với deploymentId, machine credential và sequence; enrollment code bị xóa. Chỉ chạy một process cho mỗi file. `.lock` ngăn process trùng; sau crash chỉ xóa lock khi đã xác minh process sở hữu không chạy nữa.
+Ví dụ dùng placeholder, cần thay bằng Sune origin và settings riêng thực tế. Chạy `node dist/scripts/connector.js .local/connector/settings.json`; thêm `--once` để gửi một report rồi thoát. Source mới cần backend migration 005, thêm `--rotate` để đổi chủ động, `--recover-lock` để kiểm tra PID đã chết trước khi dọn lock. File lưu atomically deploymentId, credential, sequence, expiry/generation và pendingRotation khi cần; enrollment code bị xóa. Chỉ chạy một process cho mỗi file. Đọc [quy trình phục hồi và giới hạn](CONNECTOR_ROTATION.md) trước khi nâng driver.
 
 HTTPS bắt buộc, không redirect. Loopback HTTP chỉ dùng trong test với `SUNE_CONNECTOR_LOCAL_TEST=true`, không dùng cho host public. Timeout RCON 5 giây, HTTP 8 giây, RCON frame/response bị giới hạn. Connector không log password/token/raw RCON response. Mode `0600` bảo vệ POSIX; **Windows cần ACL thư mục riêng**, không dựa vào mode bits. Không upload settings/password vào frontend, chat hoặc repo.
 
@@ -92,6 +94,6 @@ Test script kiểm tra port trống, checksum server và cấu hình loopback tr
 
 **Bằng chứng ngày 2026-10-10:** 72/72 Node/PostgreSQL tests; 13/13 workerd/PostgreSQL tests khi chạy Minecraft thật. Ca thật chạy binary connector Node ở chế độ once hai lần, claim code, đọc RCON `list`, gửi qua relay HTTP loopback vào bundle workerd, register/activate/consent và đọc status/players bằng MCP. Sau revoke, cả upload và MCP bị từ chối; connector process dọn lock và không in secret. Server thật có 0 người chơi lúc thử, không kiểm chứng một phiên join hay tải nhiều người. Tests khác kiểm tra packet fragmentation, auth failure, malformed frame, timeout, count/schema/credential/tenant/binding/replay/expiry và stale semantics.
 
-Relay local phục vụ kiểm thử workerd, không phải bằng chứng TLS production. Sau rollout được yêu cầu, artifact đã enroll/report qua HTTPS cloud và người dùng xác nhận Antigravity CLI thật Authenticate/đọc status/0 người chơi. Frontend live đã nối API; client revoke và dashboard matching cũng được người dùng xác nhận. Luồng chính một host đã đạt; vận hành/rotation còn ở mốc 6. Existing-MCP PikaMC còn cần HTTPS/private route và binding rõ; connector này không gửi bearer tới HTTP PikaMC.
+Relay local phục vụ kiểm thử workerd, không phải bằng chứng TLS production. Sau rollout được yêu cầu, artifact 004 đã enroll/report qua HTTPS cloud và người dùng xác nhận Antigravity CLI thật Authenticate/đọc status/0 người chơi. Frontend live đã nối API; client revoke và dashboard matching cũng được người dùng xác nhận. Luồng chính một host đã đạt. Rotation mới đã có trong source, chưa rollout; vận hành còn các phần ở mốc 6. Existing-MCP PikaMC còn cần HTTPS/private route và binding rõ; connector này không gửi bearer tới HTTP PikaMC.
 
 Nguồn artifact: [Minecraft server](https://www.minecraft.net/en-us/download/server), [Mojang version manifest](https://piston-meta.mojang.com/mc/game/version_manifest_v2.json), [Adoptium API](https://api.adoptium.net/).
