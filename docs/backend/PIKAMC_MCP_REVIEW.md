@@ -27,17 +27,19 @@ Người dùng yêu cầu xác minh kết nối PikaMC. Đã kiểm tra đúng e
 
 Chưa discovery có xác thực, chưa gọi `ping`/`minecraft_command`, chưa kiểm tra Minecraft binding và chưa thử kết nối từ Cloudflare Worker. HTTP public hiện tại chưa phù hợp để gửi bearer token quản trị. Thay `http` bằng `https` đơn thuần chưa tạo được TLS; cần endpoint TLS do host cung cấp hoặc đường riêng/tunnel được cấu hình đúng.
 
-Người dùng xác nhận có SFTP và từng cấp thông tin SFTP cho Agent trước. SFTP chứng minh khả năng truy cập tệp, không chứng minh SSH shell, root/sudo hoặc khả năng chạy tiến trình bổ sung. Không yêu cầu gửi lại mật khẩu SFTP trong chat.
+Người dùng xác nhận có SFTP và từng cấp thông tin SFTP cho Agent trước. Cập nhật 2026-10-10: người dùng không sở hữu tài khoản đăng ký VPS PikaMC; họ được bên khác cung cấp hướng dẫn và credential SFTP để Agent truy cập/điều khiển Minecraft. SFTP chứng minh khả năng truy cập tệp, không chứng minh quyền quản trị VPS, SSH shell, root/sudo hoặc khả năng chạy tiến trình bổ sung. Không yêu cầu gửi lại mật khẩu SFTP trong chat. Những thay đổi hạ tầng phải phối hợp với chủ tài khoản hoặc người vận hành MCP có quyền tương ứng.
 
 ### Bước tiếp theo với quyền truy cập hiện biết
 
-Có thể gửi cho hỗ trợ PikaMC (người dùng tự gửi):
+Nếu muốn tiếp tục thử trên host này, có thể hỏi người đã cấp hướng dẫn/quyền truy cập; họ hoặc chủ tài khoản có thể trao đổi với hỗ trợ PikaMC (người dùng tự gửi, không gửi tự động):
 
-> Tôi có Minecraft server và MCP đang chạy trên host của mình, hiện truy cập tệp bằng SFTP. Endpoint MCP trong hướng dẫn đang dùng HTTP. Bên bạn có thể cung cấp endpoint HTTPS cho MCP, giữ xác thực hiện tại và hỗ trợ transport MCP/streaming đang dùng không? Tài khoản của tôi có SSH shell hay chỉ SFTP? Tôi có được chạy thêm tiến trình như `cloudflared`, và MCP chạy trong môi trường nào? Vui lòng không gửi token/mật khẩu trong câu trả lời.
+> Tôi được cấp hướng dẫn kết nối MCP và SFTP để quản lý Minecraft, không phải chủ tài khoản thuê VPS. Endpoint MCP đang dùng HTTP. Người vận hành có thể cung cấp endpoint HTTPS hoặc đường riêng, giữ xác thực và hỗ trợ transport MCP/streaming đang dùng không? Ai có quyền quản lý tiến trình MCP và cấu hình mạng/TLS? Nếu cần Tunnel/connector, chủ tài khoản có thể xác nhận và tổ chức cài đặt không? Vui lòng không gửi token/mật khẩu trong câu trả lời.
 
 Nếu có HTTPS/private route, kiểm tra certificate/hostname trước, sau đó lấy metadata và tool schemas qua transport phù hợp bằng credential server-side. Nếu host cho chạy thêm tiến trình, có thể thiết kế Tunnel đặt cùng môi trường với MCP hoặc truy cập MCP qua mạng riêng. `cloudflared` phải chạy ở phía host có quyền truy cập dịch vụ; đặt nó ở máy khác rồi nối tới HTTP public không bảo vệ đoạn mạng đó. Tunnel không thay xác thực/phân quyền của MCP. [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/).
 
 Agent đã kết nối trước cũng có thể cung cấp metadata cached và vị trí/configuration MCP đã che bí mật. Không yêu cầu nó gọi Minecraft tools, sửa cấu hình hoặc gửi token qua HTTP public để kiểm tra.
+
+PikaMC là môi trường kiểm thử nhánh existing MCP, không phải nhà cung cấp bắt buộc của Sune. Việc chờ quyền/HTTPS ở host này không ngăn xây gateway MCP, xác thực AI client, quản lý kết nối hoặc connector riêng. Có thể kiểm thử logic bằng fixtures và xác minh luồng thật trên Minecraft server do dự án kiểm soát hoặc một host khác đã xác minh quyền/kết nối. Những môi trường đó hiện chưa được provision; không gọi fixtures là tích hợp Minecraft thành công.
 
 ## Thiết kế adapter Sune
 
