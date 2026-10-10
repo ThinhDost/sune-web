@@ -84,11 +84,13 @@
 
   window.SuneConnect = {
     render(state, api) {
+      if(!api.demoMode())return window.SuneLive.renderConnect(state,api);
       const t = api.t;
       const content = `<div class="wrap connect-container"><div class="connect-intro"><div class="eyebrow">${t('CONNECT / A GUIDED PREVIEW', 'KẾT NỐI / TRẢI NGHIỆM CÓ HƯỚNG DẪN')}</div><h1>${t('Your world.<br>Your boundaries.', 'Thế giới của bạn.<br>Giới hạn do bạn chọn.')}</h1><p>${t('Connect a Minecraft host to your workspace, then share a scoped Sune MCP endpoint with your AI client. This four-step preview is simulated.', 'Kết nối host Minecraft vào không gian làm việc, rồi cấp endpoint MCP của Sune cho AI client. Bản xem trước bốn bước này được mô phỏng.')}</p></div><div class="connect-flow" data-connect-flow>${body(state, api)}</div></div>`;
       return window.SunePublic.page(state, api, { active: 'connect', className: 'connect-page', content });
     },
     bind(root, state, api) {
+      if(!api.demoMode())return window.SuneLive.bind(root,state,api);
       const shellCleanup = window.SunePublic.bind(root, state, api);
       const flow = root.querySelector('[data-connect-flow]');
       if (!flow) return shellCleanup || (() => {});

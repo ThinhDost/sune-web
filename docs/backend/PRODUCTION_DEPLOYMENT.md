@@ -133,7 +133,55 @@ audit reports zero known advisories; all six workerd/PostgreSQL cases passed
 again. This changes deployment/test tooling, with no application source change
 or production secret rotation.
 
-Live Minecraft/MCP transport, host enrollment, operations, approvals and billing
-remain unimplemented. Frontend server views are samples. Expired sessions are
-rejected; scheduled retention, backup restore drills, sanitized monitoring and
-global abuse controls are follow-up operational work.
+In this deployed release, Minecraft/MCP and host enrollment are unavailable and
+frontend server views are samples. In source, lifecycle/MCP/connector and API
+dashboard are now implemented and tested locally. Operations/approvals and
+credential renewal/rotation remain follow-up work; billing is deferred. Expired
+sessions are rejected; scheduled retention, backup restore drills, sanitized
+monitoring and global abuse controls are follow-up operational work.
+
+## Unpublished read-only MCP candidate — 2026-10-10
+
+The candidate is concrete and locally verified; it has not changed production.
+See [LIVE_WORKSPACE.md](LIVE_WORKSPACE.md) for frontend and connector evidence.
+Source keeps `MCP_ENABLED=false` and has no production `OAUTH_KV` binding.
+Production changes require a corresponding user request under the root AGENTS.md.
+
+After that authorization, use this order:
+
+1. Confirm the existing Cloudflare account/project/Worker and Neon
+   `sune_production` targets. Verify a recoverable database backup/restore point
+   and record the current Worker/Pages release before mutations. Do not seed
+   fixtures or change the development database.
+2. Build the pinned source, then run `node dist/scripts/production-database.js`
+   to apply immutable migrations 002–004 and the reviewed runtime grants.
+   Verify migration checksums and runtime privileges without exposing private
+   rows. These migrations add fields/tables compatible with the old release;
+   do not edit them or drop customer data as a rollback.
+3. Reuse a dedicated OAuth KV namespace if one exists for this application;
+   otherwise create `sune-agent-oauth` with `wrangler kv namespace create`.
+   Add its returned ID as the `OAUTH_KV` binding in `kv_namespaces`, and enable
+   `vars.MCP_ENABLED="true"`. Keep preview environments isolated. Existing
+   Discord/session/cursor keys persist; KV holds OAuth material and is never
+   copied to frontend assets. Check account KV permissions and capacity first;
+   a paid upgrade is not implicitly authorized.
+4. Deploy `sune-api` with its existing private service binding, Hyperdrive TLS
+   and secrets. Smoke-test Discord, session, health and MCP discovery before
+   publishing Pages. A ready instance needs real connector data, not a seed.
+5. Build the standalone connector and a fresh Pages bundle. Verify OAuth and
+   discovery route coverage, bundle SHA256, absence of private files, and the
+   exact preserved playlist contents. Upload Pages only after the backend is
+   healthy. Git pushes alone do not publish this project.
+6. With the user/operator, enroll the authorized local Minecraft test host,
+   check/register it and activate one scoped instance. Add its endpoint to
+   Antigravity CLI 1.3.3 and let the user complete Sune OAuth consent. Verify
+   status/players, dashboard agreement and revoke denial without reading or
+   recording the client's token store. Keep client compatibility marked
+   unverified until this succeeds; do not weaken OAuth to make a test pass.
+
+Stop promotion on a failed check. To contain a problem, disable MCP and restore
+the prior Worker/Pages releases while preserving database additions and private
+keys; separately revoke any affected connector/grants if needed. Do not claim a
+production read-only MVP until the real client flow succeeds. This rollout does
+not add administrative commands, payments, renewal, load testing or restore
+drills; those remain explicit later milestones.

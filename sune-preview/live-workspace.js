@@ -1,0 +1,168 @@
+(function(){
+  'use strict';
+  const initial=()=>({phase:'loading',userId:null,workspaces:[],workspaceId:null,servers:[],connections:[],instances:[],grants:[],selected:null,detail:null,loaded:false,pending:false,busy:false,sidebar:false,error:null,generation:0,keys:{},connect:{name:'',hostType:'rcon'}});
+  const model=state=>state.live||(state.live=initial());
+  const request=(path,options)=>window.SuneSession.request(path,options);
+  const id=value=>encodeURIComponent(value);
+  const base=m=>'/api/v1/workspaces/'+id(m.workspaceId);
+  const current=m=>m.servers.find(item=>item.id===m.selected);
+  const workspace=m=>m.workspaces.find(item=>item.id===m.workspaceId);
+  const admin=m=>['owner','admin'].includes(workspace(m)?.role);
+  const key=(m,path,body,revision)=>m.keys[JSON.stringify([m.userId,path,body,revision])]||(m.keys[JSON.stringify([m.userId,path,body,revision])]=crypto.randomUUID());
+  async function mutation(m,path,body={},revision,method='POST'){
+    const scope=JSON.stringify([m.userId,path,body,revision]);
+    const value=await request(path,{method,body:JSON.stringify(body),headers:{'Idempotency-Key':key(m,path,body,revision),...(revision?{'If-Match':`"${revision}"`}:{})}});
+    delete m.keys[scope];return value;
+  }
+  function clear(m){m.controller?.abort();const generation=m.generation+1;for(const field of Object.keys(m))delete m[field];Object.assign(m,initial(),{generation});}
+  const visible=()=>!window.SunePreview.api.demoMode() && (location.hash.startsWith('#/dashboard/') || location.hash.split('?')[0]==='#/connect');
+  const redraw=api=>{if(visible())api.rerender();};
+  function issue(error){return typeof error?.message==='string' && /^[A-Z_]{1,64}$/.test(error.message)?error.message:'API_UNAVAILABLE';}
+  function errorText(api,code){
+    const copy={SESSION_REQUIRED:['Please sign in again.','Hãy đăng nhập lại.'],REVISION_CONFLICT:['This item changed. Refresh before trying again.','Dữ liệu đã thay đổi. Làm mới trước khi thử lại.'],MCP_NOT_READY:['MCP has not been enabled for this deployment.','MCP chưa được bật ở môi trường này.'],HOST_UNREACHABLE:['No recent connector observation. Check the connector and RCON, then retry.','Chưa có dữ liệu connector mới. Kiểm tra connector và RCON rồi thử lại.'],HOST_ADAPTER_NOT_CONFIGURED:['The connector has not enrolled yet.','Connector chưa đăng ký kết nối.'],LIMIT_EXCEEDED:['The workspace has reached its current capacity.','Không gian làm việc đã đạt giới hạn hiện tại.'],POLICY_BLOCKED:['This read is blocked by server policy.','Chính sách máy chủ chặn quyền đọc này.'],NOT_FOUND:['This resource or feature is unavailable. Refresh your workspace.','Tài nguyên hoặc tính năng chưa khả dụng. Hãy làm mới không gian làm việc.']};
+    return api.t(...(copy[code]||['The request could not finish. Check your connection and retry.','Yêu cầu chưa hoàn tất. Kiểm tra kết nối rồi thử lại.']));
+  }
+  async function collection(path,signal){
+    let cursor=null,items=[];do{const page=await request(path+'?limit=100'+(cursor?'&cursor='+id(cursor):''),{signal});if(!Array.isArray(page.items))throw new Error('API_RESPONSE_INVALID');items.push(...page.items);cursor=page.nextCursor;if(items.length>1000)throw new Error('COLLECTION_LIMIT');}while(cursor);return items;
+  }
+  async function load(state,api,force=false){
+    const m=model(state);if(m.pending)return;
+    m.pending=true;const generation=++m.generation;m.controller?.abort();m.controller=new AbortController();const signal=m.controller.signal;
+    try{
+      const session=await window.SuneSession.refresh(force);if(generation!==m.generation)return;
+      if(session.status!=='authenticated'){clear(m);m.phase=session.status==='anonymous'?'anonymous':'unavailable';redraw(api);return;}
+      if(m.userId && m.userId!==session.user.id){clear(m);m.userId=session.user.id;redraw(api);return load(state,api,true);}
+      m.userId=session.user.id;const memberships=await collection('/api/v1/workspaces',signal);if(generation!==m.generation)return;m.workspaces=memberships.map(item=>({...item,role:session.workspaces.find(member=>member.id===item.id)?.role}));
+      if(!m.workspaces.some(item=>item.id===m.workspaceId)){m.workspaceId=m.workspaces[0]?.id||null;m.selected=null;m.detail=null;m.connect={name:'',hostType:'rcon'};}
+      if(m.workspaceId){
+        const paths=['servers','connections','mcp-instances',...(admin(m)?['agent-grants']:[])];
+        const results=await Promise.allSettled(paths.map(path=>collection(base(m)+'/'+path,signal)));if(generation!==m.generation)return;
+        m.error=null;for(let n=0;n<paths.length;n++){const field={'mcp-instances':'instances','agent-grants':'grants'}[paths[n]]||paths[n];m[field]=results[n].status==='fulfilled'?results[n].value:[];if(results[n].status==='rejected')m.error=issue(results[n].reason);}
+        if(!admin(m)){m.grants=[];m.connect.enrollment=null;}
+        if(!m.servers.some(server=>server.id===m.selected)){m.selected=m.servers[0]?.id||null;m.detail=null;}
+        const selected=m.selected;
+        if(selected){
+          const reads=await Promise.allSettled(['snapshot','players','policies'].map(path=>request(base(m)+'/servers/'+id(selected)+'/'+path,{signal})));if(generation!==m.generation || selected!==m.selected)return;
+          m.detail={serverId:selected};['snapshot','players','policies'].forEach((field,n)=>{if(reads[n].status==='fulfilled')m.detail[field]=reads[n].value;else m.detail[field+'Error']=issue(reads[n].reason);});
+        }
+      }else{m.servers=[];m.connections=[];m.instances=[];m.grants=[];m.detail=null;}
+      m.phase='ready';m.loaded=true;
+    }catch(error){if(generation===m.generation && error.name!=='AbortError'){m.error=issue(error);m.phase=m.loaded?'ready':'unavailable';}}
+    finally{if(generation===m.generation){m.pending=false;redraw(api);}}
+  }
+  const button=(api,label,action,attrs='',cls='secondary')=>`<button class="button ${cls}" data-live-action="${action}" ${attrs}>${label}</button>`;
+  function gate(m,api){
+    if(m.phase==='loading')return `<p role="status">${api.t('Loading your workspace…','Đang tải không gian làm việc…')}</p>`;
+    if(m.phase==='anonymous')return `<p>${api.t('Sign in to manage your Minecraft hosts.','Đăng nhập để quản lý host Minecraft của bạn.')}</p><a class="button primary" href="#/signin">${api.t('Sign in with Discord','Đăng nhập bằng Discord')}</a>`;
+    if(m.phase==='unavailable')return `<p role="alert">${errorText(api,m.error)}</p>${button(api,api.t('Retry','Thử lại'),'refresh')}`;
+    if(!m.workspaceId)return `<p>${api.t('Create your first workspace.','Tạo không gian làm việc đầu tiên.')}</p><form data-live-form="workspace"><label for="live-workspace-name">${api.t('Workspace name','Tên không gian làm việc')}</label><input class="input" id="live-workspace-name" name="name" maxlength="50" required><button class="button primary" ${m.busy?'disabled':''}>${api.t('Create workspace','Tạo không gian làm việc')}</button></form>`;
+    return '';
+  }
+  function freshness(api,snapshot){
+    if(!snapshot || snapshot.freshness.state==='unavailable')return api.t('No observation','Chưa có dữ liệu');
+    const fresh=snapshot.freshness.state==='fresh' && Date.now()-Date.parse(snapshot.observedAt)<=30000;
+    return api.t(fresh?'Fresh':'Stale',fresh?'Dữ liệu mới':'Dữ liệu cũ');
+  }
+  const display=value=>value==null?'—':String(value);
+  function metrics(m,api){
+    const s=m.detail?.snapshot,values=s?.metrics||{},e=api.escape,t=api.t;
+    return `<p class="dash-description" data-live-freshness>${freshness(api,s)}${s?.observedAt?' · '+e(new Date(s.observedAt).toLocaleString()):''}${s?' · '+e(s.connectionState):''}</p><section class="dash-metrics" aria-label="${t('Server health','Tình trạng máy chủ')}">${[
+      [t('SERVER','MÁY CHỦ'),s?.serverState||t('Unknown','Chưa rõ'),t('Last observed state','Trạng thái quan sát gần nhất')],['TPS',display(values.tps),t('Unavailable without a supported source','Cần nguồn dữ liệu hỗ trợ')],
+      [t('PLAYERS','NGƯỜI CHƠI'),display(values.playersOnline)+' / '+display(values.maxPlayers),t('Reported by connector','Connector báo cáo')],
+      [t('MEMORY','BỘ NHỚ'),values.memoryUsedBytes==null?'—':(values.memoryUsedBytes/1073741824).toFixed(2)+' GiB',t('Memory used','Bộ nhớ đã dùng')],
+      ['CPU',values.cpuPercent==null?'—':values.cpuPercent+'%',t('Host observation','Dữ liệu host')]
+    ].map(([label,value,note])=>`<div class="dash-metric"><span>${e(label)}</span><strong>${e(value)}</strong><small>${e(note)}</small></div>`).join('')}</section>${m.detail?.snapshotError?`<p role="alert">${errorText(api,m.detail.snapshotError)}</p>`:''}`;
+  }
+  function players(m,api){
+    const value=m.detail?.players,e=api.escape,t=api.t;
+    if(!value || value.availability!=='available')return `<p class="dash-empty">${m.detail?.playersError?errorText(api,m.detail.playersError):t('Player data is unavailable.','Chưa có dữ liệu người chơi.')}</p>`;
+    const fresh=value.freshness==='fresh' && Date.now()-Date.parse(value.observedAt)<=30000;
+    return `<section class="dash-players-mini"><div class="dash-section-heading"><h2>${t('Players','Người chơi')}</h2><span class="badge">${t(fresh?'Fresh':'Stale',fresh?'Dữ liệu mới':'Dữ liệu cũ')}</span></div>${value.items.map(p=>`<div class="dash-player-mini-row"><span class="dash-avatar">${e(p.name.slice(0,2))}</span><div><strong>${e(p.name)}</strong><small>${e(display(p.pingMs))} ms</small></div><span>${e(display(p.gameRole))}</span></div>`).join('')||`<p class="dash-empty">${t('No players in this observation.','Không có người chơi trong lần quan sát này.')}</p>`}</section>`;
+  }
+  function mcp(m,api){
+    const t=api.t,e=api.escape,instance=m.instances.find(item=>item.serverId===m.selected && item.state!=='revoked'),disabled=m.busy||m.pending||!admin(m);
+    if(!instance)return `<p>${t('No MCP instance for this server.','Máy chủ này chưa có MCP instance.')}</p>${button(api,t('Create MCP instance','Tạo MCP instance'),'create-instance',disabled?'disabled':'')}`;
+    return `<section class="mcp-instance"><div class="mcp-instance-heading"><div><h2>MCP Server</h2><p>${e(instance.state)}</p></div><span class="badge">${e(instance.state)}</span></div><div class="mcp-endpoint"><label for="live-mcp-url">${t('Sune MCP endpoint','Endpoint MCP Sune')}</label><div><input class="input mono" id="live-mcp-url" value="${e(instance.endpoint)}" readonly>${button(api,t('Copy endpoint','Sao chép endpoint'),'copy-endpoint')}</div><small>${t('Your AI client must request OAuth access for this instance.','AI client cần xin quyền OAuth riêng cho instance này.')}</small></div><div class="product-action-row">${instance.state!=='ready'?button(api,t('Activate','Kích hoạt'),'activate',disabled?'disabled':''):button(api,t('Suspend','Tạm ngưng'),'suspend',disabled?'disabled':'')}${button(api,t('Revoke instance','Thu hồi instance'),'revoke-instance',disabled?'disabled':'')}${instance.state==='ready'?button(api,t('Load client configuration','Lấy cấu hình client'),'profile',disabled?'disabled':''):''}</div>${m.profile?.instanceId===instance.id?`<div class="mcp-client-config"><pre>${e(JSON.stringify(m.profile.configuration,null,2))}</pre>${button(api,t('Copy configuration','Sao chép cấu hình'),'copy-profile')}</div>`:''}</section>`;
+  }
+  function permissions(m,api){
+    const t=api.t,e=api.escape,policy=m.detail?.policies;
+    return `<section>${policy?policy.effectiveTools.map(tool=>`<div class="mcp-tool"><code>${e(tool.tool)}</code><span class="badge">${e(tool.supported?tool.mode:tool.reason)}</span></div>`).join(''):`<p>${t('Policy is unavailable.','Chưa có chính sách.')}</p>`}</section><section><h2>${t('Agent access','Quyền của Agent')}</h2>${m.grants.filter(grant=>m.instances.some(instance=>instance.id===grant.instanceId && instance.serverId===m.selected)).map(grant=>`<div class="mcp-tool"><div><code>${e(grant.clientId)}</code><small>${e(grant.state)} · ${e(new Date(grant.expiresAt).toLocaleString())}</small></div>${button(api,t('Revoke','Thu hồi'),'revoke-grant','data-grant="'+e(grant.id)+'" '+(m.busy||!admin(m)||grant.state==='revoked'?'disabled':''))}</div>`).join('')||`<p>${t('No Agent grants to display.','Chưa có quyền Agent để hiển thị.')}</p>`}</section>`;
+  }
+  function content(m,state,api){
+    const t=api.t,e=api.escape,route=state.route.split('/')[2],blocked=gate(m,api);if(blocked)return blocked;
+    if(route==='servers')return `<div class="dash-server-grid">${m.servers.map(server=>`<article class="dash-server-card"><h2>${e(server.name)}</h2><p>${e(server.hostType)}</p>${button(api,t('Open server','Mở máy chủ'),'select-server','data-server="'+e(server.id)+'"')}${button(api,t('Revoke host connection','Thu hồi kết nối host'),'revoke-connection','data-server="'+e(server.id)+'" '+(m.busy||m.pending||!admin(m)?'disabled':''))}</article>`).join('')||`<p>${t('No Minecraft hosts connected yet.','Chưa có host Minecraft được kết nối.')}</p>`}</div><a class="button primary" href="#/connect">${t('Connect a host','Kết nối host')}</a>`;
+    if(route==='settings')return `<section><h2>${e(workspace(m)?.name)}</h2><p>${t('Your role','Vai trò của bạn')}: ${e(workspace(m)?.role)}</p><a class="button secondary" href="#/signin">${t('Account and sign out','Tài khoản và đăng xuất')}</a></section>`;
+    if(!current(m))return `<p>${t('Connect a Minecraft host to begin.','Kết nối host Minecraft để bắt đầu.')}</p><a class="button primary" href="#/connect">${t('Add a connection','Thêm kết nối')}</a>`;
+    if(['overview','status'].includes(route))return metrics(m,api)+(route==='overview'?players(m,api):'');
+    if(route==='players')return players(m,api);
+    if(route==='mcp')return mcp(m,api);
+    if(route==='permissions')return permissions(m,api);
+    return `<p class="dash-empty">${t('This connector does not support this feature yet.','Connector này chưa hỗ trợ tính năng này.')}</p>`;
+  }
+  function render(state,api,routes){
+    const m=model(state),t=api.t,e=api.escape,i=api.icon,route=state.route.split('/')[2]||'overview',nav=routes.find(item=>item[0]===route)||routes[0],session=window.SuneSession.view();
+    return `<div class="dashboard-page ${m.sidebar?'dash-mobile-open':''}"><aside class="dash-sidebar"><a class="dash-brand" href="#/"><span class="dash-mark">${api.mark}</span>sune<span>${t('MCP FOR MINECRAFT','MCP CHO MINECRAFT')}</span></a><div class="dash-workspace"><label for="live-workspace">${t('Workspace','Không gian làm việc')}</label><select class="input" id="live-workspace" data-live-workspace aria-label="${t('Workspace','Không gian làm việc')}" ${m.pending||m.busy?'disabled':''}>${m.workspaces.map(item=>`<option value="${e(item.id)}" ${item.id===m.workspaceId?'selected':''}>${e(item.name)}</option>`).join('')||'<option>—</option>'}</select></div><nav class="dash-navigation" aria-label="${t('Dashboard navigation','Điều hướng quản trị')}">${routes.map(item=>`<a href="#/dashboard/${item[0]}" class="${route===item[0]?'is-active':''}" ${route===item[0]?'aria-current="page"':''}>${i(item[1])}<span>${t(item[2],item[3])}</span></a>`).join('')}</nav><div class="dash-sidebar-bottom"><a href="#/connect">${i('plus',16)}${t('Add a connection','Thêm kết nối')}</a><a class="dash-account" href="#/signin"><span class="dash-avatar">${i('discord',18)}</span><div>${e(session.user?.displayName||t('Sign in','Đăng nhập'))}<small>${t('Discord account','Tài khoản Discord')}</small></div></a><a href="#/">${t('View website','Xem website')}</a></div></aside><button class="dash-sidebar-backdrop" data-live-action="menu" aria-label="${t('Close navigation','Đóng điều hướng')}"></button><div class="dash-app"><header class="dash-topbar">${button(api,i(m.sidebar?'x':'menu'),'menu','aria-expanded="'+m.sidebar+'" aria-label="'+t('Navigation','Điều hướng')+'"','ghost dash-menu-button')}<div class="dash-server-select"><span>${i('server')}</span><select data-live-server aria-label="${t('Selected server','Máy chủ đã chọn')}" ${m.busy?'disabled':''}>${m.servers.map(server=>`<option value="${e(server.id)}" ${server.id===m.selected?'selected':''}>${e(server.name)}</option>`).join('')||'<option>—</option>'}</select></div><span class="badge">${freshness(api,m.detail?.snapshot)}</span><div class="dash-topbar-controls">${button(api,i(state.theme==='dark'?'moon':'sun'),'theme','aria-label="'+t('Change theme','Đổi giao diện')+'"','ghost')}${button(api,state.lang.toUpperCase(),'language','aria-label="'+t('Switch language','Đổi ngôn ngữ')+'"','ghost dash-lang')}</div></header><main class="dash-content" id="main-content" tabindex="-1"><div class="dash-view-heading"><div><div class="eyebrow">${e(workspace(m)?.name||'SUNE')} / ${e(current(m)?.name||t('Workspace','Không gian làm việc'))}</div><h1>${t(nav[2],nav[3])}</h1></div><div class="dash-heading-actions">${button(api,t('Refresh','Làm mới'),'refresh',m.pending||m.busy?'disabled':'')}</div></div>${m.error?`<p role="alert">${errorText(api,m.error)}</p>`:''}${m.pending && m.loaded?`<p role="status">${t('Refreshing…','Đang làm mới…')}</p>`:''}${content(m,state,api)}<footer class="dash-demo-foot"><span>◇ Sune</span><span>${t('Your Minecraft workspace','Không gian Minecraft của bạn')}</span></footer></main></div></div>`;
+  }
+  function renderConnect(state,api){
+    const m=model(state),c=m.connect,t=api.t,e=api.escape,gated=gate(m,api),busy=m.busy||m.pending||!admin(m);
+    const code=admin(m) && c.enrollment?.code && Date.parse(c.enrollment.expiresAt)>Date.now()?c.enrollment.code:null;
+    const download=`<p><a class="button secondary" href="assets/connector/sune-connector.mjs" download>${t('Download Node.js connector','Tải connector Node.js')}</a></p>`;
+    const recovery=`<div class="field"><label for="live-connection-draft">${t('Resume an unregistered connection','Tiếp tục kết nối chưa đăng ký')}</label><select class="input" id="live-connection-draft" data-live-draft ${busy?'disabled':''}><option value="">${t('New connection','Kết nối mới')}</option>${m.connections.filter(item=>item.mode==='connector' && item.state!=='revoked' && !m.servers.some(server=>server.connectionId===item.id)).map(item=>`<option value="${e(item.id)}" ${item.id===c.draft?.id?'selected':''}>${e(item.id)} · ${e(item.state)}</option>`).join('')}</select></div>`;
+    const content=`<div class="wrap connect-container"><div class="connect-intro"><div class="eyebrow">SUNE / ${t('CONNECT','KẾT NỐI')}</div><h1>${t('Connect your Minecraft host.','Kết nối host Minecraft của bạn.')}</h1><p>${t('Run a Sune connector next to Minecraft. Your RCON password stays on the host.','Chạy connector Sune cạnh Minecraft. Mật khẩu RCON ở lại host của bạn.')}</p></div><div class="connect-flow">${m.error?`<p class="connect-error" role="alert">${errorText(api,m.error)}</p>`:''}${gated||`${download}${recovery}<label for="connect-workspace">${t('Workspace','Không gian làm việc')}</label><select class="input" id="connect-workspace" data-live-workspace ${busy?'disabled':''}>${m.workspaces.map(item=>`<option value="${e(item.id)}" ${item.id===m.workspaceId?'selected':''}>${e(item.name)}</option>`).join('')}</select>${!admin(m)?`<p>${t('An owner or administrator must enroll a host.','Owner hoặc admin mới có quyền đăng ký host.')}</p>`:''}<form data-live-form="connection"><div class="field"><label for="live-server-name">${t('Server name','Tên máy chủ')}</label><input class="input" id="live-server-name" name="name" value="${e(c.name)}" maxlength="48" required ${c.serverId?'readonly':''}></div>${button(api,t('Create connector draft','Tạo bản nháp connector'),'draft',busy||c.draft?'disabled':'','primary')}</form>${c.draft?`<p>${t('Connection','Kết nối')}: <code>${e(c.draft.id)}</code></p><div class="product-action-row">${button(api,t('Issue enrollment code','Cấp mã đăng ký'),'enroll',busy?'disabled':'')}${button(api,t('Check connector','Kiểm tra connector'),'check',busy?'disabled':'')}${c.check?.state==='succeeded'?button(api,t('Register server','Đăng ký máy chủ'),'register',busy||c.serverId?'disabled':'','primary'):''}</div>${c.check?`<p role="status">${c.check.state==='succeeded'?t('Connector verified. Register this server.','Connector đã được xác minh. Hãy đăng ký máy chủ.'):errorText(api,c.check.errorCode)}</p>`:''}`:''}${code?`<div class="mcp-client-config"><label for="live-enrollment-code">${t('One-time enrollment code','Mã đăng ký một lần')}</label><input class="input mono" id="live-enrollment-code" value="${e(code)}" readonly>${button(api,t('Copy code','Sao chép mã'),'copy-enrollment')}<p>${t('Expires','Hết hạn')}: ${e(new Date(c.enrollment.expiresAt).toLocaleString())}</p><pre>${e(JSON.stringify({origin:location.origin,rconHost:'127.0.0.1',rconPort:25575,rconPassword:'YOUR_PRIVATE_RCON_PASSWORD',enrollmentCode:code},null,2))}</pre><p>${t('Save settings privately on the host, then run:','Lưu settings riêng trên host rồi chạy:')}</p><code>node sune-connector.mjs .local/connector/settings.json</code></div>`:''}${c.serverId?`<a class="button primary" href="#/dashboard/mcp">${t('Open MCP setup','Mở thiết lập MCP')}</a>`:''}<p class="dash-description">${t('Existing host MCP and administrative commands are not available in this connector yet.','Connector này chưa hỗ trợ MCP phía host có sẵn và lệnh quản trị.')}</p>`}</div></div>`;
+    return window.SunePublic.page(state,api,{active:'connect',className:'connect-page',content});
+  }
+  function bind(root,state,api){
+    const m=model(state),route=state.route,shell=route==='/connect'?window.SunePublic.bind(root,state,api):null;let disposed=false,timer;
+    if(!m.loaded && !m.pending && m.phase==='loading')void load(state,api);
+    if(m.loaded && route!=='/connect')timer=setTimeout(()=>{if(!disposed && !m.busy)void load(state,api);},10000);
+    const select=serverId=>{if(m.busy || !m.servers.some(server=>server.id===serverId))return;m.controller?.abort();m.generation++;m.pending=false;m.selected=serverId;m.detail=null;m.profile=null;redraw(api);void load(state,api);};
+    const change=event=>{
+      if(event.target.matches('[data-live-server]'))select(event.target.value);
+      if(event.target.matches('[data-live-workspace]') && !m.busy){m.controller?.abort();m.generation++;m.pending=false;m.workspaceId=event.target.value;m.selected=null;m.detail=null;m.servers=[];m.instances=[];m.grants=[];m.profile=null;m.connect={name:'',hostType:'rcon'};redraw(api);void load(state,api);}
+      if(event.target.matches('[data-live-draft]') && !m.busy){const draft=m.connections.find(item=>item.id===event.target.value);m.connect={name:m.connect.name,hostType:'rcon',...(draft?{draft}:{})};redraw(api);}
+    };
+    async function run(action,element,form){
+      if(m.busy||m.pending)return;m.busy=true;m.error=null;const generation=m.generation,wid=m.workspaceId,selected=m.selected,c=m.connect;
+      const safe=promise=>promise.then(value=>{if(generation!==m.generation || wid!==m.workspaceId)throw new Error('SESSION_REQUIRED');return value;});
+      const path=()=>base(m)+'/connections/'+id(c.draft.id);const instance=()=>m.instances.find(item=>item.serverId===selected && item.state!=='revoked');
+      try{
+        if(action==='workspace')await safe(mutation(m,'/api/v1/workspaces',{name:String(new FormData(form).get('name')).trim()}));
+        if(action==='draft'){c.name=String(new FormData(form).get('name')).trim();c.draft=await safe(mutation(m,base(m)+'/connections',{hostType:c.hostType,mode:'connector'}));m.connections.push(c.draft);}
+        if(action==='enroll'){c.draft=await safe(request(path()));const value=await safe(mutation(m,path()+'/enrollments',{},c.draft.revision));if(location.hash.split('?')[0]==='#/connect')c.enrollment=value;}
+        if(action==='check'){c.draft=await safe(request(path()));c.check=await safe(mutation(m,path()+'/checks',{},c.draft.revision));c.draft=await safe(request(path()));c.enrollment=null;}
+        if(action==='register'){const server=await safe(mutation(m,base(m)+'/servers',{name:c.name,connectionId:c.draft.id,checkId:c.check.id}));c.serverId=server.id;m.selected=server.id;}
+        if(action==='create-instance'){const value=await safe(mutation(m,base(m)+'/mcp-instances',{serverId:selected}));m.instances.push(value);}
+        if(['activate','suspend','revoke-instance'].includes(action)){const item=instance();const value=await safe(mutation(m,'/api/v1/mcp-instances/'+id(item.id),{state:{activate:'ready',suspend:'suspended','revoke-instance':'revoked'}[action]},item.revision,'PATCH'));Object.assign(item,value);m.profile=null;}
+        if(action==='profile'){const item=instance();m.profile={...await safe(request('/api/v1/mcp-instances/'+id(item.id)+'/client-config')),instanceId:item.id};}
+        if(action==='revoke-grant'){const grant=m.grants.find(item=>item.id===element.dataset.grant);Object.assign(grant,await safe(mutation(m,base(m)+'/agent-grants/'+id(grant.id)+'/revoke',{},grant.revision)));}
+        if(action==='revoke-connection'){const server=m.servers.find(item=>item.id===element.dataset.server),route=base(m)+'/connections/'+id(server.connectionId),connection=await safe(request(route));await safe(mutation(m,route+'/revoke',{},connection.revision));m.profile=null;}
+      }catch(error){if(generation===m.generation)m.error=issue(error);}
+      finally{if(generation===m.generation && wid===m.workspaceId){m.busy=false;redraw(api);if(!m.error && !['profile','enroll','draft','check'].includes(action))void load(state,api,true);}}
+    }
+    const click=event=>{
+      const element=event.target.closest('[data-live-action]');if(!element || element.disabled)return;const action=element.dataset.liveAction;
+      if(action==='menu'){m.sidebar=!m.sidebar;redraw(api);return;}
+      if(action==='theme'){api.setTheme(state.theme==='dark'?'light':'dark');return;}
+      if(action==='language'){api.setLang(state.lang==='en'?'vi':'en');return;}
+      if(action==='refresh'){m.phase=m.loaded?'ready':'loading';void load(state,api,true);redraw(api);return;}
+      if(action==='select-server'){select(element.dataset.server);return;}
+      if(action.startsWith('copy-')){
+        const item=m.instances.find(value=>value.serverId===m.selected && value.state!=='revoked');const enrollment=m.connect.enrollment;let text=action==='copy-endpoint'?item?.endpoint:action==='copy-profile'?JSON.stringify(m.profile?.configuration,null,2):enrollment && Date.parse(enrollment.expiresAt)>Date.now()?enrollment.code:null;
+        const fallback=()=>{const input=root.querySelector(action==='copy-endpoint'?'#live-mcp-url':action==='copy-enrollment'?'#live-enrollment-code':'.mcp-client-config pre');input?.focus();if(input?.select)input.select();else if(input){const range=document.createRange();range.selectNodeContents(input);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);}api.toast(api.t('Select and copy the text manually.','Chọn và sao chép nội dung thủ công.'),'info');};
+        if(text){if(navigator.clipboard)navigator.clipboard.writeText(text).then(()=>api.toast(api.t('Copied.','Đã sao chép.'))).catch(fallback);else fallback();}return;
+      }
+      if(action==='draft')return; // Form submission owns its validation.
+      if(['revoke-instance','revoke-grant','revoke-connection'].includes(action)){const wid=m.workspaceId,selected=m.selected;api.confirm({title:api.t('Revoke access?','Thu hồi quyền?'),body:api.t('New requests using this access will be denied.','Yêu cầu mới dùng quyền này sẽ bị từ chối.'),onConfirm:()=>{if(wid===m.workspaceId && selected===m.selected)void run(action,element);}});return;}
+      void run(action,element);
+    };
+    const submit=event=>{const form=event.target.closest('[data-live-form]');if(!form)return;event.preventDefault();if(!form.reportValidity())return;void run(form.dataset.liveForm==='connection'?'draft':form.dataset.liveForm,null,form);};
+    const input=event=>{if(event.target.id==='live-server-name')m.connect.name=event.target.value;};
+    const keydown=event=>{if(event.key==='Escape' && m.sidebar){m.sidebar=false;redraw(api);root.querySelector('.dash-menu-button')?.focus();}if(event.key==='Tab' && m.sidebar && matchMedia('(max-width:767px)').matches){const items=[...root.querySelectorAll('.dash-sidebar a,.dash-sidebar select')];if(event.shiftKey && document.activeElement===items[0]){event.preventDefault();items.at(-1).focus();}else if(!event.shiftKey && document.activeElement===items.at(-1)){event.preventDefault();items[0].focus();}}};
+    root.querySelectorAll('.dash-navigation a').forEach(link=>link.addEventListener('click',()=>{m.sidebar=false;}));
+    if(m.sidebar && matchMedia('(max-width:767px)').matches)root.querySelector('.dash-navigation a.is-active')?.focus();
+    root.addEventListener('click',click);root.addEventListener('change',change);root.addEventListener('submit',submit);root.addEventListener('input',input);root.addEventListener('keydown',keydown);
+    return ()=>{disposed=true;clearTimeout(timer);shell?.();root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('submit',submit);root.removeEventListener('input',input);root.removeEventListener('keydown',keydown);if(location.hash.split('?')[0]!=='#/connect')m.connect.enrollment=null;};
+  }
+  window.addEventListener('sune:session-ended',()=>{const state=window.SunePreview?.state;if(state?.live){clear(state.live);state.live.phase='anonymous';redraw(window.SunePreview.api);}});
+  window.SuneLive={render,renderConnect,bind};
+}());

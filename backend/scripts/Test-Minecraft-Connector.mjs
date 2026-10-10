@@ -36,7 +36,7 @@ const started=new Promise((done,reject)=>{
 });
 try{
   await started;
-  const test=spawn(process.execPath,['--test','test/worker.test.mjs'],{cwd:backend,env:{...process.env,SUNE_REAL_MINECRAFT:'true'},stdio:'inherit',windowsHide:true});
+  const test=spawn(process.execPath,['--test',...(process.env.SUNE_CONNECTOR_RELEASE_TEST==='true'?['--test-name-pattern=REAL local Minecraft']:[]),'test/worker.test.mjs'],{cwd:backend,env:{...process.env,SUNE_REAL_MINECRAFT:'true'},stdio:'inherit',windowsHide:true});
   const timeout=setTimeout(()=>test.kill(),180000);
   try{const code=await new Promise((done,reject)=>{test.once('error',reject);test.once('exit',done);});if(code!==0)process.exitCode=1;}finally{clearTimeout(timeout);if(test.exitCode===null)test.kill();}
 }finally{

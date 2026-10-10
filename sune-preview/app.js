@@ -33,8 +33,9 @@
   }
   const api = {
     t:(en,vi) => state.lang === 'vi' ? vi : en, icon, mark, escape,
+    demoMode:()=>new URLSearchParams(location.hash.split('?')[1]||'').get('demo')==='1',
     server:() => state.data.servers.find(server => server.id === state.selectedServerId) || state.data.servers[0],
-    navigate(path){ if(!path.startsWith('/')) path='/'+path; if(location.hash === '#'+path) render(); else location.hash = path; },
+    navigate(path){ if(!path.startsWith('/')) path='/'+path;if(api.demoMode() && !path.includes('?') && (path.startsWith('/dashboard/') || path==='/connect'))path+='?demo=1';if(location.hash === '#'+path) render(); else location.hash = path; },
     rerender:() => render(false),
     setTheme(mode){ if(!['light','dark','system'].includes(mode))return;state.theme=mode;storage.set('sune-theme',mode);render(false); },
     setLang(lang){if(!['en','vi'].includes(lang))return;state.lang=lang;storage.set('sune-lang',lang);render(false);},
@@ -81,9 +82,9 @@
   const resourceRoutes = ['/docs','/docs/connect','/docs/permissions','/docs/troubleshooting','/pricing','/integrations','/about'];
   const dashboardRoutes = ['overview','servers','mcp','console','status','players','automations','permissions','logs','settings'].map(name=>'/dashboard/'+name);
   const pageAssets = {
-    connect:{key:'SuneConnect',files:['connect.css','connect.js']},
+    connect:{key:'SuneConnect',files:['connect.css','dashboard.css','live-workspace.js','connect.js']},
     resources:{key:'SuneResources',files:['resources.css','resources.js']},
-    dashboard:{key:'SuneDashboard',files:['dashboard.css','mcp-preview.js','dashboard.js']},
+    dashboard:{key:'SuneDashboard',files:['dashboard.css','live-workspace.js','mcp-preview.js','dashboard.js']},
     account:{key:'SuneAuth',files:['auth.css','account-view.js','auth.js']}
   };
   const assetLoads = new Map();
@@ -165,12 +166,15 @@
         root.querySelector('[data-page-retry]').onclick=()=>render(false);root.querySelector('main').focus({preventScroll:true});
       });return;
     }
-    root.innerHTML=provider.render(state,api);cleanup=provider.bind?.(root,state,api);
+    root.innerHTML=provider.render(state,api);
+    if(!dashboardRoutes.includes(state.route) && state.route!=='/connect')root.querySelectorAll('a[href^="#/dashboard/"]').forEach(link=>{if(!link.hash.includes('?') && /demo|sample|mẫu|minh họa/i.test(link.textContent))link.setAttribute('href',link.getAttribute('href')+'?demo=1');});
+    if(api.demoMode())root.querySelectorAll('a[href^="#/dashboard/"],a[href="#/connect"]').forEach(link=>{if(!link.hash.includes('?'))link.setAttribute('href',link.getAttribute('href')+'?demo=1');});
+    cleanup=provider.bind?.(root,state,api);
     const pageCleanup=cleanup, flatCleanup=window.SuneFlatMotion?.bind(root,state);
     cleanup=()=>{pageCleanup?.();flatCleanup?.();};
     root.querySelectorAll('[data-lang]').forEach(el=>el.addEventListener('click',()=>api.setLang(el.dataset.lang)));
     root.querySelectorAll('[data-theme-cycle]').forEach(el=>el.addEventListener('click',()=>{const modes=['light','dark','system'];api.setTheme(modes[(modes.indexOf(state.theme)+1)%3]);}));
-    const title=dashboardRoutes.includes(state.route)?api.t('Demo workspace','Không gian mẫu'):state.route==='/connect'?api.t('Connect your server','Kết nối máy chủ'):resourceRoutes.includes(state.route)&&state.route.startsWith('/docs')?api.t('Documentation','Tài liệu'):state.route==='/pricing'?api.t('Pricing','Chi phí'):state.route==='/integrations'?api.t('Connections','Kết nối'):state.route==='/about'?api.t('About Sune','Về Sune'):state.route==='/'?api.t('Your world. In good hands.','Thế giới của bạn. Sune chăm sóc.'):accountRoutes.includes(state.route)?api.t('Account preview','Tài khoản mẫu'):api.t('Page not found','Không tìm thấy trang');
+    const title=dashboardRoutes.includes(state.route)?api.t(api.demoMode()?'Demo workspace':'Workspace',api.demoMode()?'Không gian mẫu':'Không gian làm việc'):state.route==='/connect'?api.t('Connect your server','Kết nối máy chủ'):resourceRoutes.includes(state.route)&&state.route.startsWith('/docs')?api.t('Documentation','Tài liệu'):state.route==='/pricing'?api.t('Pricing','Chi phí'):state.route==='/integrations'?api.t('Connections','Kết nối'):state.route==='/about'?api.t('About Sune','Về Sune'):state.route==='/'?api.t('Your world. In good hands.','Thế giới của bạn. Sune chăm sóc.'):accountRoutes.includes(state.route)?api.t('Account','Tài khoản'):api.t('Page not found','Không tìm thấy trang');
     document.title='Sune — '+title;
     const main=root.querySelector('#main-content');main?.setAttribute('tabindex','-1');
     // Let native restoration recover a reload in the landing portal journey.

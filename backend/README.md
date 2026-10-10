@@ -17,6 +17,8 @@ The [Agent OAuth/MCP gateway](../docs/backend/AGENT_OAUTH_MCP.md) has explicit c
 
 ## Real Minecraft connector test on Windows
 
+`npm run connector:build` creates the standalone Node 24 download under frontend assets; no npm/PostgreSQL installation is needed on a customer host for that file. The [live workspace source](../docs/backend/LIVE_WORKSPACE.md) now calls the API and keeps samples only in explicit demo mode. Both source and downloadable connector have been verified; neither new frontend nor backend has been deployed, and real Antigravity CLI OAuth remains unverified.
+
 See [the connector contract and setup](../docs/backend/CONNECTOR_PROTOCOL.md). From `backend`, run `scripts/Initialize-Minecraft-Test.ps1`; personally read the EULA and edit its local file if you agree, then run the script with `-Download` and `npm run minecraft:test`. The test uses a private Java 21 runtime and dedicated world on loopback, verifies checksums, creates temporary PostgreSQL/workerd services and stops its owned Minecraft process afterward. It neither uses PikaMC nor changes global Java/PATH/firewall. Downloads/settings/worlds stay ignored in `.local`. Normal tests skip the real-Minecraft case unless explicitly enabled.
 
 ## First local run — no credentials or Docker required

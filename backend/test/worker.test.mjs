@@ -104,7 +104,8 @@ async function connectorMcpRoundtrip(sample,rconSettings){
   let credential,relay,settingsFile;
   const send=sequence=>fetchWorker('/api/v1/connectors/'+credential.connectorId+'/reports',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+credential.credential},body:JSON.stringify({version:1,sequence,deploymentId,connectionState:'connected',observedAt:new Date().toISOString(),sample})});
   async function runDriver(expectedExit=0){
-    const child=spawn(process.execPath,['dist/scripts/connector.js',settingsFile,'--once'],{env:{...process.env,SUNE_CONNECTOR_LOCAL_TEST:'true'},stdio:['ignore','pipe','pipe'],windowsHide:true});
+    const entry=process.env.SUNE_CONNECTOR_RELEASE_TEST==='true'?'../sune-preview/assets/connector/sune-connector.mjs':'dist/scripts/connector.js';
+    const child=spawn(process.execPath,[entry,settingsFile,'--once'],{env:{...process.env,SUNE_CONNECTOR_LOCAL_TEST:'true'},stdio:['ignore','pipe','pipe'],windowsHide:true});
     let output='';for(const stream of [child.stdout,child.stderr])stream.on('data',chunk=>{output=(output+chunk.toString()).slice(-16384);});
     const timer=setTimeout(()=>child.kill(),15000);
     try{const exit=await new Promise((done,reject)=>{child.once('error',reject);child.once('exit',done);});assert.equal(exit,expectedExit,'Private connector process exit status');}finally{clearTimeout(timer);if(child.exitCode===null)child.kill();}

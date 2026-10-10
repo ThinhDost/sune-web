@@ -2,6 +2,8 @@
 
 A frontend using plain HTML, CSS and JavaScript, with locally bundled fonts, character artwork and music. The [public website](https://sune-web.pages.dev/#/signin) connects account views to the production Discord backend. The local Python server previews assets and sample server views without a build step; it does not proxy authentication.
 
+Source now includes the [API workspace and connector setup](../docs/backend/LIVE_WORKSPACE.md), verified locally and awaiting a paired backend/Pages rollout. Default dashboard/setup routes use the real session/API; `#/dashboard/overview?demo=1` and `#/connect?demo=1` explicitly retain the sample experience. Empty/unavailable reads never fall back to fixtures. The published website has not received this change yet.
+
 ## Preview
 
 From this directory, run:
@@ -30,7 +32,7 @@ Open http://127.0.0.1:4173/. The Python preview server supports byte ranges for 
 
 Sune is intended as a SaaS platform providing MCP servers for Minecraft hosts. Each connected Minecraft server has a scoped Sune endpoint for authorized AI clients; a Sune connector or existing host MCP supplies host access. The current implementation previews this model without provisioning services.
 
-English/Vietnamese and light/dark/system preferences persist in the browser. Server state, commands and companion interactions use local sample data. Discord first sign-in creates a real Sune account. MCP setup endpoints are reserved `.example` addresses. Copying a configuration does not authorize a client or establish a connection.
+English/Vietnamese and light/dark/system preferences persist in the browser. Sample server commands/companion interactions remain in explicit demo mode. Live source reads scoped API observations and uses instance endpoints returned by the backend, with unavailable metrics shown as null. Discord first sign-in creates a real Sune account. Copying a configuration does not authorize a client or establish a connection. Host passwords, Discord tokens, MCP tokens and CSRF values are not stored in browser storage.
 
 ## Production account flow
 

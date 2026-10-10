@@ -21,6 +21,7 @@
     "worker:build": "wrangler deploy --dry-run --outdir .local/worker-bundle",
     "worker:test": "npm run worker:build && node --test test/worker.test.mjs",
     "connector": "node dist/scripts/connector.js",
+    "connector:build": "node scripts/build-connector.mjs",
     "minecraft:test": "npm run worker:build && node scripts/Test-Minecraft-Connector.mjs"
   },
   "dependencies": {

@@ -24,7 +24,7 @@ flowchart LR
   Existing -.-> OtherMC[Minecraft của host]
 ```
 
-Mũi tên mô tả thiết kế đích. Gateway/Agent OAuth đã xây và kiểm thử local theo [mốc 2](AGENT_OAUTH_MCP.md), chưa deploy; connector còn tiếp theo. Instance là binding logic trong gateway dùng chung, không phải một VPS/container mới cho mỗi khách hàng. Client thực được người dùng xác nhận là Antigravity CLI 1.3.2; đã chọn Minecraft thử riêng trên máy Windows cho mốc 3.
+Mũi tên mô tả thiết kế đích. Gateway/Agent OAuth và connector đã xây, kiểm thử local với Minecraft thật, chưa deploy. Instance là binding logic trong gateway dùng chung, không phải một VPS/container mới cho mỗi khách hàng. Người dùng báo Antigravity CLI 1.3.2; binary đang cài báo 1.3.3. Minecraft thử riêng trên Windows đã được dùng ở mốc 3.
 
 ## Mốc 1 — vòng đời kết nối và server
 
@@ -67,6 +67,8 @@ Nếu có một existing MCP HTTPS/private được chủ thể có quyền cung
 **Hoàn tất khi:** dữ liệu từ Minecraft thật xuất hiện đúng workspace/server qua API và MCP; host ngắt kết nối phản ánh stale/unavailable; sai credential/binding/replay bị từ chối; revoke connector chặn upload tiếp. Chỉ thử trên môi trường được phép, không dùng host PikaMC làm mặc định. Môi trường thật mới chưa được provision; chọn host/runtime/tài nguyên trước khi cài.
 
 ## Mốc 4 — nối dashboard vào dữ liệu thật và chốt MVP chỉ đọc
+
+**Trạng thái:** [Workspace source](LIVE_WORKSPACE.md) đã nối API và qua browser mock flow/56 layout cases; file connector phân phối đã thử với Minecraft thật. Chưa publish frontend/backend mới; chưa kiểm chứng consent/call bằng Antigravity CLI thực. Vì vậy chưa đánh dấu toàn bộ read-only MVP hoàn tất. Rollout cần migrations 002–004, least-privilege grants, OAuth KV/binding và Worker/Pages routes đồng bộ.
 
 Thay nguồn mẫu trong luồng thêm server/MCP configuration/status/players bằng API đã hoàn thành, giữ thiết kế frontend hiện tại. Hiển thị loading, empty, expired session, unavailable/stale và lỗi kết nối rõ ràng. Khi đổi selected server, không để response cũ ghi đè server mới. Không fallback sang fixtures trong live mode. Logs và tính năng không hỗ trợ phải có trạng thái đúng capability.
 

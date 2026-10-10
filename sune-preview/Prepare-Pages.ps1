@@ -23,7 +23,7 @@ if (Test-Path -LiteralPath $pagesOutputRoot) {
 
 $pagesRootFiles = @(Get-ChildItem -LiteralPath $pagesSourceRoot -File |
   Where-Object { $_.Extension -in '.html', '.css', '.js' })
-$pagesAssetExtensions = @('.js', '.css', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.cur', '.woff', '.woff2', '.ttf', '.otf', '.txt', '.mp3', '.m4a', '.ogg', '.wav', '.flac')
+$pagesAssetExtensions = @('.js', '.mjs', '.css', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.cur', '.woff', '.woff2', '.ttf', '.otf', '.txt', '.mp3', '.m4a', '.ogg', '.wav', '.flac')
 $pagesAssetFiles = @(Get-ChildItem -LiteralPath (Join-Path $pagesSourceRoot 'assets') -File -Recurse |
   Where-Object { $_.Extension -in $pagesAssetExtensions })
 $pagesFiles = @($pagesRootFiles) + @($pagesAssetFiles)
@@ -54,7 +54,7 @@ foreach ($pagesAudioFile in ($pagesAssetFiles | Where-Object { $_.Extension -in 
 $pagesWorkerTemplate = Get-Content -LiteralPath $pagesWorkerTemplatePath -Raw
 $pagesWorker = $pagesWorkerTemplate.Replace('__TRACK_SIZES__', ($pagesTrackSizes | ConvertTo-Json -Compress))
 [IO.File]::WriteAllText((Join-Path $pagesOutputRoot '_worker.js'), $pagesWorker, (New-Object Text.UTF8Encoding($false)))
-$pagesRoutes = '{"version":1,"include":["/assets/music/*","/auth/*","/api/*","/mcp/*","/healthz","/readyz"],"exclude":[]}'
+$pagesRoutes = '{"version":1,"include":["/assets/music/*","/auth/*","/api/*","/mcp/*","/oauth/*","/.well-known/oauth-protected-resource/*","/.well-known/oauth-authorization-server/*","/healthz","/readyz"],"exclude":[]}'
 [IO.File]::WriteAllText((Join-Path $pagesOutputRoot '_routes.json'), $pagesRoutes, (New-Object Text.UTF8Encoding($false)))
 Write-Output ('Pages bundle: ' + $pagesOutputRoot)
 Write-Output ('Files: ' + ($pagesFiles.Count + 3))

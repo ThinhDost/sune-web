@@ -1,0 +1,11 @@
+import { build } from 'esbuild';
+import { readFile,mkdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { dirname,resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
+const output=resolve(root,'../sune-preview/assets/connector/sune-connector.mjs');
+await mkdir(dirname(output),{recursive:true});
+const result=await build({absWorkingDir:root,entryPoints:[resolve(root,'scripts/connector.ts')],outfile:output,bundle:true,platform:'node',format:'esm',target:'node24',minify:false,sourcemap:false,metafile:true,legalComments:'none'});
+for(const entry of Object.values(result.metafile.outputs))if(entry.imports.some(item=>!item.path.startsWith('node:')))throw new Error('Connector release must depend only on Node built-ins');
+const bytes=await readFile(output);console.log('Standalone connector: '+bytes.length+' bytes; SHA256 '+createHash('sha256').update(bytes).digest('hex'));
