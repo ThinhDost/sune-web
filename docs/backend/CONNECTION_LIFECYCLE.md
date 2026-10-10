@@ -34,7 +34,7 @@ Credential reference là metadata do adapter tin cậy provision, **chưa có pu
 
 `HostVerifier` là interface phía backend, nhận binding và AbortSignal, trả external identity/canonical read capabilities/provenance. Tests inject double có `source:"fixture"`; production cấm fixture provenance. Mặc định không có adapter: Check kết thúc failed với `HOST_ADAPTER_NOT_CONFIGURED`, connection unreachable. Server registration bị chặn. Không có route để browser tự gửi kết quả kiểm tra.
 
-Quyền read capability lấy từ kết quả được xác minh, không suy ra từ host type. Không tạo observations khi verify/register. Snapshot chưa có sample trả unavailable và metric null; players unsupported khác với danh sách người chơi rỗng. Write tools vẫn disabled. MCP transport/client authorization đã xây ở [mốc 2](AGENT_OAUTH_MCP.md); connector enrollment/observations ở mốc 3. Production chưa deploy các extension này.
+Quyền read capability lấy từ kết quả được xác minh, không suy ra từ host type. Không tạo observations khi verify/register. Snapshot chưa có sample trả unavailable và metric null; players unsupported khác với danh sách người chơi rỗng. Write tools vẫn disabled. MCP transport/client authorization ở [mốc 2](AGENT_OAUTH_MCP.md) và connector enrollment/observations ở mốc 3 đều đã deploy trong rollout chỉ đọc.
 
 Hạn mức một non-revoked instance/workspace là **giới hạn kỹ thuật private beta**, không phải gói tính tiền. Transaction khóa workspace để kiểm tra quota và tạo instance; cả draft và suspended đều chiếm hạn mức. Revoke giải phóng hạn mức; instance mới có ID/endpoint khác. Đổi binding suspend mọi instance liên quan; instance lưu binding version ban đầu, không tự nhận quyền từ binding mới.
 

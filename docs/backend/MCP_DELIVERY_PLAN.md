@@ -64,7 +64,7 @@ Ban đầu xác minh status và danh sách người chơi trong runtime Minecraf
 
 Nếu có một existing MCP HTTPS/private được chủ thể có quyền cung cấp, có thể thêm adapter thứ hai: bounded discovery, verify server binding và exact typed mapping. Không proxy `minecraft_command` raw hoặc fetch URL khách hàng tùy ý; giữ SSRF guard, DNS/redirect/TLS checks theo blueprint.
 
-**Hoàn tất khi:** dữ liệu từ Minecraft thật xuất hiện đúng workspace/server qua API và MCP; host ngắt kết nối phản ánh stale/unavailable; sai credential/binding/replay bị từ chối; revoke connector chặn upload tiếp. Chỉ thử trên môi trường được phép, không dùng host PikaMC làm mặc định. Môi trường thật mới chưa được provision; chọn host/runtime/tài nguyên trước khi cài.
+**Hoàn tất khi:** dữ liệu từ Minecraft thật xuất hiện đúng workspace/server qua API và MCP; host ngắt kết nối phản ánh stale/unavailable; sai credential/binding/replay bị từ chối; revoke connector chặn upload tiếp. Chỉ thử trên môi trường được phép, không dùng host PikaMC làm mặc định. Windows test host đã dùng theo lựa chọn của người dùng; một host mới khác vẫn cần xác định quyền chạy connector/runtime/tài nguyên trước khi cài.
 
 ## Mốc 4 — nối dashboard vào dữ liệu thật và chốt MVP chỉ đọc
 
