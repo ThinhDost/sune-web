@@ -243,7 +243,7 @@ Log Sune ở Node local chỉ ghi method, mẫu route, status và request ID. N�
 
 Đọc theo thứ tự: `backend/README.md` để chạy local; `backend/openapi.json` để xem hợp đồng thực; `backend/src/sessions.ts` và `reads.ts` để hiểu quyền; `backend/test/foundation.test.ts` để xem cả request được phép và bị từ chối.
 
-Một kiểm thử đạt chứng minh tình huống đó hoạt động trong môi trường thử, không chứng minh tất cả cấu hình production đều đúng. Discord thật đã được bạn kiểm tra local và production; mục 12 ghi chi tiết. Upstream discovery, MCP OAuth, provisioning, worker/approval, connector và billing vẫn chưa có. Audit đã được ghi cùng transaction, runtime role production không sửa/xóa audit, nhưng database owner vẫn có quyền quản trị. Retention cho phiên/flow, thử restore backup, monitoring đã lọc và kiểm soát lạm dụng toàn cục còn cần hoàn thiện.
+Một kiểm thử đạt chứng minh tình huống đó hoạt động trong môi trường thử, không chứng minh tất cả cấu hình production đều đúng. Discord thật đã được bạn kiểm tra local và production; mục 12 ghi chi tiết. MCP OAuth/gateway đã xây và kiểm thử local ở mục 14, chưa deploy. Upstream discovery thật, connector, worker/approval và billing vẫn chưa có. Audit đã được ghi cùng transaction, runtime role production không sửa/xóa audit, nhưng database owner vẫn có quyền quản trị. Retention, thử restore backup, monitoring đã lọc và kiểm soát lạm dụng toàn cục còn cần hoàn thiện.
 
 Không cần gửi asset hoặc credential trong chat. Discord credential đã chuẩn bị trong file riêng và Worker secret store; không dùng database owner làm runtime credential. Runtime role, Hyperdrive, routing và consent production đã kiểm chứng ở mục 12. Phần MCP tiếp theo cần metadata/schema đã bỏ secret cùng đường HTTPS/private tới host.
 
@@ -286,3 +286,21 @@ Frontend ở Cloudflare Pages (`sune-web.pages.dev`); backend ở Worker `sune-a
 **Vận hành:** giới hạn Cloudflare hiện tính gần đúng theo từng điểm mạng, không phải quota toàn cầu. Preview không có service binding production. Logs tự động của Worker và application được tắt để tránh lưu URL chứa OAuth code; cần bổ sung monitoring đã lọc dữ liệu, retention cho session hết hạn và thử phục hồi backup trong phần vận hành tiếp theo. Deploy dùng Wrangler; push Git không tự publish. Không cần Docker/VPS riêng cho kiến trúc này. Hướng dẫn và SQL xem dữ liệu: [PRODUCTION_DEPLOYMENT.md](docs/backend/PRODUCTION_DEPLOYMENT.md).
 
 **Dependency và công cụ:** thư viện phụ thuộc có thể mang lỗi dù mã của mình không đổi. Kiểm tra cả dependency runtime lẫn công cụ build/test. Đợt này `npm audit` phát hiện cảnh báo qua `sharp` trong bộ công cụ Miniflare/Wrangler; đã cập nhật bản cố định Wrangler `4.149.0` và Miniflare `5.20261006.1-alpha`. Đây là dependency công cụ, không phải chức năng xử lý ảnh của backend Sune. [Advisory của sharp](https://github.com/advisories/GHSA-wq5f-xc86-pv6w). Sau cập nhật, audit báo 0 lỗ hổng đã biết và cả 6 kiểm thử workerd/PostgreSQL chạy lại đều đạt; điều này chỉ phản ánh tình huống kiểm thử và dữ liệu advisory tại thời điểm kiểm tra, không chứng minh phần mềm hoàn toàn an toàn. Lockfile giúp lần cài sau dùng đúng phiên bản đã kiểm thử; không dùng `audit fix --force` để đổi phiên bản lớn mà chưa kiểm chứng.
+
+## 14. Quyền của AI Agent và cổng MCP — 2026-10-10
+
+**Hai lần đăng nhập khác nhau:** Discord giúp Sune biết admin là ai. OAuth của MCP giúp biết AI client nào được admin cho phép đọc server nào. Cookie dashboard và Discord access token không trở thành token MCP; Agent phải xin quyền riêng cho đúng instance.
+
+**Tech stack bổ sung:** `@modelcontextprotocol/server` 2.3.1 xử lý MCP Fetch/Streamable HTTP và legacy stateless; Zod 4.6.5 định nghĩa input tool chặt chẽ; Cloudflare `workers-oauth-provider` 1.2.3 xử lý OAuth/DCR/code/token và browser-bound consent. Client SDK 2.3.1 chỉ dùng kiểm thử. Dùng validator phù hợp Workers, không sinh mã từ schema client. Không bật lệnh Minecraft thô, shell hoặc write tools.
+
+**PKCE:** Agent tạo chuỗi bí mật ngẫu nhiên, chỉ gửi hash S256 khi xin quyền. Khi đổi code nó phải trình chuỗi gốc. Người lấy được code vẫn thiếu chuỗi này. PKCE không thay thế consent, redirect validation hay kiểm tra membership.
+
+**Resource binding:** Token chỉ dùng cho URL MCP của một instance. Trên mỗi request/tool call Sune kiểm tra database: grant, user, client, workspace, instance, binding version, thời hạn, role, trạng thái và policy. Token server A không dùng được ở server B. Thay binding host làm quyền cũ mất hiệu lực; token được mã hóa hợp lệ chưa đủ chứng minh quyền còn hiệu lực.
+
+**KV và PostgreSQL:** Thư viện dùng Workers KV cho thông tin OAuth với props mã hóa. KV có thể cập nhật chậm giữa các điểm mạng. Sune bổ sung hash và row lock/transaction PostgreSQL để chặn dùng lại code, refresh và consent. Admin grant-revoke chặn request mới qua database ngay. Bảng guard không lưu token/code/consent handle nguyên bản. Access token sống 15 phút; grant/refresh tối đa 7 ngày. Refresh retry cùng token bị chặn; mất response có thể cần cấp quyền lại. Cleanup guard/phiên hết hạn và quota lạm dụng toàn cầu còn ở mốc vận hành.
+
+**Consent an toàn:** Tên client DCR tự khai được escape và ghi rõ chưa xác minh. Form cần session CSRF, exact Origin và cookie ràng buộc browser; có CSP/no-frame/no-referrer/no-store. Discord login không tự đồng ý cho Agent. API grant list/revoke dùng revision, idempotency và audit; admin không cần biết bearer token để revoke.
+
+**Bằng chứng:** 67 kiểm thử Node/PostgreSQL và 11 kiểm thử workerd/PostgreSQL đạt, gồm SDK, legacy transport, runtime SQL role hạn chế, replay đồng thời, cross-instance và thay role/policy/binding. npm audit báo 0 advisory đã biết lúc kiểm tra. Đây là kiểm thử phần mềm với dữ liệu adapter thử riêng, chưa phải Minecraft thật hoặc chứng nhận an toàn toàn hệ thống.
+
+**Mã nguồn khác production:** Migrations 002/003 và gateway mới chưa deploy. Repo để `MCP_ENABLED=false`; cần KV binding thật và rollout được yêu cầu trước khi bật. Người dùng chọn Antigravity CLI 1.3.2 và Minecraft thử riêng trên Windows. Bước tiếp theo là connector outbound HTTPS với RCON private; không cần Docker. Xem [hợp đồng OAuth/MCP](docs/backend/AGENT_OAUTH_MCP.md).

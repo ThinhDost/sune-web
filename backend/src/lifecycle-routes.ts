@@ -17,7 +17,7 @@ const schema=(fields:Record<string,unknown>,result:unknown,status=200)=>({...fie
 const etag=(reply:FastifyReply,value:{revision:number})=>reply.header('ETag',`"${value.revision}"`);
 const ctx=(request:FastifyRequest,workspaceId:string,path:string)=>({workspaceId,userId:user(request),requestId:request.id,method:request.method,path,key:idempotencyKey(request.headers['idempotency-key'])});
 const base=(workspaceId:string)=>`/api/v1/workspaces/${workspaceId}`;
-export function registerLifecycleRoutes(api:FastifyInstance,pool:pg.Pool,config:Config,verifier?:HostVerifier) {
+export function registerLifecycleRoutes(api:FastifyInstance,pool:pg.Pool,config:Config,verifier?:HostVerifier,mcpAvailable=false) {
   api.get('/workspaces/:workspaceId/connections',{schema:{...schema({params:workspaceParams,querystring:listQuery},connectionSchema),response:{200:collection(connectionSchema),'4xx':errorSchema,'5xx':errorSchema}}},async request=>{
     const {workspaceId}=params(request); await adminAccess(pool,workspaceId,user(request));
     const query=request.query as {limit?:string;cursor?:string},limit=Number(query.limit ?? 50),scope=JSON.stringify([user(request),workspaceId,'connections']);
@@ -61,6 +61,6 @@ export function registerLifecycleRoutes(api:FastifyInstance,pool:pg.Pool,config:
   });
   api.patch('/mcp-instances/:instanceId',{schema:schema({params:instanceParams,body:instanceStateBody},instanceSchema)},async(request,reply)=>{
     const {instanceId}=params(request),current=await instanceAccess(pool,config,instanceId,user(request));
-    const value=await changeInstance(pool,config,ctx(request,current.workspace_id,'/api/v1/mcp-instances/'+instanceId),instanceId,(request.body as {state:'ready'|'suspended'|'revoked'}).state,revisionHeader(request.headers['if-match'])); etag(reply,value); return data(request,value);
+    const value=await changeInstance(pool,config,ctx(request,current.workspace_id,'/api/v1/mcp-instances/'+instanceId),instanceId,(request.body as {state:'ready'|'suspended'|'revoked'}).state,revisionHeader(request.headers['if-match']),mcpAvailable); etag(reply,value); return data(request,value);
   });
 }

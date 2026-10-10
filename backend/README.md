@@ -13,7 +13,7 @@ Updated 2026-10-10. Discord sign-in and the foundation API run in production. Th
 - Explicit local fixtures. Unavailable metrics remain null; stale observations retain the last known sample.
 - [OpenAPI 3.1](openapi.json) generated from runtime route schemas. [Implementation status](../docs/backend/IMPLEMENTATION_STATUS.md) distinguishes these routes from the larger proposed contract.
 
-No live host adapter, inbound MCP OAuth/transport, client grants, connector, operation worker, approvals, automation or billing is available yet. `/mcp/{instanceId}` returns 501; client configuration/activation returns 503. A draft endpoint is an identifier, not a working MCP service. Do not run production migration/deployment merely to try the local lifecycle tests.
+The [Agent OAuth/MCP gateway](../docs/backend/AGENT_OAUTH_MCP.md) is also built and tested locally: explicit consent/PKCE, resource-bound grants, replay guards, admin revocation and read-only SDK transport. Workers requires `MCP_ENABLED=true` and `OAUTH_KV` to enable it; the repository default is disabled. Node's ordinary local runner still has no OAuth KV handler. No new cloud migration/deployment was performed. A draft endpoint is an identifier, not a working host connection. No live host adapter, connector, operation worker, approvals, automation or billing is available yet.
 
 ## First local run — no credentials or Docker required
 

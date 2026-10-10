@@ -4,7 +4,7 @@ import { object, errorSchema } from './schema.js';
 export const loginSchema = {
   summary: 'Start the configured web sign-in flow',
   description: 'Redirects to direct Discord OAuth2 or the configured managed OIDC provider. Returns 503 when neither is configured. This does not authorize MCP clients.',
-  querystring: object({ returnTo: { type: 'string', maxLength: 120 } }, []),
+  querystring: object({ returnTo: { type: 'string', maxLength: 4096 } }, []),
   response: { 302: { type: 'null', description: 'Redirect to the configured provider', headers: { Location: { type: 'string', format: 'uri' } } }, '4xx': errorSchema, '5xx': errorSchema }
 };
 export const callbackSchema = {

@@ -6,7 +6,7 @@ Phần mở rộng SaaS instance/client grants/enrollment/usage nằm trong [SAA
 
 **Triển khai 2026-10-08:** một phần nền đã có runtime; xem [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) và [OpenAPI thực](../../backend/openapi.json). Tài liệu này vẫn là hợp đồng mục tiêu, không ngụ ý mọi route đã hoạt động. Runtime dùng UUID; console sequence là decimal string để giữ chính xác bigint. Logout cần phiên hợp lệ và không yêu cầu Idempotency-Key; sau thu hồi, gọi lại trả 401.
 
-**Runtime bổ sung 2026-10-10:** [Connection lifecycle](CONNECTION_LIFECYCLE.md) ghi hợp đồng đã xây cho draft/check/cancel/revoke, đăng ký/rename server và draft/suspend/revoke instance. Check hiện chạy bounded trong request và trả 201 với state cuối; chưa có job async trả 202. Credential ingestion, ready activation, client config và MCP transport chưa có. Các phần tương lai bên dưới không thay thế OpenAPI thực. Billing được hoãn theo yêu cầu người dùng.
+**Runtime bổ sung 2026-10-10:** [Connection lifecycle](CONNECTION_LIFECYCLE.md) ghi hợp đồng đã xây cho draft/check/cancel/revoke, đăng ký/rename server và instance. Check chạy bounded trong request và trả 201 state cuối. [Agent OAuth/MCP](AGENT_OAUTH_MCP.md) bổ sung feature-gated activation/client profile, grant list/revoke và SDK transport riêng REST. Chưa deploy; host adapter/credential ingestion/connector chưa có. Các phần tương lai bên dưới không thay thế OpenAPI thực. Billing được hoãn theo yêu cầu người dùng.
 
 ## Quy ước chung
 

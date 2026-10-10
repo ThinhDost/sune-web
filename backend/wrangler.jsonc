@@ -13,7 +13,8 @@
   "preview_urls": false,
   "vars": {
     "PUBLIC_ORIGIN": "https://sune-web.pages.dev",
-    "DISCORD_CLIENT_ID": "1558007339959848970"
+    "DISCORD_CLIENT_ID": "1558007339959848970",
+    "MCP_ENABLED": "false"
   },
   "ratelimits": [
     {

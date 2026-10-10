@@ -21,12 +21,14 @@ export async function finishSignIn(pool: pg.Pool, identity: { issuer: string; su
     return raw;
   });
 }
-export async function authenticate(pool: pg.Pool, config: Config, request: FastifyRequest) {
-  const raw = request.cookies[cookieName(config)];
+export async function sessionPrincipal(pool:pg.Pool,raw:string|undefined):Promise<Principal> {
   if (!raw || !/^[A-Za-z0-9_-]{43}$/.test(raw)) throw new ApiError(401,'AUTH_REQUIRED','Sign in to continue');
   const result = await pool.query('SELECT u.id,u.display_name,s.csrf_token,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now()', [hash(raw)]);
   const row = result.rows[0]; if (!row) throw new ApiError(401,'AUTH_REQUIRED','Sign in to continue');
-  request.principal = { userId: row.id, displayName: row.display_name, csrfToken: row.csrf_token, expiresAt: row.expires_at };
+  return { userId: row.id, displayName: row.display_name, csrfToken: row.csrf_token, expiresAt: row.expires_at };
+}
+export async function authenticate(pool: pg.Pool, config: Config, request: FastifyRequest) {
+  request.principal=await sessionPrincipal(pool,request.cookies[cookieName(config)]);
 }
 export function csrf(config: Config, request: FastifyRequest) {
   const origin = request.headers.origin; const value = request.headers['x-csrf-token'];

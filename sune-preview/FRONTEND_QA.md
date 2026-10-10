@@ -1,5 +1,9 @@
 # Frontend completion check — 2026-10-05
 
+## MCP/OAuth gateway routing — 2026-10-10, source only
+
+Added private service routing for `/oauth` and two fixed OAuth discovery prefixes. Gateway tests cover canonical-origin preview isolation, trusted IP replacement, cookies/manual redirects, static assets and direct SSE stream pass-through. No visual/UI change, Pages deployment or new Minecraft connection is claimed. The uncommitted music playlist stays outside this task's commit.
+
 ## Language scroll restoration and readable small text — 2026-10-09
 
 Reproduced a roughly 5,000px upward jump when switching language at the footer: removing portal/console pin spacers during a full redraw clamped native scroll. Same-route redraws now capture the viewport before cleanup and restore the page bottom, active pin progress or reading-section offset after rebuilding. Refresh temporarily disables native smooth scrolling; a font/layout follow-up yields to new user input. Top-of-page and route-navigation behavior remain intact. Footer language controls retain their own keyboard focus instead of focusing the matching header control.

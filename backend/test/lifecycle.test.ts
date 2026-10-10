@@ -52,7 +52,7 @@ test('Migration upgrades a stamped foundation database and preserves application
     await client.query('CREATE TABLE schema_migrations(name text PRIMARY KEY,checksum text NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())');
     await client.query(first.source);await client.query('INSERT INTO schema_migrations(name,checksum) VALUES($1,$2)',[first.name,first.checksum]);
     await client.query('INSERT INTO users(id,display_name) VALUES($1,$2)',[ids.ownerA,'Keep this user']);
-    assert.equal((await migrateNeon(client,'sune_upgrade')).publicTableCount,18);
+    assert.equal((await migrateNeon(client,'sune_upgrade')).publicTableCount,20);
     assert.equal((await client.query('SELECT display_name FROM users WHERE id=$1',[ids.ownerA])).rows[0].display_name,'Keep this user');
     await client.query("DELETE FROM schema_migrations WHERE name='001_foundation.sql'");
     await assert.rejects(migrateNeon(client,'sune_upgrade'),/Unrecognized migration history/);

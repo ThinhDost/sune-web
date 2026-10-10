@@ -9,12 +9,14 @@ import validators from '../.local/compiled/validators.cjs';
 import serializers from '../.local/compiled/serializers.cjs';
 import type { FastifyInstance } from 'fastify';
 import { fetchRouter } from './fetch-router.js';
+import { agentOAuth,oauthInstanceId } from './agent-oauth.js';
 
 type Limiter = { limit(input: { key: string }): Promise<{ success: boolean }> };
 export type WorkerEnv = {
   PUBLIC_ORIGIN: string; DISCORD_CLIENT_ID: string; DISCORD_CLIENT_SECRET: string;
   CURSOR_SIGNING_KEY: string; OIDC_FLOW_KEY: string;
   HYPERDRIVE: { connectionString: string }; AUTH_LIMITER: Limiter; API_LIMITER: Limiter;
+  MCP_ENABLED?: string; OAUTH_KV?: unknown;
 };
 const env = bindings as unknown as WorkerEnv;
 const config = readConfig({ NODE_ENV: 'production', PUBLIC_ORIGIN: env.PUBLIC_ORIGIN,
@@ -61,6 +63,7 @@ async function boundedBody(request: Request) {
 export default {
   async fetch(request: Request, env: WorkerEnv, ctx: { waitUntil(promise: Promise<unknown>): void }): Promise<Response> {
     const url = new URL(request.url);
+    if(request.url.length>8192)return failure(414,'URL_TOO_LARGE','Request URL is too large');
     // Pages preview deployments must never access the production sessions/DB.
     if (url.origin !== config.origin) return failure(403, 'ORIGIN_REJECTED', 'Use the official Sune website');
     const ip = request.headers.get('x-sune-client-ip'); // supplied by the private Pages gateway
@@ -68,7 +71,7 @@ export default {
     try {
       const key = hash(ip);
       if (!(await env.API_LIMITER.limit({ key })).success ||
-          (['/auth/login','/auth/callback'].includes(url.pathname) && !(await env.AUTH_LIMITER.limit({ key: key + ':' + url.pathname })).success)) {
+          ((['/auth/login','/auth/callback'].includes(url.pathname) || url.pathname.startsWith('/oauth/')) && !(await env.AUTH_LIMITER.limit({ key: key + ':' + (url.pathname.startsWith('/oauth/')?'agent-oauth':url.pathname) })).success)) {
         return failure(429, 'RATE_LIMITED', 'Please wait before trying again');
       }
     } catch { return failure(503, 'RATE_LIMIT_UNAVAILABLE', 'Please try again later'); }
@@ -78,13 +81,35 @@ export default {
     const pool = new pg.Pool({ connectionString: env.HYPERDRIVE.connectionString, max: 2,
       connectionTimeoutMillis: 5000, idleTimeoutMillis: 1000, statement_timeout: 5000 });
     pool.on('error', () => {}); // raw driver errors may contain connection details
+    let streamOwnsPool=false;
     try {
       return await database.run(pool, async () => {
+        const mcpAvailable=env.MCP_ENABLED==='true' && !!env.OAUTH_KV;
+        if(oauthInstanceId(url.pathname)) {
+          if(!mcpAvailable)return failure(503,'MCP_NOT_READY','MCP authorization is not enabled');
+          const oauthRequest=new Request(request.url,{method:request.method,headers:request.headers,...(payload?{body:new Uint8Array(payload)}:{})});
+          const response=await agentOAuth(oauthRequest,pool,config,{OAUTH_KV:env.OAUTH_KV},ctx as Parameters<typeof agentOAuth>[4]);
+          const responseHeaders=new Headers(response.headers);
+          for(const [name,value]of Object.entries(securityHeaders))responseHeaders.set(name,value);
+          if(!response.body)return new Response(null,{status:response.status,headers:responseHeaders});
+          // SDK SSE responses remain streams. Keep the request's DB sockets alive
+          // until delivery completes/cancels, bounded by the transport deadline.
+          const reader=response.body.getReader();let finish!:()=>void;
+          const done=new Promise<void>(resolve=>{finish=resolve;});let ended=false;
+          const timeout=setTimeout(()=>{void reader.cancel().catch(()=>{});finish();},30000);
+          const release=()=>{if(!ended){ended=true;clearTimeout(timeout);finish();}};
+          streamOwnsPool=true;ctx.waitUntil(done.then(()=>pool.end()).catch(()=>{}));
+          const body=new ReadableStream<Uint8Array>({
+            async pull(controller){try{const chunk=await reader.read();if(chunk.done){controller.close();release();}else controller.enqueue(chunk.value);}catch(error){controller.error(error);release();}},
+            async cancel(reason){try{await reader.cancel(reason);}finally{release();}}
+          });
+          return new Response(body,{status:response.status,headers:responseHeaders});
+        }
         const headers = Object.fromEntries(request.headers);
         delete headers['x-sune-client-ip'];
         // App lifecycle and sockets belong to this request. Schemas are compiled
         // at build time; Workers never compile client-supplied code/schema.
-        const app = await buildApp(scopedPool, config, { rateLimits: false, compilers, runtimeApp: fetchRouter(),
+        const app = await buildApp(scopedPool, config, { rateLimits: false, compilers, runtimeApp: fetchRouter(),mcpAvailable,
           // Workers does not implement redirect:'error'. Manual mode returns 3xx
           // to boundedFetch, which rejects it without forwarding credentials.
           authFetch: (url, init) => fetch(url, { ...init, redirect: 'manual' }) });
@@ -102,6 +127,6 @@ export default {
           { status: result.statusCode, headers: responseHeaders });
       });
     } catch { return failure(503, 'SERVICE_UNAVAILABLE', 'Please try again later'); }
-    finally { ctx.waitUntil(pool.end().catch(() => {})); }
+    finally { if(!streamOwnsPool)ctx.waitUntil(pool.end().catch(() => {})); }
   }
 };

@@ -28,7 +28,7 @@ function sliceStream(body, start, end) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (/^\/(?:auth|api|mcp)(?:\/|$)/.test(url.pathname) || ['/healthz','/readyz'].includes(url.pathname)) {
+    if (/^\/(?:auth|api|mcp|oauth)(?:\/|$)/.test(url.pathname) || /^\/\.well-known\/oauth-(?:protected-resource|authorization-server)(?:\/|$)/.test(url.pathname) || ['/healthz','/readyz'].includes(url.pathname)) {
       const headers = { 'Cache-Control':'no-store', 'Referrer-Policy':'no-referrer', 'X-Content-Type-Options':'nosniff', 'X-Frame-Options':'DENY' };
       const failure = (status, code) => Response.json({error:{code,message:'Please use the official Sune website and try again',retryable:status===503}}, {status,headers});
       if (url.origin !== 'https://sune-web.pages.dev') return failure(403,'ORIGIN_REJECTED');

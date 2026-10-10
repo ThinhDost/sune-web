@@ -4,12 +4,15 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID,createHash } from 'node:crypto';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import pg from 'pg';
 import { LocalPostgres } from '../dist/scripts/local-postgres.js';
 import { migrate } from '../dist/src/migrate.js';
 import { issueSession } from '../dist/src/sessions.js';
+import { policyDefaults } from '../dist/src/registry.js';
+import { grantRuntimePrivileges } from '../dist/src/runtime-privileges.js';
+import { Client,StreamableHTTPClientTransport,PROTOCOL_VERSION_META_KEY,CLIENT_INFO_META_KEY,CLIENT_CAPABILITIES_META_KEY } from '@modelcontextprotocol/client';
 
 const origin='https://sune-web.pages.dev';
 let cluster, pool, mf, tokenCalls=0, id=0;
@@ -24,9 +27,12 @@ before(async()=>{
   await cluster.initialise();await cluster.start();await cluster.createDatabase('sune_worker_test');
   const connectionString=`postgresql://sune_worker_test:${password}@127.0.0.1:${port}/sune_worker_test`;
   pool=new pg.Pool({connectionString}); await migrate(pool);
+  const runtimePassword=randomBytes(24).toString('hex'),admin=await pool.connect();
+  try{await admin.query(`CREATE ROLE sune_runtime LOGIN PASSWORD '${runtimePassword}'`);await admin.query('REVOKE CREATE ON SCHEMA public FROM PUBLIC');await grantRuntimePrivileges(admin);}finally{admin.release();}
+  const runtimeConnection=`postgresql://sune_runtime:${runtimePassword}@127.0.0.1:${port}/sune_worker_test`;
   mf=new Miniflare(convertV4MiniflareOptions({modules:true,scriptPath:'.local/worker-bundle/worker.js',compatibilityDate:'2026-10-01',compatibilityFlags:['nodejs_compat'],
-    bindings:{PUBLIC_ORIGIN:origin,DISCORD_CLIENT_ID:'1558007339959848970',DISCORD_CLIENT_SECRET:'test-only',CURSOR_SIGNING_KEY:randomBytes(32).toString('base64'),OIDC_FLOW_KEY:randomBytes(32).toString('base64')},
-    hyperdrives:{HYPERDRIVE:connectionString},
+    bindings:{PUBLIC_ORIGIN:origin,MCP_ENABLED:'true',DISCORD_CLIENT_ID:'1558007339959848970',DISCORD_CLIENT_SECRET:'test-only',CURSOR_SIGNING_KEY:randomBytes(32).toString('base64'),OIDC_FLOW_KEY:randomBytes(32).toString('base64')},kvNamespaces:['OAUTH_KV'],
+    hyperdrives:{HYPERDRIVE:runtimeConnection},
     ratelimits:{AUTH_LIMITER:{namespace_id:'1558001',simple:{limit:10,period:60}},API_LIMITER:{namespace_id:'1558002',simple:{limit:120,period:60}}},
     outboundService:async request=>{
       mockCalls.push({url:request.url,method:request.method});
@@ -43,10 +49,120 @@ before(async()=>{
   }));await mf.ready;
 },{timeout:120000});
 after(async()=>{if(mf)await mf.dispose();if(pool)await pool.end();if(cluster)await cluster.stop();});
-const fetchWorker=(path,options={})=>mf.dispatchFetch(origin+path,{redirect:'manual',...options,headers:{'x-sune-client-ip':'test-'+(++id),...options.headers}});
+const fetchWorker=(path,options={})=>{const headers=new Headers(options.headers);if(!headers.has('x-sune-client-ip'))headers.set('x-sune-client-ip','test-'+(++id));return mf.dispatchFetch(origin+path,{redirect:'manual',...options,headers});};
 function cookie(response,name){const item=response.headers.getSetCookie().find(value=>value.startsWith(name+'='));return item?.split(';')[0];}
 async function login(){const r=await fetchWorker('/auth/login');assert.equal(r.status,302);return {state:new URL(r.headers.get('location')).searchParams.get('state'),cookie:cookie(r,'__Host-sune_discord')};}
 async function account(){const userId=randomUUID();await pool.query('INSERT INTO users(id,display_name) VALUES($1,$2)',[userId,'Worker member']);return {userId,cookie:'__Host-sune_session='+await issueSession(pool,userId)};}
+
+// Trusted adapter rows are software test data in a disposable local database.
+// They do not establish Minecraft reachability or any production connection.
+async function mcpFixture(){
+  const a=await account(),other=await account(),info=await (await fetchWorker('/api/v1/session',{headers:{cookie:a.cookie}})).json();
+  a.csrf=info.data.csrfToken;
+  const created=await fetchWorker('/api/v1/workspaces',{method:'POST',body:JSON.stringify({name:'MCP test '+randomUUID()}),headers:{cookie:a.cookie,origin,'x-csrf-token':a.csrf,'content-type':'application/json','idempotency-key':randomUUID()}});
+  assert.equal(created.status,201,await created.clone().text());
+  const wid=(await created.json()).data.id,cid=randomUUID(),sid=randomUUID(),iid=randomUUID();
+  await pool.query("INSERT INTO connections(workspace_id,id,host_type,mode,state,provenance,capabilities) VALUES($1,$2,'rcon','connector','ready','adapter',$3)",[wid,cid,JSON.stringify(['get_server_status','get_online_players'])]);
+  await pool.query("INSERT INTO servers(workspace_id,id,name,normalized_name,connection_id,external_server_id) VALUES($1,$2,'Test Minecraft','test minecraft',$3,$4)",[wid,sid,cid,'disposable-test-'+sid]);
+  await pool.query('INSERT INTO policies(workspace_id,server_id,rules) VALUES($1,$2,$3)',[wid,sid,policyDefaults]);
+  await pool.query("INSERT INTO observations(workspace_id,server_id,payload,players,observed_at,source_kind,connection_state) VALUES($1,$2,$3,$4,now(),'adapter','connected')",[wid,sid,{serverState:'online',metrics:{playersOnline:1},adapterVersion:'software-test'},JSON.stringify([{uuid:randomUUID(),name:'Test player'}])]);
+  await pool.query("INSERT INTO mcp_instances(workspace_id,id,server_id,state,binding_version) VALUES($1,$2,$3,'draft',1)",[wid,iid,sid]);
+  const enabled=await fetchWorker('/api/v1/mcp-instances/'+iid,{method:'PATCH',body:'{"state":"ready"}',headers:{cookie:a.cookie,origin,'x-csrf-token':a.csrf,'content-type':'application/json','idempotency-key':randomUUID(),'if-match':'"1"'}});
+  assert.equal(enabled.status,200,await enabled.clone().text());
+  return {a,other,wid,cid,sid,iid,resource:origin+'/mcp/'+iid,issuer:'/oauth/'+iid};
+}
+async function authorizeClient(f,{decision='approve',clientId,scope='mcp:read',resource=f.resource}={}){
+  const redirect='http://127.0.0.1:54321/callback';
+  if(!clientId){
+    const registered=await fetchWorker(f.issuer+'/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({client_name:'Agent <script>unsafe</script>',redirect_uris:[redirect],token_endpoint_auth_method:'none',grant_types:['authorization_code','refresh_token'],response_types:['code']})});
+    assert.equal(registered.status,201,await registered.clone().text());clientId=(await registered.json()).client_id;
+  }
+  const verifier=randomBytes(32).toString('base64url'),challenge=createHash('sha256').update(verifier).digest('base64url');
+  const query=new URLSearchParams({client_id:clientId,redirect_uri:redirect,response_type:'code',scope,state:'client-state',resource,code_challenge:challenge,code_challenge_method:'S256'});
+  const path=f.issuer+'/authorize?'+query;
+  const page=await fetchWorker(path,{headers:{cookie:f.a.cookie}}),html=await page.text();
+  if(page.status!==200)return {page,html,path,verifier,clientId};
+  assert.ok(html.includes('&#60;script&#62;'));assert.ok(!html.includes('<script>'));assert.match(page.headers.get('content-security-policy'),/frame-ancestors 'none'/);
+  const handle=/name="handle" value="([^"]+)"/.exec(html)[1],consentCookie=page.headers.getSetCookie().map(value=>value.split(';')[0]).join('; ');
+  const body=new URLSearchParams({handle,decision,csrf:f.a.csrf});
+  const result=await fetchWorker(f.issuer+'/authorize',{method:'POST',body,headers:{cookie:f.a.cookie+'; '+consentCookie,origin,'content-type':'application/x-www-form-urlencoded'}});
+  const code=result.headers.get('location')?new URL(result.headers.get('location')).searchParams.get('code'):null;
+  return {page,html,path,verifier,clientId,redirect,handle,consentCookie,body,result,code};
+}
+const exchange=(f,authorization,overrides={})=>fetchWorker(f.issuer+'/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'authorization_code',client_id:authorization.clientId,code:authorization.code,redirect_uri:authorization.redirect,code_verifier:authorization.verifier,resource:f.resource,...overrides})});
+const rpc=(f,token,method,params={},extra={})=>fetchWorker('/mcp/'+f.iid,{method:'POST',body:JSON.stringify({jsonrpc:'2.0',id:1,method,params:{...params,_meta:{[PROTOCOL_VERSION_META_KEY]:'2026-07-28',[CLIENT_INFO_META_KEY]:{name:'software-test',version:'1'},[CLIENT_CAPABILITIES_META_KEY]:{}}}}),headers:{authorization:'Bearer '+token,'content-type':'application/json',accept:'application/json, text/event-stream','mcp-protocol-version':'2026-07-28','mcp-method':method,...(params.name?{'mcp-name':params.name}:{}),...extra}});
+
+test('MCP discovery, direct Discord return, explicit consent, PKCE and scoped read transport run in workerd',async()=>{
+  const f=await mcpFixture();
+  const anonymous=await fetchWorker('/mcp/'+f.iid);assert.equal(anonymous.status,401,await anonymous.clone().text());assert.match(anonymous.headers.get('www-authenticate'),/oauth-protected-resource/);
+  const metadata=await (await fetchWorker('/.well-known/oauth-protected-resource/mcp/'+f.iid)).json();assert.equal(metadata.resource,f.resource);assert.deepEqual(metadata.authorization_servers,[origin+f.issuer]);
+  const as=await (await fetchWorker('/.well-known/oauth-authorization-server'+f.issuer)).json();assert.equal(as.issuer,origin+f.issuer);assert.ok(as.code_challenge_methods_supported.includes('S256'));
+  const authorization=await authorizeClient(f);assert.equal(authorization.result.status,302,await authorization.result.clone().text());assert.ok(authorization.code);
+  const bounce=await fetchWorker(authorization.path);assert.equal(bounce.status,302);const returnTo=new URL(bounce.headers.get('location')).searchParams.get('returnTo');assert.equal(returnTo,authorization.path);
+  const flow=await fetchWorker('/auth/login?returnTo='+encodeURIComponent(returnTo));assert.equal(flow.status,302,await flow.clone().text());
+  const issued=await exchange(f,authorization);assert.equal(issued.status,200,await issued.clone().text());const tokens=await issued.json();assert.ok(tokens.refresh_token);assert.equal(tokens.expires_in,900);
+  assert.equal((await exchange(f,authorization)).status,400);
+  const listed=await rpc(f,tokens.access_token,'tools/list');assert.equal(listed.status,200,await listed.clone().text());const tools=(await listed.json()).result.tools;assert.deepEqual(tools.map(t=>t.name).sort(),['get_online_players','get_server_status']);
+  const read=await rpc(f,tokens.access_token,'tools/call',{name:'get_server_status',arguments:{}});assert.equal(read.status,200,await read.clone().text());const observation=JSON.parse((await read.json()).result.content[0].text);assert.equal(observation.serverId,f.sid);assert.equal(observation.source.adapterVersion,'software-test');assert.equal(observation.metrics.tps,null);
+  const invalid=await (await rpc(f,tokens.access_token,'tools/call',{name:'get_server_status',arguments:{serverId:randomUUID()}})).json();assert.ok(invalid.error || invalid.result.isError);
+  const write=await (await rpc(f,tokens.access_token,'tools/call',{name:'minecraft_command',arguments:{command:'stop'}})).json();assert.ok(write.error || write.result.isError);
+  assert.equal((await rpc(f,tokens.access_token,'tools/list',{}, {origin:'https://evil.invalid'})).status,403);
+  assert.equal((await fetchWorker('/mcp/'+f.iid,{headers:{cookie:f.a.cookie}})).status,401);
+  const profile=await (await fetchWorker('/api/v1/mcp-instances/'+f.iid+'/client-config',{headers:{cookie:f.a.cookie}})).json();assert.equal(profile.data.configuration.mcpServers.sune.serverUrl,f.resource);assert.ok(!JSON.stringify(profile).includes(tokens.access_token));
+  const legacy=await fetchWorker('/mcp/'+f.iid,{method:'POST',headers:{authorization:'Bearer '+tokens.access_token,'content-type':'application/json',accept:'application/json, text/event-stream','mcp-protocol-version':'2025-11-25'},body:JSON.stringify({jsonrpc:'2.0',id:2,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'Legacy software test',version:'1'}}})});assert.equal(legacy.status,200,await legacy.clone().text());
+  const legacyText=await legacy.text(),legacyResult=JSON.parse(legacy.headers.get('content-type').includes('text/event-stream')?legacyText.split('\n').find(line=>line.startsWith('data: ')).slice(6):legacyText);assert.equal(legacyResult.result.protocolVersion,'2025-11-25');
+  const legacyTools=await fetchWorker('/mcp/'+f.iid,{method:'POST',headers:{authorization:'Bearer '+tokens.access_token,'content-type':'application/json',accept:'application/json, text/event-stream','mcp-protocol-version':'2025-11-25'},body:JSON.stringify({jsonrpc:'2.0',id:3,method:'tools/list',params:{}})});assert.equal(legacyTools.status,200,await legacyTools.clone().text());const legacyToolsText=await legacyTools.text();assert.equal(JSON.parse(legacyTools.headers.get('content-type').includes('text/event-stream')?legacyToolsText.split('\n').find(line=>line.startsWith('data: ')).slice(6):legacyToolsText).result.tools.length,2);
+  const client=new Client({name:'SDK integration',version:'1'});
+  const transport=new StreamableHTTPClientTransport(new URL(f.resource),{authProvider:{token:async()=>tokens.access_token},fetch:(url,options)=>fetchWorker(new URL(typeof url==='string'?url:url instanceof URL?url.href:url.url).pathname,options)});
+  try{await client.connect(transport);assert.deepEqual((await client.listTools()).tools.map(t=>t.name).sort(),['get_online_players','get_server_status']);const status=await client.callTool({name:'get_server_status',arguments:{}});assert.equal(JSON.parse(status.content[0].text).serverId,f.sid);}finally{await client.close();}
+});
+
+test('Agent authorization rejects wrong resource, CSRF, consent replay, PKCE and foreign principals',async()=>{
+  const f=await mcpFixture(),a=await authorizeClient(f);assert.equal(a.result.status,302);
+  const headers={cookie:f.a.cookie+'; '+a.consentCookie,origin,'content-type':'application/x-www-form-urlencoded'};
+  assert.equal((await fetchWorker(f.issuer+'/authorize',{method:'POST',headers,body:a.body})).status,400);
+  const wrong=await exchange(f,a,{code_verifier:'bad'});assert.equal(wrong.status,400);
+  assert.equal((await exchange(f,a,{resource:origin+'/mcp/'+randomUUID()})).status,400);
+  const issued=await exchange(f,a);assert.equal(issued.status,200,await issued.clone().text());
+  const foreign=await fetchWorker(a.path,{headers:{cookie:f.other.cookie}});assert.equal(foreign.status,404);
+  const badScope=await authorizeClient(f,{scope:'mcp:write'});assert.equal(badScope.page.status,400);
+  const denied=await authorizeClient(f,{decision:'deny'});assert.equal(denied.result.status,302);assert.equal(new URL(denied.result.headers.get('location')).searchParams.get('error'),'access_denied');
+  // Get a fresh consent but submit without the session-bound CSRF token.
+  const page=await fetchWorker(a.path,{headers:{cookie:f.a.cookie}}),html=await page.text(),handle=/name="handle" value="([^"]+)"/.exec(html)[1];
+  const cookies=page.headers.getSetCookie().map(value=>value.split(';')[0]).join('; ');
+  const invalidCsrf=await fetchWorker(f.issuer+'/authorize',{method:'POST',headers:{...headers,cookie:f.a.cookie+'; '+cookies},body:new URLSearchParams({handle,decision:'approve',csrf:'wrong'})});assert.equal(invalidCsrf.status,403);
+});
+
+test('PostgreSQL rejects token replay, cross-instance use, grant revocation, policy and binding changes immediately',async()=>{
+  const f=await mcpFixture(),a=await authorizeClient(f);
+  const exchanges=await Promise.all([exchange(f,a),exchange(f,a)]);assert.deepEqual(exchanges.map(r=>r.status).sort(),[200,400]);
+  const tokens=await exchanges.find(r=>r.status===200).json();
+  const refreshBody=new URLSearchParams({grant_type:'refresh_token',client_id:a.clientId,refresh_token:tokens.refresh_token,resource:f.resource});
+  const refreshed=await fetchWorker(f.issuer+'/token',{method:'POST',body:refreshBody,headers:{'content-type':'application/x-www-form-urlencoded'}});assert.equal(refreshed.status,200,await refreshed.clone().text());
+  assert.equal((await fetchWorker(f.issuer+'/token',{method:'POST',body:refreshBody,headers:{'content-type':'application/x-www-form-urlencoded'}})).status,400);
+  const latest=await refreshed.json(),other=await mcpFixture();assert.equal((await rpc(other,latest.access_token,'tools/list')).status,401);
+  await pool.query("UPDATE policies SET rules=jsonb_set(rules,'{players}','\"block\"') WHERE workspace_id=$1 AND server_id=$2",[f.wid,f.sid]);
+  const listed=await (await rpc(f,latest.access_token,'tools/list')).json();assert.deepEqual(listed.result.tools.map(t=>t.name),['get_server_status']);
+  await pool.query('UPDATE connections SET binding_version=binding_version+1 WHERE workspace_id=$1 AND id=$2',[f.wid,f.cid]);assert.equal((await rpc(f,latest.access_token,'tools/list')).status,401);
+  await pool.query('UPDATE connections SET binding_version=binding_version-1 WHERE workspace_id=$1 AND id=$2',[f.wid,f.cid]);
+  const root='/api/v1/workspaces/'+f.wid+'/agent-grants',grants=await (await fetchWorker(root,{headers:{cookie:f.a.cookie}})).json(),grant=grants.data.items[0];
+  assert.equal((await fetchWorker(root,{headers:{cookie:f.other.cookie}})).status,404);
+  const key=randomUUID(),revokeHeaders={cookie:f.a.cookie,origin,'x-csrf-token':f.a.csrf,'content-type':'application/json','idempotency-key':key,'if-match':`"${grant.revision}"`};
+  const revoked=await fetchWorker(root+'/'+grant.id+'/revoke',{method:'POST',headers:revokeHeaders,body:'{}'});assert.equal(revoked.status,200,await revoked.clone().text());assert.equal((await revoked.json()).data.state,'revoked');
+  assert.equal((await fetchWorker(root+'/'+grant.id+'/revoke',{method:'POST',headers:revokeHeaders,body:'{}'})).status,200);
+  assert.equal((await rpc(f,latest.access_token,'tools/list')).status,401);
+});
+
+test('OAuth token revocation, membership loss and instance suspension deny MCP without trusting KV claims',async()=>{
+  const f=await mcpFixture(),a=await authorizeClient(f),issued=await exchange(f,a);assert.equal(issued.status,200);const tokens=await issued.json();
+  await pool.query("UPDATE memberships SET role='viewer' WHERE workspace_id=$1 AND user_id=$2",[f.wid,f.a.userId]);assert.equal((await rpc(f,tokens.access_token,'tools/list')).status,401);
+  await pool.query("UPDATE memberships SET role='owner' WHERE workspace_id=$1 AND user_id=$2",[f.wid,f.a.userId]);
+  await pool.query("UPDATE mcp_instances SET state='suspended' WHERE id=$1",[f.iid]);assert.equal((await rpc(f,tokens.access_token,'tools/list')).status,401);
+  await pool.query("UPDATE mcp_instances SET state='ready' WHERE id=$1",[f.iid]);
+  const revoke=await fetchWorker(f.issuer+'/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:a.clientId,token:tokens.access_token,token_type_hint:'access_token'})});assert.equal(revoke.status,200,await revoke.clone().text());
+  assert.equal((await rpc(f,tokens.access_token,'tools/list')).status,401);
+  const refresh=await fetchWorker(f.issuer+'/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:a.clientId,grant_type:'refresh_token',refresh_token:tokens.refresh_token,resource:f.resource})});assert.equal(refresh.status,400,await refresh.clone().text());
+});
 
 test('Worker connection lifecycle rejects forged host verification and cross-tenant access without host fetches',async()=>{
   const a=await account(),b=await account(),info=await (await fetchWorker('/api/v1/session',{headers:{cookie:a.cookie}})).json();
@@ -123,5 +239,5 @@ test('Worker limits large bodies and OAuth bursts before database writes',async(
   const tooBig=await fetchWorker('/api/v1/workspaces',{method:'POST',body:'x'.repeat(16385)});assert.equal(tooBig.status,413);
   const statuses=[];for(let i=0;i<11;i++)statuses.push((await fetchWorker('/auth/login',{headers:{'x-sune-client-ip':'rate-case'}})).status);
   assert.deepEqual(statuses,[...Array(10).fill(302),429]);
-  assert.equal((await fetchWorker('/mcp/'+randomUUID())).status,501);
+  assert.equal((await fetchWorker('/mcp/'+randomUUID())).status,401);
 });

@@ -24,7 +24,7 @@ flowchart LR
   Existing -.-> OtherMC[Minecraft của host]
 ```
 
-Mũi tên mô tả thiết kế đích. Gateway/connector trong hình chưa được triển khai. Instance là binding logic trong gateway dùng chung, không phải một VPS/container mới cho mỗi khách hàng.
+Mũi tên mô tả thiết kế đích. Gateway/Agent OAuth đã xây và kiểm thử local theo [mốc 2](AGENT_OAUTH_MCP.md), chưa deploy; connector còn tiếp theo. Instance là binding logic trong gateway dùng chung, không phải một VPS/container mới cho mỗi khách hàng. Client thực được người dùng xác nhận là Antigravity CLI 1.3.2; đã chọn Minecraft thử riêng trên máy Windows cho mốc 3.
 
 ## Mốc 1 — vòng đời kết nối và server
 

@@ -11,4 +11,11 @@ assert.equal((await worker.fetch(request('/api/v1/session'),{ASSETS:env.ASSETS})
 const callbackEnv={...env,SUNE_API:{fetch:async()=>Response.json({error:{code:'AUTH_CANCELLED'}},{status:400,headers:{'Set-Cookie':'__Host-sune_discord=; Max-Age=0; HttpOnly; Secure; Path=/'}})}};
 const callback=await worker.fetch(request('/auth/callback?code=private&state=private'),callbackEnv);assert.equal(callback.status,303);assert.equal(callback.headers.get('location'),'https://sune-web.pages.dev/#/signin?auth_error=AUTH_CANCELLED');assert.match(callback.headers.get('set-cookie'),/Max-Age=0/);assert.equal(callback.headers.get('cache-control'),'no-store');assert.equal(callback.headers.get('referrer-policy'),'no-referrer');
 assert.equal(await (await worker.fetch(request('/index.html'),env)).text(),'static');
+for(const path of ['/oauth/11111111-1111-4111-8111-111111111111/authorize','/.well-known/oauth-protected-resource/mcp/11111111-1111-4111-8111-111111111111','/.well-known/oauth-authorization-server/oauth/11111111-1111-4111-8111-111111111111']) {
+  assert.equal((await worker.fetch(request(path),env)).status,302);
+  assert.equal((await worker.fetch(new Request('https://preview.sune-web.pages.dev'+path),env)).status,403);
+}
+const streamed=new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode('data: {"result":{}}\n\n'));controller.close();}});
+const mcp=await worker.fetch(request('/mcp/11111111-1111-4111-8111-111111111111'),{...env,SUNE_API:{fetch:async()=>new Response(streamed,{headers:{'content-type':'text/event-stream'}})}});
+assert.equal(mcp.body,streamed);assert.equal(await mcp.text(),'data: {"result":{}}\n\n');
 console.log('PASS gateway: private service proxy, canonical origin, IP replacement, no redirect following, failed callback recovery, static assets');

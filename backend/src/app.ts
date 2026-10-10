@@ -15,6 +15,8 @@ import { object, uuid, text, listQuery, workspaceParams, serverParams, instanceP
 import { snapshotSchema, playerSchema } from './registry.js';
 import { registerLifecycleRoutes } from './lifecycle-routes.js';
 import type { HostVerifier } from './host-verifier.js';
+import { registerAgentGrants } from './agent-grants.js';
+import { adminAccess } from './lifecycle.js';
 
 type WorkspaceParams = { workspaceId: string };
 type ServerParams = WorkspaceParams & { serverId: string };
@@ -28,7 +30,7 @@ class QuietLogController extends Fastify.LogController {
   constructor() { super({ disableRequestLogging: true }); }
 }
 
-export async function buildApp(pool: pg.Pool, config: Config, options: { logging?: boolean; rateLimits?: boolean; logStream?: { write: (chunk:string) => void }; authFetch?: AuthFetch; hostVerifier?: HostVerifier;
+export async function buildApp(pool: pg.Pool, config: Config, options: { logging?: boolean; rateLimits?: boolean; logStream?: { write: (chunk:string) => void }; authFetch?: AuthFetch; hostVerifier?: HostVerifier; mcpAvailable?: boolean;
   compilers?: { validator: NonNullable<FastifyInstance['validatorCompiler']>; serializer: NonNullable<FastifyInstance['serializerCompiler']> };
   runtimeApp?: FastifyInstance } = {}) {
   if (config.discord && config.oidc) throw new Error('Choose one web sign-in provider');
@@ -47,7 +49,7 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
     await app.register(cookie);
     if (options.rateLimits !== false) await app.register(rateLimit, { max: 120, timeWindow: '1 minute' });
     await app.register(swagger, { openapi: {
-    openapi: '3.1.0', info: { title: 'Sune API', version: '0.2.0', description: 'Tenant-scoped lifecycle and cache API. Mutations require exact Origin and X-CSRF-Token; lifecycle writes require Idempotency-Key and updates require If-Match. List limit defaults to 50. Host verification requires a trusted adapter; MCP transport/Agent authorization are not available in this release.' },
+    openapi: '3.1.0', info: { title: 'Sune API', version: '0.3.0', description: 'Tenant-scoped lifecycle, agent grant management and cache API. Mutations require exact Origin and X-CSRF-Token; lifecycle writes require Idempotency-Key and updates require If-Match. List limit defaults to 50. MCP/OAuth transport is a separate feature-gated Worker handler; host verification requires a trusted adapter.' },
     servers: [{ url: config.origin }], components: { securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: cookieName(config) } } }
     } });
   }
@@ -83,7 +85,8 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
     api.addHook('onRequest', async request => authenticate(pool,config,request));
     api.addHook('preValidation', async request => { if (!['GET','HEAD','OPTIONS'].includes(request.method)) csrf(config,request); });
     const secured = { security: [{ session: [] }] };
-    registerLifecycleRoutes(api,pool,config,options.hostVerifier);
+    registerLifecycleRoutes(api,pool,config,options.hostVerifier,options.mcpAvailable);
+    registerAgentGrants(api,pool,config);
     api.get('/session', { schema: { ...secured, response: responses(envelope(object({
       user: object({ id: uuid, displayName: text }), workspaces: { type: 'array', items: object({ id: uuid, name: text, role: { enum: ['owner','admin','operator','viewer'] } }) }, expiresAt: { type: 'string', format: 'date-time' }, csrfToken: text
     }))) } }, async request => {
@@ -165,8 +168,12 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
       const rows=result.rows.slice(0,limit); return data(request,{items:rows.map(row=>instanceDTO(config,row)),nextCursor:result.rows.length>limit ? cursor(rows.at(-1)!.id,scope,config.cursorKey) : null});
     });
     api.get('/mcp-instances/:instanceId', { schema: { ...secured,params:instanceParams,response:responses(envelope(instanceSchema)) } }, async (request,reply) => { const value=instanceDTO(config,await instanceAccess(pool,config,(request.params as {instanceId:string}).instanceId,userId(request))); reply.header('ETag',`"${value.revision}"`); return data(request,value); });
-    api.get('/mcp-instances/:instanceId/client-config', { schema: { ...secured,params:instanceParams,response:{'4xx':errorSchema,'5xx':errorSchema} } }, async request => {
-      await instanceAccess(pool,config,(request.params as {instanceId:string}).instanceId,userId(request)); throw new ApiError(503,'MCP_NOT_READY','Client authorization and live MCP transport are not implemented yet');
+    api.get('/mcp-instances/:instanceId/client-config', { schema: { ...secured,params:instanceParams,response:responses(envelope(object({client:{const:'antigravity'},authorization:{const:'oauth2'},configuration:object({mcpServers:object({sune:object({serverUrl:text})})})}))) } }, async request => {
+      const row=await instanceAccess(pool,config,(request.params as {instanceId:string}).instanceId,userId(request));
+      await adminAccess(pool,row.workspace_id,userId(request));
+      if(!options.mcpAvailable)throw new ApiError(503,'MCP_NOT_READY','Agent authorization and live MCP transport are not enabled');
+      if(row.state!=='ready')throw new ApiError(409,'INSTANCE_NOT_READY','Activate this instance first');
+      return data(request,{client:'antigravity',authorization:'oauth2',configuration:{mcpServers:{sune:{serverUrl:config.origin+'/mcp/'+row.id}}}});
     });
   }, { prefix:'/api/v1' });
   // No MCP authentication, tool execution or host network requests exist in this foundation.

@@ -32,6 +32,11 @@ export function readCursor(value: string | undefined, scope: string, key: Buffer
 export const localReturnTo = (value: unknown) => {
   const allowed = ['/', '/#/dashboard/overview', '/#/dashboard/mcp', '/#/connect', '/api/v1/session'];
   if (value === undefined) return '/#/dashboard/overview';
+  const authorizePath=/^\/oauth\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/authorize$/;
+  if(typeof value==='string' && value.length<=4096 && value.includes('?') && authorizePath.test(value.split('?')[0]!) && !/[\\\u0000-\u001f\u007f]/.test(value)) {
+    const target=new URL(value,'https://return.invalid');
+    if(target.origin==='https://return.invalid' && !target.hash && authorizePath.test(target.pathname))return target.pathname+target.search;
+  }
   if (typeof value !== 'string' || !allowed.includes(value)) throw new ApiError(400, 'INVALID_RETURN_TO', 'Choose a local application destination');
   return value;
 };

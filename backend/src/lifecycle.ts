@@ -34,7 +34,7 @@ export async function adminAccess(db:Pick<pg.Pool,'query'>,workspaceId:string,us
   if (!['owner','admin'].includes(row.role)) throw new ApiError(403,'ROLE_REQUIRED','An administrator must make this change');
   if (lock) await db.query('SELECT id FROM workspaces WHERE id=$1 FOR NO KEY UPDATE',[workspaceId]);
 }
-async function prior(client:pg.Client,ctx:Context,body:unknown):Promise<string|null> {
+export async function prior(client:pg.Client,ctx:Context,body:unknown):Promise<string|null> {
   const bodyHash=hash(JSON.stringify(body));
   const row=(await client.query('SELECT * FROM idempotency_records WHERE principal_id=$1 AND method=$2 AND path=$3 AND key=$4 AND expires_at>now()',
     [ctx.userId,ctx.method,ctx.path,ctx.key])).rows[0];
@@ -43,7 +43,7 @@ async function prior(client:pg.Client,ctx:Context,body:unknown):Promise<string|n
   await client.query('DELETE FROM idempotency_records WHERE principal_id=$1 AND method=$2 AND path=$3 AND key=$4 AND expires_at<=now()',[ctx.userId,ctx.method,ctx.path,ctx.key]);
   return null;
 }
-async function record(client:pg.Client,ctx:Context,body:unknown,id:string,action:string,type:string) {
+export async function record(client:pg.Client,ctx:Context,body:unknown,id:string,action:string,type:string) {
   await client.query('INSERT INTO idempotency_records(principal_id,method,path,key,body_hash,resource_id) VALUES($1,$2,$3,$4,$5,$6)',
     [ctx.userId,ctx.method,ctx.path,ctx.key,hash(JSON.stringify(body)),id]);
   await audit(client,ctx,id,action,type);
@@ -228,12 +228,17 @@ export async function createInstance(pool:pg.Pool,config:Config,ctx:Context,serv
     await record(client,ctx,body,id,'mcp_instance.created','mcp_instance'); return instanceDTO(config,await instance(client,config,ctx.workspaceId,id));
   });
 }
-export async function changeInstance(pool:pg.Pool,config:Config,ctx:Context,id:string,state:'ready'|'suspended'|'revoked',revision:number) {
+export async function changeInstance(pool:pg.Pool,config:Config,ctx:Context,id:string,state:'ready'|'suspended'|'revoked',revision:number,mcpAvailable=false) {
   const body={state,revision}; return transaction(pool,async client=>{
     await adminAccess(client,ctx.workspaceId,ctx.userId,true); const row=await instance(client,config,ctx.workspaceId,id);
     if(await prior(client,ctx,body)) return instanceDTO(config,row); expected(row,revision);
     if(row.state==='revoked' && state!=='revoked') throw new ApiError(409,'INSTANCE_REVOKED','Create a new instance after revocation');
-    if(state==='ready') throw new ApiError(503,'MCP_NOT_READY','Agent authorization and live MCP transport are not ready');
+    if(state==='ready') {
+      if(!mcpAvailable) throw new ApiError(503,'MCP_NOT_READY','Agent authorization and live MCP transport are not enabled');
+      const host=await connection(client,config,ctx.workspaceId,row.connection_id);
+      const entitlement=(await client.query('SELECT status FROM workspace_entitlements WHERE workspace_id=$1 FOR SHARE',[ctx.workspaceId])).rows[0];
+      if(host.state!=='ready' || host.binding_version!==row.binding_version || !host.capabilities.includes('get_server_status') || entitlement?.status!=='active') throw new ApiError(409,'INSTANCE_NOT_READY','Verify the original server binding before activation');
+    }
     if(row.state!==state) await client.query('UPDATE mcp_instances SET state=$3,revision=revision+1,updated_at=now() WHERE workspace_id=$1 AND id=$2',[ctx.workspaceId,id,state]);
     await record(client,ctx,body,id,`mcp_instance.${state}`,'mcp_instance'); return instanceDTO(config,await instance(client,config,ctx.workspaceId,id));
   });
