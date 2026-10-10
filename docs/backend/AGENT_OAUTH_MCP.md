@@ -1,6 +1,6 @@
 # Agent OAuth và MCP gateway — mốc 2
 
-Ngày 2026-10-10. Phần này đã xây trong mã và kiểm thử bằng workerd/PostgreSQL riêng, **chưa deploy**. Discord vẫn đăng nhập dashboard. Agent có luồng OAuth riêng và chỉ đọc observations đã lưu; chưa có connector thu thập Minecraft thật. Thu phí tiếp tục ngoài phạm vi.
+Ngày 2026-10-10. Phần này đã xây trong mã và kiểm thử bằng workerd/PostgreSQL riêng, **chưa deploy**. Discord vẫn đăng nhập dashboard. Agent có OAuth riêng và chỉ đọc observations đã lưu; [connector](CONNECTOR_PROTOCOL.md) hiện đã thu thập từ Minecraft thật trong test local. Thu phí tiếp tục ngoài phạm vi.
 
 ## Đường đi của một yêu cầu
 
@@ -40,8 +40,8 @@ Tools hiện chỉ `get_server_status`, `get_online_players`, `read_console_logs
 
 67 ca Node/PostgreSQL và 11 ca workerd/PostgreSQL đã qua, dùng runtime role hạn chế và database tạm. Bộ workerd có DCR/PKCE/consent, SDK client 2.3.1, protocol 2026-07-28, legacy 2025-11-25, replay đồng thời, resource isolation, CSRF, revoke, role loss, suspend, binding/policy changes. Gateway tests xác minh OAuth discovery proxy, preview isolation và không buffer SSE. Đây là kiểm thử phần mềm; **chưa chứng minh Minecraft thật hoặc Antigravity CLI tương thích**.
 
-Người dùng chọn Antigravity CLI **1.3.2** và Minecraft thử riêng trên máy Windows. Profile `serverUrl` hiện theo tài liệu Antigravity; phải xác minh CLI đang cài hỗ trợ schema/auth này trước hướng dẫn copy. Gemini CLI có profile khác, không tự thay bằng `httpUrl` hoặc cấp token qua file chat.
+Người dùng báo Antigravity CLI **1.3.2**; binary cài trên máy khi kiểm tra báo **1.3.3**. Help xác nhận `agy mcp add --type http sune <MCP_URL>`; [tài liệu CLI chính thức](https://www.antigravity.google/docs/mcp?tab=cli) mô tả `serverUrl` và OAuth. Profile được giữ theo tài liệu, nhưng chưa chạy consent/call bằng CLI thật. Không dùng help thiếu OAuth flags làm bằng chứng rằng CLI không hỗ trợ OAuth. Gemini CLI có profile khác; không tự thay bằng `httpUrl` hoặc đưa bearer vào chat.
 
-Một lần deploy được yêu cầu sau này cần: migrate 002+003 trên đúng database, cập nhật least-privilege grants, tạo/bind một KV namespace riêng `OAUTH_KV`, bật `MCP_ENABLED`, publish Worker và Pages gateway chứa routing discovery/OAuth. Không có ID KV giả trong config. Mặc định repo vẫn `MCP_ENABLED=false`; push Git không publish. Cần connector/adapter và observations thật trước kích hoạt dịch vụ cho người dùng.
+Một lần deploy được yêu cầu sau này cần: migrate 002+003+004 trên đúng database, cập nhật least-privilege grants, tạo/bind một KV namespace riêng `OAUTH_KV`, bật `MCP_ENABLED`, publish Worker và Pages gateway chứa routing discovery/OAuth. Không có ID KV giả trong config. Mặc định repo vẫn `MCP_ENABLED=false`; push Git không publish. Connector/observation thật đã được chứng minh local; cloud rollout và user/client onboarding còn cần kiểm tra riêng.
 
 Nguồn: [MCP authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), [MCP transports](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports), [Cloudflare OAuth provider](https://github.com/cloudflare/workers-oauth-provider), [Antigravity MCP](https://www.antigravity.google/docs/mcp).

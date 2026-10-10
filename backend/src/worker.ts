@@ -71,7 +71,7 @@ export default {
     try {
       const key = hash(ip);
       if (!(await env.API_LIMITER.limit({ key })).success ||
-          ((['/auth/login','/auth/callback'].includes(url.pathname) || url.pathname.startsWith('/oauth/')) && !(await env.AUTH_LIMITER.limit({ key: key + ':' + (url.pathname.startsWith('/oauth/')?'agent-oauth':url.pathname) })).success)) {
+          ((['/auth/login','/auth/callback','/api/v1/connectors/enroll'].includes(url.pathname) || url.pathname.startsWith('/oauth/')) && !(await env.AUTH_LIMITER.limit({ key: key + ':' + (url.pathname.startsWith('/oauth/')?'agent-oauth':url.pathname) })).success)) {
         return failure(429, 'RATE_LIMITED', 'Please wait before trying again');
       }
     } catch { return failure(503, 'RATE_LIMIT_UNAVAILABLE', 'Please try again later'); }

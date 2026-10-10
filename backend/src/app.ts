@@ -17,6 +17,8 @@ import { registerLifecycleRoutes } from './lifecycle-routes.js';
 import type { HostVerifier } from './host-verifier.js';
 import { registerAgentGrants } from './agent-grants.js';
 import { adminAccess } from './lifecycle.js';
+import { registerConnectorAdmin,registerConnectorMachine } from './connector-routes.js';
+import { connectorVerifier } from './connector.js';
 
 type WorkspaceParams = { workspaceId: string };
 type ServerParams = WorkspaceParams & { serverId: string };
@@ -50,7 +52,7 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
     if (options.rateLimits !== false) await app.register(rateLimit, { max: 120, timeWindow: '1 minute' });
     await app.register(swagger, { openapi: {
     openapi: '3.1.0', info: { title: 'Sune API', version: '0.3.0', description: 'Tenant-scoped lifecycle, agent grant management and cache API. Mutations require exact Origin and X-CSRF-Token; lifecycle writes require Idempotency-Key and updates require If-Match. List limit defaults to 50. MCP/OAuth transport is a separate feature-gated Worker handler; host verification requires a trusted adapter.' },
-    servers: [{ url: config.origin }], components: { securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: cookieName(config) } } }
+    servers: [{ url: config.origin }], components: { securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: cookieName(config) },connector:{type:'http',scheme:'bearer',description:'Per-connector machine credential; not a web session or MCP token'} } }
     } });
   }
   app.addHook('onRequest', async (_request, reply) => {
@@ -79,13 +81,15 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
     data(request,{ providers: config.discord ? [{ id: 'discord', loginUrl: '/auth/login' }] : config.oidc ? [{ id: 'oidc', loginUrl: '/auth/login' }] : [] }));
   if (config.discord) await registerDiscord(app,pool,config,options.authFetch);
   else await registerOIDC(app,pool,config);
+  registerConnectorMachine(app,pool,config);
   if (config.devLogin) app.post('/auth/dev-login', { schema: { body: object({}), response: responses(envelope(object({ environment: { const: 'fixture' } }))) }, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request,reply) => localLogin(pool,config,request,reply));
 
   await app.register(async api => {
     api.addHook('onRequest', async request => authenticate(pool,config,request));
     api.addHook('preValidation', async request => { if (!['GET','HEAD','OPTIONS'].includes(request.method)) csrf(config,request); });
     const secured = { security: [{ session: [] }] };
-    registerLifecycleRoutes(api,pool,config,options.hostVerifier,options.mcpAvailable);
+    registerLifecycleRoutes(api,pool,config,options.hostVerifier ?? connectorVerifier(pool),options.mcpAvailable);
+    registerConnectorAdmin(api,pool,config);
     registerAgentGrants(api,pool,config);
     api.get('/session', { schema: { ...secured, response: responses(envelope(object({
       user: object({ id: uuid, displayName: text }), workspaces: { type: 'array', items: object({ id: uuid, name: text, role: { enum: ['owner','admin','operator','viewer'] } }) }, expiresAt: { type: 'string', format: 'date-time' }, csrfToken: text

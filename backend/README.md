@@ -1,6 +1,6 @@
 # Sune backend
 
-Updated 2026-10-10. Discord sign-in and the foundation API run in production. The new [connection/server/instance lifecycle](../docs/backend/CONNECTION_LIFECYCLE.md) is implemented and tested locally, awaiting deployment. Minecraft views still use sample data; billing is deferred at the user's request.
+Updated 2026-10-10. Discord sign-in and the foundation API run in production. The new lifecycle, Agent OAuth/MCP and [read-only outbound connector](../docs/backend/CONNECTOR_PROTOCOL.md) are implemented locally. The connector was verified with real Minecraft Java 1.21.11 on Windows through workerd and MCP; frontend Minecraft views still use sample data. Billing is deferred at the user's request.
 
 ## Available now
 
@@ -13,7 +13,11 @@ Updated 2026-10-10. Discord sign-in and the foundation API run in production. Th
 - Explicit local fixtures. Unavailable metrics remain null; stale observations retain the last known sample.
 - [OpenAPI 3.1](openapi.json) generated from runtime route schemas. [Implementation status](../docs/backend/IMPLEMENTATION_STATUS.md) distinguishes these routes from the larger proposed contract.
 
-The [Agent OAuth/MCP gateway](../docs/backend/AGENT_OAUTH_MCP.md) is also built and tested locally: explicit consent/PKCE, resource-bound grants, replay guards, admin revocation and read-only SDK transport. Workers requires `MCP_ENABLED=true` and `OAUTH_KV` to enable it; the repository default is disabled. Node's ordinary local runner still has no OAuth KV handler. No new cloud migration/deployment was performed. A draft endpoint is an identifier, not a working host connection. No live host adapter, connector, operation worker, approvals, automation or billing is available yet.
+The [Agent OAuth/MCP gateway](../docs/backend/AGENT_OAUTH_MCP.md) has explicit consent/PKCE, resource-bound grants, replay guards, admin revocation and read-only SDK transport. Workers requires `MCP_ENABLED=true` and `OAUTH_KV`; the repository default is disabled. Node's ordinary local runner still has no OAuth KV handler. No new cloud migration/deployment was performed. A draft endpoint alone does not establish a host connection. The Node connector now enrolls once, reads private RCON with a fixed `list` command and uploads authenticated observations every ten seconds. Current verification: 72 Node/PostgreSQL tests and 13 workerd/PostgreSQL tests with real local Minecraft. Antigravity CLI consent/calls, live dashboard, credential renewal, operations/approvals and automations remain follow-ups.
+
+## Real Minecraft connector test on Windows
+
+See [the connector contract and setup](../docs/backend/CONNECTOR_PROTOCOL.md). From `backend`, run `scripts/Initialize-Minecraft-Test.ps1`; personally read the EULA and edit its local file if you agree, then run the script with `-Download` and `npm run minecraft:test`. The test uses a private Java 21 runtime and dedicated world on loopback, verifies checksums, creates temporary PostgreSQL/workerd services and stops its owned Minecraft process afterward. It neither uses PikaMC nor changes global Java/PATH/firewall. Downloads/settings/worlds stay ignored in `.local`. Normal tests skip the real-Minecraft case unless explicitly enabled.
 
 ## First local run — no credentials or Docker required
 

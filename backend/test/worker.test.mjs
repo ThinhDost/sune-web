@@ -1,6 +1,8 @@
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp,readFile,writeFile,access } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { createServer as createHttpServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
@@ -13,6 +15,7 @@ import { issueSession } from '../dist/src/sessions.js';
 import { policyDefaults } from '../dist/src/registry.js';
 import { grantRuntimePrivileges } from '../dist/src/runtime-privileges.js';
 import { Client,StreamableHTTPClientTransport,PROTOCOL_VERSION_META_KEY,CLIENT_INFO_META_KEY,CLIENT_CAPABILITIES_META_KEY } from '@modelcontextprotocol/client';
+import { readRconPlayers } from '../dist/src/rcon-reader.js';
 
 const origin='https://sune-web.pages.dev';
 let cluster, pool, mf, tokenCalls=0, id=0;
@@ -91,6 +94,63 @@ async function authorizeClient(f,{decision='approve',clientId,scope='mcp:read',r
 }
 const exchange=(f,authorization,overrides={})=>fetchWorker(f.issuer+'/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'authorization_code',client_id:authorization.clientId,code:authorization.code,redirect_uri:authorization.redirect,code_verifier:authorization.verifier,resource:f.resource,...overrides})});
 const rpc=(f,token,method,params={},extra={})=>fetchWorker('/mcp/'+f.iid,{method:'POST',body:JSON.stringify({jsonrpc:'2.0',id:1,method,params:{...params,_meta:{[PROTOCOL_VERSION_META_KEY]:'2026-07-28',[CLIENT_INFO_META_KEY]:{name:'software-test',version:'1'},[CLIENT_CAPABILITIES_META_KEY]:{}}}}),headers:{authorization:'Bearer '+token,'content-type':'application/json',accept:'application/json, text/event-stream','mcp-protocol-version':'2026-07-28','mcp-method':method,...(params.name?{'mcp-name':params.name}:{}),...extra}});
+
+async function connectorMcpRoundtrip(sample,rconSettings){
+  const a=await account();a.csrf=(await (await fetchWorker('/api/v1/session',{headers:{cookie:a.cookie}})).json()).data.csrfToken;
+  const write=(path,body={},revision,method='POST')=>fetchWorker(path,{method,body:JSON.stringify(body),headers:{cookie:a.cookie,origin,'x-csrf-token':a.csrf,'content-type':'application/json','idempotency-key':randomUUID(),...(revision?{'if-match':`"${revision}"`}:{})}});
+  const wid=(await (await write('/api/v1/workspaces',{name:'Connector MCP integration'})).json()).data.id,root='/api/v1/workspaces/'+wid;
+  const cid=(await (await write(root+'/connections',{hostType:'rcon',mode:'connector'})).json()).data.id,path=root+'/connections/'+cid;
+  const issued=await write(path+'/enrollments',{},1);assert.equal(issued.status,201,await issued.clone().text());const code=(await issued.json()).data.code,deploymentId=randomUUID();
+  let credential,relay,settingsFile;
+  const send=sequence=>fetchWorker('/api/v1/connectors/'+credential.connectorId+'/reports',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+credential.credential},body:JSON.stringify({version:1,sequence,deploymentId,connectionState:'connected',observedAt:new Date().toISOString(),sample})});
+  async function runDriver(expectedExit=0){
+    const child=spawn(process.execPath,['dist/scripts/connector.js',settingsFile,'--once'],{env:{...process.env,SUNE_CONNECTOR_LOCAL_TEST:'true'},stdio:['ignore','pipe','pipe'],windowsHide:true});
+    let output='';for(const stream of [child.stdout,child.stderr])stream.on('data',chunk=>{output=(output+chunk.toString()).slice(-16384);});
+    const timer=setTimeout(()=>child.kill(),15000);
+    try{const exit=await new Promise((done,reject)=>{child.once('error',reject);child.once('exit',done);});assert.equal(exit,expectedExit,'Private connector process exit status');}finally{clearTimeout(timer);if(child.exitCode===null)child.kill();}
+    assert.ok(!output.includes(rconSettings.rconPassword) && !output.includes(code),'Connector must not print secrets');
+    const persisted=JSON.parse(await readFile(settingsFile,'utf8'));assert.ok(!output.includes(persisted.credential),'Credential must remain private');assert.equal(persisted.enrollmentCode,undefined);
+    await assert.rejects(access(settingsFile+'.lock'));return persisted;
+  }
+  try{
+  if(rconSettings){
+    // A loopback-only test relay feeds canonical requests to the real workerd
+    // bundle. It is not a production HTTP gateway or a TLS deployment.
+    relay=createHttpServer(async(req,res)=>{try{
+      if(req.method!=='POST' || !/^\/api\/v1\/connectors\/(enroll|[a-f0-9-]+\/reports)$/.test(req.url??'')){res.writeHead(404).end();return;}
+      let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>16384){res.writeHead(413).end();return;}chunks.push(chunk);}
+      const response=await fetchWorker(req.url,{method:'POST',body:Buffer.concat(chunks),headers:{'content-type':'application/json',...(req.headers.authorization?{authorization:req.headers.authorization}:{})}});
+      res.writeHead(response.status,{'content-type':'application/json'});res.end(Buffer.from(await response.arrayBuffer()));
+    }catch{res.writeHead(503).end();}});await new Promise(done=>relay.listen(0,'127.0.0.1',done));
+    settingsFile=join(await mkdtemp('.local/minecraft-test/connector-run-'),'settings.json');
+    await writeFile(settingsFile,JSON.stringify({origin:'http://127.0.0.1:'+relay.address().port,rconHost:rconSettings.rconHost,rconPort:rconSettings.rconPort,rconPassword:rconSettings.rconPassword,enrollmentCode:code,deploymentId}),{mode:0o600});
+    credential=await runDriver();
+  }else{
+    const enrolled=await fetchWorker('/api/v1/connectors/enroll',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code,deploymentId})});assert.equal(enrolled.status,201,await enrolled.clone().text());credential=(await enrolled.json()).data;
+    assert.equal((await send('1')).status,204);
+  }
+  const checked=await write(path+'/checks',{},1);assert.equal(checked.status,201,await checked.clone().text());const proof=(await checked.json()).data;assert.equal(proof.state,'succeeded');
+  const registered=await write(root+'/servers',{name:'Connected Minecraft',connectionId:cid,checkId:proof.id});assert.equal(registered.status,201,await registered.clone().text());const sid=(await registered.json()).data.id;
+  if(rconSettings)await runDriver();else assert.equal((await send('2')).status,204);
+  const created=await write(root+'/mcp-instances',{serverId:sid});assert.equal(created.status,201,await created.clone().text());const iid=(await created.json()).data.id;
+  const activated=await write('/api/v1/mcp-instances/'+iid,{state:'ready'},1,'PATCH');assert.equal(activated.status,200,await activated.clone().text());
+  const f={a,wid,cid,sid,iid,resource:origin+'/mcp/'+iid,issuer:'/oauth/'+iid},authorization=await authorizeClient(f),exchanged=await exchange(f,authorization);assert.equal(exchanged.status,200,await exchanged.clone().text());const tokens=await exchanged.json();
+  const status=await rpc(f,tokens.access_token,'tools/call',{name:'get_server_status',arguments:{}});assert.equal(status.status,200,await status.clone().text());const snapshot=JSON.parse((await status.json()).result.content[0].text);
+  assert.equal(snapshot.metrics.playersOnline,sample.playersOnline);assert.equal(snapshot.source.adapterVersion,'sune-rcon/1');assert.equal(snapshot.freshness.state,'fresh');assert.equal(snapshot.metrics.memoryUsedBytes,null);
+  const players=JSON.parse((await (await rpc(f,tokens.access_token,'tools/call',{name:'get_online_players',arguments:{}})).json()).result.content[0].text);assert.deepEqual(players.items.map(p=>p.name),sample.players);
+  const connection=(await (await fetchWorker(path,{headers:{cookie:a.cookie}})).json()).data;
+  const revoked=await write(path+'/revoke',{},connection.revision);assert.equal(revoked.status,200,await revoked.clone().text());assert.equal((await send('3')).status,401);assert.equal((await rpc(f,tokens.access_token,'tools/list')).status,401);
+  if(rconSettings)await runDriver(1);
+  }finally{if(relay)await new Promise(done=>relay.close(done));}
+}
+test('Connector wire lifecycle feeds API/MCP and host revoke blocks both machine and Agent',async()=>{
+  await connectorMcpRoundtrip({playersOnline:2,maxPlayers:20,players:['Steve','Alex']});
+});
+test('REAL local Minecraft RCON observation crosses connector API and authenticated MCP', {skip:process.env.SUNE_REAL_MINECRAFT!=='true'},async()=>{
+  const settings=JSON.parse(await readFile('.local/minecraft-test/config.private.json','utf8'));
+  const sample=await readRconPlayers({host:settings.rconHost,port:settings.rconPort,password:settings.rconPassword});assert.ok(sample.players!==null);
+  await connectorMcpRoundtrip(sample,settings);
+});
 
 test('MCP discovery, direct Discord return, explicit consent, PKCE and scoped read transport run in workerd',async()=>{
   const f=await mcpFixture();

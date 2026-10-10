@@ -25,7 +25,7 @@ export function capabilities(server:pg.QueryResultRow) { return tools.map(tool =
 export async function snapshot(pool: pg.Pool, config: Config, server: pg.QueryResultRow) {
   const result = await pool.query('SELECT * FROM observations WHERE workspace_id=$1 AND server_id=$2',[server.workspace_id,server.id]);
   const observation = result.rows[0];
-  if (!observation || (!config.fixtures && observation.source_kind==='fixture')) {
+  if (!observation || observation.binding_version!==server.binding_version || (!config.fixtures && observation.source_kind==='fixture')) {
     return {
       serverId:server.id, observedAt:null,receivedAt:null,source:{kind:server.provenance,connectionId:server.connection_id,adapterVersion:null},
       connectionState:server.connection_state==='revoked' ? 'revoked' : 'unreachable',serverState:'unknown',freshness:{state:'unavailable',maxAgeSeconds:30},

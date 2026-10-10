@@ -6,7 +6,7 @@ Ngày: 2026-10-10. Đây là lộ trình; [IMPLEMENTATION_STATUS.md](IMPLEMENTAT
 
 Admin đăng nhập Sune, kết nối một Minecraft server trong phạm vi quyền được cấp, tạo MCP endpoint của Sune và cho AI Agent của mình sử dụng những công cụ được phép. Không yêu cầu admin đứng tên thuê VPS, nhưng quyền quản trị server không tự cấp quyền cài phần mềm hoặc đổi mạng trên host.
 
-Giữ Cloudflare Pages cho frontend, Workers cho API/MCP gateway và Hyperdrive + Neon PostgreSQL cho dữ liệu. Discord login/session đã chạy production; workspace/membership, scoped read APIs, chính sách, cached observations và draft instances đã có. Chưa có public server provisioning, connector, MCP transport/authorization cho AI client, dispatch hoặc billing. Giữ nguyên thay đổi frontend không thuộc từng mốc.
+Giữ Cloudflare Pages cho frontend, Workers cho API/MCP gateway và Hyperdrive + Neon PostgreSQL cho dữ liệu. Discord login/session đã chạy production; workspace/membership, scoped read APIs, chính sách và cached observations đã có. Mốc 1–3 đã xây local: lifecycle, MCP/OAuth và connector, gồm kiểm thử Minecraft thật; chưa deploy các phần mới. Dashboard live/client thật ở mốc 4, dispatch ở mốc 5, vận hành ở mốc 6; billing hoãn. Giữ nguyên thay đổi frontend không thuộc từng mốc.
 
 PikaMC là một nhánh existing-MCP tùy chọn. Người dùng được cấp hướng dẫn/SFTP, không sở hữu tài khoản hosting. Endpoint hiện chỉ được kiểm tra mạng không credential; chưa có HTTPS/private route đã xác minh. Không để quyền cấu hình host này chặn xây sản phẩm độc lập.
 
@@ -51,6 +51,8 @@ Antigravity docs mô tả remote `serverUrl`, OAuth discovery/DCR và custom hea
 Nguồn: [MCP authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), [MCP transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports), [Cloudflare MCP authorization](https://developers.cloudflare.com/agents/model-context-protocol/protocol/authorization/), [Antigravity MCP](https://www.antigravity.google/docs/mcp), [Gemini CLI MCP](https://geminicli.com/docs/tools/mcp-server/).
 
 ## Mốc 3 — connector và một Minecraft server thử nghiệm thật
+
+**Trạng thái:** Node connector/enrollment/report đã xây, hợp đồng ở [CONNECTOR_PROTOCOL.md](CONNECTOR_PROTOCOL.md). Đã kiểm chứng Minecraft Java 1.21.11 thật trên Windows qua RCON → binary connector → workerd/PostgreSQL → MCP; 72 Node và 13 workerd tests đạt. Server thử có 0 người chơi và được dừng sau test. Credential renewal/rotation còn ở mốc 6; PikaMC adapter chưa xây. Không deploy cloud trong mốc này.
 
 Ưu tiên connector do Sune kiểm soát để triển khai nhánh khách hàng chưa có MCP. Thiết kế package Node/TypeScript chạy dưới tài khoản hạn chế cạnh Minecraft, trước hết trong môi trường phát triển do dự án kiểm soát. Package/runtime này còn là đề xuất; không mặc định mọi panel cho cài Node hoặc chạy tiến trình. Plugin Minecraft/panel adapter sẽ là các lựa chọn sau khi có target cụ thể.
 
