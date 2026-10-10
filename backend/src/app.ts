@@ -13,6 +13,8 @@ import { workspaceAccess, serverAccess, instanceAccess, workspaceDTO, serverDTO,
 import { createWorkspace, renameWorkspace } from './workspaces.js';
 import { object, uuid, text, listQuery, workspaceParams, serverParams, instanceParams, workspaceBody, errorSchema, envelope, workspaceSchema, serverSchema, instanceSchema, collection } from './schema.js';
 import { snapshotSchema, playerSchema } from './registry.js';
+import { registerLifecycleRoutes } from './lifecycle-routes.js';
+import type { HostVerifier } from './host-verifier.js';
 
 type WorkspaceParams = { workspaceId: string };
 type ServerParams = WorkspaceParams & { serverId: string };
@@ -26,7 +28,7 @@ class QuietLogController extends Fastify.LogController {
   constructor() { super({ disableRequestLogging: true }); }
 }
 
-export async function buildApp(pool: pg.Pool, config: Config, options: { logging?: boolean; rateLimits?: boolean; logStream?: { write: (chunk:string) => void }; authFetch?: AuthFetch;
+export async function buildApp(pool: pg.Pool, config: Config, options: { logging?: boolean; rateLimits?: boolean; logStream?: { write: (chunk:string) => void }; authFetch?: AuthFetch; hostVerifier?: HostVerifier;
   compilers?: { validator: NonNullable<FastifyInstance['validatorCompiler']>; serializer: NonNullable<FastifyInstance['serializerCompiler']> };
   runtimeApp?: FastifyInstance } = {}) {
   if (config.discord && config.oidc) throw new Error('Choose one web sign-in provider');
@@ -45,7 +47,7 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
     await app.register(cookie);
     if (options.rateLimits !== false) await app.register(rateLimit, { max: 120, timeWindow: '1 minute' });
     await app.register(swagger, { openapi: {
-    openapi: '3.1.0', info: { title: 'Sune foundation API', version: '0.1.0', description: 'Tenant-scoped cache API. Mutations require exact Origin and X-CSRF-Token; workspace creation requires Idempotency-Key; rename requires If-Match. List limit defaults to 50. Live host adapters and MCP OAuth are not available in this release.' },
+    openapi: '3.1.0', info: { title: 'Sune API', version: '0.2.0', description: 'Tenant-scoped lifecycle and cache API. Mutations require exact Origin and X-CSRF-Token; lifecycle writes require Idempotency-Key and updates require If-Match. List limit defaults to 50. Host verification requires a trusted adapter; MCP transport/Agent authorization are not available in this release.' },
     servers: [{ url: config.origin }], components: { securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: cookieName(config) } } }
     } });
   }
@@ -81,6 +83,7 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
     api.addHook('onRequest', async request => authenticate(pool,config,request));
     api.addHook('preValidation', async request => { if (!['GET','HEAD','OPTIONS'].includes(request.method)) csrf(config,request); });
     const secured = { security: [{ session: [] }] };
+    registerLifecycleRoutes(api,pool,config,options.hostVerifier);
     api.get('/session', { schema: { ...secured, response: responses(envelope(object({
       user: object({ id: uuid, displayName: text }), workspaces: { type: 'array', items: object({ id: uuid, name: text, role: { enum: ['owner','admin','operator','viewer'] } }) }, expiresAt: { type: 'string', format: 'date-time' }, csrfToken: text
     }))) } }, async request => {
@@ -122,14 +125,15 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
       const rows = result.rows.slice(0,limit);
       return data(request,{ items: rows.map(serverDTO), nextCursor: result.rows.length>limit ? cursor(rows.at(-1)!.id,scope,config.cursorKey) : null });
     });
-    api.get('/workspaces/:workspaceId/servers/:serverId', { schema: { ...secured, params: serverParams, response: responses(envelope(serverSchema)) } }, async request => {
-      const { workspaceId,serverId } = request.params as ServerParams; return data(request,serverDTO(await serverAccess(pool,config,workspaceId,serverId,userId(request))));
+    api.get('/workspaces/:workspaceId/servers/:serverId', { schema: { ...secured, params: serverParams, response: responses(envelope(serverSchema)) } }, async (request,reply) => {
+      const { workspaceId,serverId } = request.params as ServerParams; const value=serverDTO(await serverAccess(pool,config,workspaceId,serverId,userId(request))); reply.header('ETag',`"${value.revision}"`); return data(request,value);
     });
     api.get('/workspaces/:workspaceId/servers/:serverId/snapshot', { schema: { ...secured, params: serverParams, response: responses(envelope(snapshotSchema)) } }, async request => {
       const { workspaceId,serverId } = request.params as ServerParams; const server = await serverAccess(pool,config,workspaceId,serverId,userId(request),'status'); return data(request,await snapshot(pool,config,server));
     });
     api.get('/workspaces/:workspaceId/servers/:serverId/players', { schema: { ...secured, params: serverParams, response: responses(envelope(object({ serverId:uuid,items: { type:'array',items:playerSchema }, observedAt:{ type:['string','null'],format:'date-time' }, freshness:{ enum:['fresh','stale','unavailable'] }, availability:{enum:['available','unsupported','unavailable']},source:{ enum:['fixture','adapter'] } }))) } }, async request => {
       const { workspaceId,serverId } = request.params as ServerParams; const server = await serverAccess(pool,config,workspaceId,serverId,userId(request),'players');
+      if(!server.capabilities.includes('get_online_players')) return data(request,{serverId,items:[],observedAt:null,freshness:'unavailable',availability:'unsupported',source:server.provenance});
       const observation = (await pool.query('SELECT * FROM observations WHERE workspace_id=$1 AND server_id=$2',[workspaceId,serverId])).rows[0];
       const current = await snapshot(pool,config,server); return data(request,{ serverId,items: current.freshness.state==='unavailable' ? [] : observation.players, observedAt:current.observedAt,freshness:current.freshness.state,availability:current.freshness.state==='unavailable' ? 'unavailable' : 'available',source:current.source.kind });
     });
@@ -137,7 +141,8 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
       const { workspaceId,serverId } = request.params as ServerParams; const value=policyDTO(await serverAccess(pool,config,workspaceId,serverId,userId(request))); reply.header('ETag',`"${value.revision}"`); return data(request,value);
     });
     api.get('/workspaces/:workspaceId/servers/:serverId/console', { schema: { ...secured, params: serverParams, querystring: listQuery, response: responses(collection(consoleSchema)) } }, async request => {
-      const { workspaceId,serverId } = request.params as ServerParams; await serverAccess(pool,config,workspaceId,serverId,userId(request),'logs');
+      const { workspaceId,serverId } = request.params as ServerParams; const server=await serverAccess(pool,config,workspaceId,serverId,userId(request),'logs');
+      if(!server.capabilities.includes('read_console_logs')) throw new ApiError(409,'TOOL_UNSUPPORTED','This connection does not provide console history');
       const query = request.query as ListQuery, limit = Number(query.limit ?? 50), scope = JSON.stringify([userId(request),workspaceId,serverId,'console']);
       const after = readCursor(query.cursor,scope,config.cursorKey);
       const anchor = after ? (await pool.query('SELECT sequence FROM console_entries WHERE workspace_id=$1 AND server_id=$2 AND id=$3',[workspaceId,serverId,after])).rows[0] : null;
@@ -154,12 +159,12 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
       const {workspaceId} = request.params as WorkspaceParams; await workspaceAccess(pool,workspaceId,userId(request));
       const query=request.query as ListQuery,limit=Number(query.limit ?? 50),scope=JSON.stringify([userId(request),workspaceId,'instances']);
       const after=readCursor(query.cursor,scope,config.cursorKey);
-      const result=await pool.query(`SELECT i.*,s.connection_id,c.binding_version FROM mcp_instances i JOIN servers s ON (s.workspace_id,s.id)=(i.workspace_id,i.server_id)
+      const result=await pool.query(`SELECT i.*,s.connection_id FROM mcp_instances i JOIN servers s ON (s.workspace_id,s.id)=(i.workspace_id,i.server_id)
         JOIN connections c ON (c.workspace_id,c.id)=(s.workspace_id,s.connection_id) JOIN policies p ON (p.workspace_id,p.server_id)=(s.workspace_id,s.id)
         WHERE i.workspace_id=$1 AND ($2::uuid IS NULL OR i.id>$2) AND ($3 OR c.provenance<>'fixture') AND p.rules->>'status'='allow' ORDER BY i.id LIMIT $4`,[workspaceId,after,config.fixtures,limit+1]);
       const rows=result.rows.slice(0,limit); return data(request,{items:rows.map(row=>instanceDTO(config,row)),nextCursor:result.rows.length>limit ? cursor(rows.at(-1)!.id,scope,config.cursorKey) : null});
     });
-    api.get('/mcp-instances/:instanceId', { schema: { ...secured,params:instanceParams,response:responses(envelope(instanceSchema)) } }, async request => data(request,instanceDTO(config,await instanceAccess(pool,config,(request.params as {instanceId:string}).instanceId,userId(request)))));
+    api.get('/mcp-instances/:instanceId', { schema: { ...secured,params:instanceParams,response:responses(envelope(instanceSchema)) } }, async (request,reply) => { const value=instanceDTO(config,await instanceAccess(pool,config,(request.params as {instanceId:string}).instanceId,userId(request))); reply.header('ETag',`"${value.revision}"`); return data(request,value); });
     api.get('/mcp-instances/:instanceId/client-config', { schema: { ...secured,params:instanceParams,response:{'4xx':errorSchema,'5xx':errorSchema} } }, async request => {
       await instanceAccess(pool,config,(request.params as {instanceId:string}).instanceId,userId(request)); throw new ApiError(503,'MCP_NOT_READY','Client authorization and live MCP transport are not implemented yet');
     });

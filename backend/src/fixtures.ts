@@ -33,7 +33,7 @@ export async function seedFixtures(pool: pg.Pool, config: Config) {
       [fixtureIds.workspaceB,fixtureIds.connectionB,fixtureIds.serverB,'Fixture other tenant'],
       [fixtureIds.workspaceA,fixtureIds.connectionEmpty,fixtureIds.serverEmpty,'Fixture without observations']
     ]) {
-      await client.query("INSERT INTO connections(workspace_id,id,host_type,mode,state,provenance) VALUES($1,$2,'panel','connector','ready','fixture')",[workspace,connection]);
+      await client.query("INSERT INTO connections(workspace_id,id,host_type,mode,state,provenance,capabilities) VALUES($1,$2,'panel','connector','ready','fixture',$3)",[workspace,connection,JSON.stringify(['get_server_status','get_online_players','read_console_logs'])]);
       await client.query('INSERT INTO servers(workspace_id,id,name,normalized_name,connection_id,external_server_id) VALUES($1,$2,$3,$4,$5,$6)',[workspace,server,name,name!.toLowerCase(),connection,server]);
       await client.query('INSERT INTO policies(workspace_id,server_id,rules) VALUES($1,$2,$3)',[workspace,server,JSON.stringify(policyDefaults)]);
     }

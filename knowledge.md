@@ -247,6 +247,26 @@ Một kiểm thử đạt chứng minh tình huống đó hoạt động trong m
 
 Không cần gửi asset hoặc credential trong chat. Discord credential đã chuẩn bị trong file riêng và Worker secret store; không dùng database owner làm runtime credential. Runtime role, Hyperdrive, routing và consent production đã kiểm chứng ở mục 12. Phần MCP tiếp theo cần metadata/schema đã bỏ secret cùng đường HTTPS/private tới host.
 
+## 13. Vòng đời kết nối và chống race — 2026-10-10
+
+Đợt này thêm API connection/server/MCP instance bằng TypeScript, Fastify và PostgreSQL, dùng chung trên Workers. Mã đã qua 67 tests Node/PostgreSQL và 7 tests workerd; chưa deploy hoặc migrate cloud. Frontend giữ nguyên. Không làm thu phí; hạn mức một instance/workspace hiện là giới hạn kỹ thuật để thử dịch vụ.
+
+**Draft khác ready:** URL tồn tại không chứng minh server hoạt động hay bạn có quyền quản lý. Connection bắt đầu draft; backend phải nhận kết quả từ adapter tin cậy. Khi chưa cài adapter, check trả failed `HOST_ADAPTER_NOT_CONFIGURED`. Browser không được gửi `testOutcome`, external server ID hay capability để tự xác nhận host. Kết quả mock trong tests có provenance fixture; production từ chối fixture. Xác minh host không tự tạo TPS/RAM hoặc trạng thái online giả.
+
+**Idempotency** giúp retry mạng không tạo hai tài nguyên. Backend lưu key, hash của body đã normalize và resource ID trong cùng transaction với dữ liệu/audit. Cùng key/body trả tài nguyên hiện hành; cùng key/body khác trả 409. Đây không phải quyền truy cập: retry vẫn kiểm tra membership/role mới nhất. Khi mất quyền workspace, key cũ không mở lại dữ liệu.
+
+**Revision/ETag** giúp tránh ghi đè chỉnh sửa của người khác. Ví dụ GET trả ETag `"1"`; PATCH phải gửi `If-Match: "1"`. Sau lần sửa đầu, revision là 2; request vẫn dùng 1 nhận 412 và cần refresh. CSRF/Origin kiểm tra người gửi; revision kiểm tra dữ liệu có đổi hay chưa. Hai cơ chế giải quyết hai vấn đề khác nhau.
+
+**Transaction và row lock** giúp hạn mức nhất quán. Nếu hai request cùng tạo instance khi chỉ còn một chỗ, backend khóa workspace trong lúc đếm/tạo; một request thành công, request còn lại báo limit. Không gọi host chậm trong khi giữ transaction: check/reverification diễn ra bên ngoài, rồi backend đọc lại binding/quyền/proof trước commit. Nếu admin revoke khi host đang trả lời, kết quả cũ không được làm connection ready. Đây là ví dụ lỗi TOCTOU: điều kiện đúng lúc đầu có thể đã sai khi đến lúc sử dụng.
+
+**Binding version** là phiên bản quan hệ giữa Sune và deployment Minecraft. Đổi endpoint/credential làm tăng version, hủy proof và suspend instance cũ. Instance lưu version ban đầu; nó không tự được cấp quyền trên một host mới. Revoke là terminal; tạo instance mới có ID/endpoint mới. Endpoint dài/khó đoán vẫn không thay thế authentication cho Agent ở mốc sau.
+
+**Credential reference** là ID metadata, không phải password/token. Backend chỉ chấp nhận reference active thuộc workspace; chưa có public ingestion API cho host secret. Endpoint HTTPS bị cấm userinfo/query/fragment/IP literal/custom port ở bước metadata. Quy tắc này chưa đủ chống SSRF: khi thêm adapter thực, còn phải kiểm soát destination/DNS/IP/redirect/TLS. Không cho browser chọn một URL rồi backend fetch tùy ý với credential.
+
+**Migration bất biến:** không sửa `001_foundation.sql` đã chạy. `002_connection_lifecycle.sql` là bước nâng cấp mới. CLI kiểm tra checksum, thứ tự history và đúng tập bảng theo phiên bản đã áp dụng; test upgrade giữ nguyên dữ liệu. Runtime role được cấp riêng các quyền SQL cần cho API, không được sửa migration/audit hoặc provision credential. Database owner vẫn là quyền quản trị mạnh, cần giữ khỏi Worker.
+
+**Khác biệt runtime:** serializer có thể sửa JSON Schema khi compile. Đợt này test workerd phát hiện nullable types bị sắp xếp lại khiến hash build/runtime khác nhau; build đã compile bản sao để tránh sửa schema gốc. Kiểm thử Node đạt chưa đủ để khẳng định Workers đạt. Xem hợp đồng và luồng thực ở [CONNECTION_LIFECYCLE.md](docs/backend/CONNECTION_LIFECYCLE.md).
+
 ## 12. Triển khai production trên Cloudflare — 2026-10-09
 
 Frontend ở Cloudflare Pages (`sune-web.pages.dev`); backend ở Worker `sune-api`. **Service binding** là đường gọi nội bộ giữa hai dịch vụ Cloudflare. Backend không có URL public riêng; trình duyệt gọi `/auth` và `/api` trên chính tên miền web. Cookie `__Host-` chỉ thuộc tên miền HTTPS đó, không có Domain và dùng Path=/; `HttpOnly` ngăn JavaScript đọc cookie, `Secure` yêu cầu HTTPS, `SameSite=Lax` hỗ trợ quay lại sau OAuth. CSRF vẫn cần kiểm tra Origin và token cho thao tác ghi.

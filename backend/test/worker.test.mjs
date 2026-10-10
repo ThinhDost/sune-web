@@ -48,6 +48,24 @@ function cookie(response,name){const item=response.headers.getSetCookie().find(v
 async function login(){const r=await fetchWorker('/auth/login');assert.equal(r.status,302);return {state:new URL(r.headers.get('location')).searchParams.get('state'),cookie:cookie(r,'__Host-sune_discord')};}
 async function account(){const userId=randomUUID();await pool.query('INSERT INTO users(id,display_name) VALUES($1,$2)',[userId,'Worker member']);return {userId,cookie:'__Host-sune_session='+await issueSession(pool,userId)};}
 
+test('Worker connection lifecycle rejects forged host verification and cross-tenant access without host fetches',async()=>{
+  const a=await account(),b=await account(),info=await (await fetchWorker('/api/v1/session',{headers:{cookie:a.cookie}})).json();
+  const headers={cookie:a.cookie,origin,'x-csrf-token':info.data.csrfToken,'content-type':'application/json'};
+  const write=(path,body={},revision,key=randomUUID())=>fetchWorker(path,{method:'POST',body:JSON.stringify(body),headers:{...headers,'idempotency-key':key,...(revision?{'if-match':`"${revision}"`}:{})}});
+  const wid=(await (await write('/api/v1/workspaces',{name:'Worker lifecycle'})).json()).data.id,root='/api/v1/workspaces/'+wid;
+  const key=randomUUID(),created=await write(root+'/connections',{hostType:'rcon',mode:'connector'},undefined,key);assert.equal(created.status,201,await created.clone().text());
+  const host=(await created.json()).data,path=root+'/connections/'+host.id;
+  assert.equal((await (await write(root+'/connections',{hostType:'rcon',mode:'connector'},undefined,key)).json()).data.id,host.id);
+  assert.equal((await fetchWorker(path,{headers:{cookie:b.cookie}})).status,404);
+  assert.equal((await write(path+'/checks',{testOutcome:'success'},1)).status,400);
+  const calls=mockCalls.length,checked=await write(path+'/checks',{},1);assert.equal(checked.status,201,await checked.clone().text());
+  const proof=(await checked.json()).data;assert.equal(proof.state,'failed');assert.equal(proof.errorCode,'HOST_ADAPTER_NOT_CONFIGURED');assert.equal(mockCalls.length,calls);
+  assert.equal((await write(root+'/servers',{name:'Unverified server',connectionId:host.id,checkId:proof.id})).status,409);
+  const current=(await (await fetchWorker(path,{headers:{cookie:a.cookie}})).json()).data;
+  const revoked=await write(path+'/revoke',{},current.revision);assert.equal(revoked.status,200,await revoked.clone().text());
+  assert.equal((await write(path+'/checks',{},(await revoked.json()).data.revision)).status,409);
+});
+
 test('Worker health/readiness, canonical origin, private gateway and anonymous API',async()=>{
   for(const path of ['/healthz','/readyz','/auth/providers']){const r=await fetchWorker(path);assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'no-store');}
   assert.equal((await mf.dispatchFetch(origin+'/healthz')).status,403);

@@ -22,7 +22,12 @@ const config = readConfig({ NODE_ENV: 'production', PUBLIC_ORIGIN: 'https://sune
   DISCORD_CLIENT_SECRET: 'compile-only', CURSOR_SIGNING_KEY: Buffer.alloc(32,1).toString('base64'), OIDC_FLOW_KEY: Buffer.alloc(32,2).toString('base64') });
 const app = await buildApp({}, config, { rateLimits: false, compilers: {
   validator,
-  serializer({ schema }) { save(serialization, 's', schema, stringify(schema, { mode: 'standalone' })); return stringify(schema); }
+  serializer({ schema }) {
+    // fast-json-stringify sorts nullable type arrays in place. Compile copies so
+    // the schema hash remains identical in the build process and Fetch runtime.
+    save(serialization, 's', schema, stringify(structuredClone(schema), { mode: 'standalone' }));
+    return stringify(structuredClone(schema));
+  }
 } });
 await app.close(); await Promise.all(pending);
 for (const [name, map] of [['validators',validation],['serializers',serialization]]) {

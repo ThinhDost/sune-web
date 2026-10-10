@@ -2,6 +2,14 @@
 
 Updated 2026-10-10. The implementation is in [`backend/`](../../backend/README.md). Cloudflare Workers + PostgreSQL production is implemented; see [deployment instructions](PRODUCTION_DEPLOYMENT.md). Node/Fastify remains the local runtime; Workers executes the same route definitions through a Fetch adapter. Architecture/blueprint documents include features still unimplemented.
 
+## Lifecycle extension — implemented locally, not deployed
+
+On 2026-10-10 the [connection/server/instance APIs](CONNECTION_LIFECYCLE.md) were implemented with migration `002_connection_lifecycle.sql`: admin-only draft creation, scoped listing, bounded checks/cancellation, binding changes/revocation, reverified registration/rename, and draft/suspend/revoke instance writes. Transactions recheck membership, serialize workspace quota, enforce revisions/idempotency and write resource-specific audit. Instances preserve their original binding version. Network verification has an injected trusted interface; the production default fails honestly with `HOST_ADAPTER_NOT_CONFIGURED`. No live host adapter, enrollment or fabricated observation was added.
+
+Verification now passes **67 Node/PostgreSQL tests and 7 workerd/PostgreSQL tests**. New cases cover migration from the immutable foundation, cross-tenant credentials, cancellation/revocation/role-loss races, registration binding/expiry/reverification, quota concurrency, terminal revocation and the restricted runtime SQL grants. A workerd regression uncovered serializer schema mutation; the build now compiles cloned schemas. Tests do not read cloud credentials or call Minecraft/Neon. Windows sandbox blocks native initdb WAL renames; tests were run outside that sandbox with dedicated temporary loopback clusters.
+
+Cloud databases and the published Worker still have the previously deployed foundation; this extension was **not migrated or deployed**. The new migration/privilege code is ready for a later authorized deployment. `/mcp/{instanceId}` remains 501, client configuration/ready activation 503. Frontend Minecraft data remains illustrative. Billing/payments/subscriptions are deferred at the user's request; the one-instance private-beta limit is technical capacity, not a payment feature.
+
 ## Implemented foundation
 
 The service runs on Node.js 24 with TypeScript/Fastify and PostgreSQL. Migrations create users/provider identities, sessions, encrypted OIDC login flows, workspaces/memberships, composite tenant-bound connection/server records, cached observations, policies, console entries, draft MCP instances, fixed entitlement configuration, workspace idempotency records and audit events.
@@ -38,7 +46,7 @@ The executable contract is [`backend/openapi.json`](../../backend/openapi.json).
 | `GET /api/v1/mcp-instances/{instanceId}/client-config` | Scope checked, then 503 `MCP_NOT_READY` |
 | `/mcp/{instanceId}` | 501 `MCP_NOT_IMPLEMENTED`; no tools executed, no working MCP OAuth advertised |
 
-Other proposed routes are unavailable. `restart_server` and the rest of the canonical write registry are schema definitions only; all write capabilities are disabled. Sample read capability flags describe the local fixture cache, not verified PikaMC capabilities. Local MCP instances remain draft.
+The route table above describes the production foundation. The lifecycle extension has additional routes listed in [CONNECTION_LIFECYCLE.md](CONNECTION_LIFECYCLE.md). `restart_server` and the rest of the canonical write registry are schema definitions only; all write capabilities are disabled. Read capabilities now come from the stored verified connection capabilities; explicit local fixtures seed their own read capabilities. Local MCP instances remain draft unless suspended/revoked.
 
 ## Verification and limits
 
@@ -50,7 +58,7 @@ The user confirmed the supplied Neon database is dedicated to Sune development. 
 
 The documented local demo was also started and called over HTTP: health returned `ok`, fixture sign-in resolved owner A, and the scoped server collection returned two fixtures. Runtime dependency audit reported zero known vulnerabilities on 2026-10-08; this is an advisory lookup, not a complete security audit.
 
-The uncommitted playlist is preserved. Production uses the private sune-api Worker through a Pages service binding; Discord sign-in is connected to the frontend. No Minecraft host connection is deployed. Database records for servers/connections are currently created by local fixtures, not by a public provisioning API. No quota race can be claimed verified because provisioning is absent. No operations/approvals/jobs, connector, authorization server for AI clients, SSE, usage or billing exists yet.
+The uncommitted playlist is preserved. Production uses the private sune-api Worker through a Pages service binding; Discord sign-in is connected to the frontend. No Minecraft host connection is deployed. Connection/server creation APIs are now implemented locally; successful verification is demonstrated with explicit test doubles, not real host network access. Instance quota races are verified in local PostgreSQL. No operations/approvals/jobs, connector, authorization server for AI clients, SSE, usage or billing exists yet.
 
 Production uses a separate restricted runtime role; database owners can still modify audit. Cloudflare supplies trusted gateway routing and native per-location rate-limit bindings. Session housekeeping, backup restoration drills and sanitized operational monitoring remain follow-ups.
 
@@ -67,4 +75,4 @@ Workers + managed PostgreSQL is deployed for the implemented API/auth slice. API
 
 For upstream discovery, the previously connected Agent can report its existing client metadata and redacted tool schemas. New `tools/list` requests require verified HTTPS/private reachability; do not use the reference's public HTTP bearer example or execute Minecraft tools just to inventory capabilities.
 
-Next implementation follows the [MCP delivery plan](MCP_DELIVERY_PLAN.md): connection/server/instance lifecycle APIs, inbound MCP authorization/gateway, a Sune connector and controlled Minecraft read-only test environment, then frontend integration. The user selected Antigravity/Gemini as the first client; exact product/version compatibility still needs real testing. PikaMC existing-MCP discovery/mapping remains an optional adapter requiring verified secure reachability and binding, rather than the prerequisite for the main product slice. Write dispatch and commercial readiness follow the verified read-only MVP. This plan does not provision a Minecraft environment, activate billing or silently authorize deployment.
+Next implementation follows the [MCP delivery plan](MCP_DELIVERY_PLAN.md): lifecycle APIs are built; inbound MCP authorization/gateway and a Sune connector with controlled Minecraft verification follow, then frontend integration. The user selected Antigravity/Gemini as the first client; exact product/version compatibility still needs real testing. PikaMC remains an optional adapter requiring verified secure reachability/binding. Controlled writes and operations follow the verified read-only MVP. Billing is out of current scope. This plan does not provision Minecraft or silently authorize deployment.

@@ -9,7 +9,7 @@ export async function workspaceAccess(pool: pg.Pool, workspaceId: string, userId
   return result.rows[0];
 }
 export async function serverAccess(pool: pg.Pool, config: Config, workspaceId: string, serverId: string, userId: string, policy?: string) {
-  const result = await pool.query(`SELECT s.*,c.host_type,c.provenance,c.state AS connection_state,c.binding_version,p.rules,p.revision AS policy_revision,m.role
+  const result = await pool.query(`SELECT s.*,c.host_type,c.provenance,c.state AS connection_state,c.binding_version,c.capabilities,p.rules,p.revision AS policy_revision,m.role
     FROM servers s JOIN memberships m ON m.workspace_id=s.workspace_id JOIN connections c ON (c.workspace_id,c.id)=(s.workspace_id,s.connection_id)
     JOIN policies p ON (p.workspace_id,p.server_id)=(s.workspace_id,s.id) WHERE s.workspace_id=$1 AND s.id=$2 AND m.user_id=$3`,[workspaceId,serverId,userId]);
   const row = result.rows[0]; if (!row || (!config.fixtures && row.provenance==='fixture')) throw new ApiError(404,'NOT_FOUND','Resource not found');
@@ -18,7 +18,10 @@ export async function serverAccess(pool: pg.Pool, config: Config, workspaceId: s
 }
 export function workspaceDTO(row: pg.QueryResultRow) { return { id:row.id,name:row.name,revision:row.revision,createdAt:row.created_at.toISOString() }; }
 export function serverDTO(row: pg.QueryResultRow) { return { id:row.id,workspaceId:row.workspace_id,name:row.name,connectionId:row.connection_id,hostType:row.host_type,externalServerId:row.external_server_id,revision:row.revision,createdAt:row.created_at.toISOString() }; }
-export function capabilities() { return tools.map(tool => ({ tool:tool.name,supported:tool.readOnly && tool.name!=='get_operation',reason:tool.readOnly && tool.name!=='get_operation' ? null : 'NOT_IMPLEMENTED',revision:1,features:[] })); }
+export function capabilities(server:pg.QueryResultRow) { return tools.map(tool => {
+  const supported=tool.readOnly && tool.name!=='get_operation' && server.capabilities?.includes(tool.name);
+  return {tool:tool.name,supported:Boolean(supported),reason:supported?null:tool.readOnly?'UNSUPPORTED':'NOT_IMPLEMENTED',revision:server.binding_version,features:[]};
+}); }
 export async function snapshot(pool: pg.Pool, config: Config, server: pg.QueryResultRow) {
   const result = await pool.query('SELECT * FROM observations WHERE workspace_id=$1 AND server_id=$2',[server.workspace_id,server.id]);
   const observation = result.rows[0];
@@ -27,7 +30,7 @@ export async function snapshot(pool: pg.Pool, config: Config, server: pg.QueryRe
       serverId:server.id, observedAt:null,receivedAt:null,source:{kind:server.provenance,connectionId:server.connection_id,adapterVersion:null},
       connectionState:server.connection_state==='revoked' ? 'revoked' : 'unreachable',serverState:'unknown',freshness:{state:'unavailable',maxAgeSeconds:30},
       metrics:Object.fromEntries(metricNames.map(name => [name,null])),metricAvailability:Object.fromEntries(metricNames.map(name => [name,'no_sample'])),
-      software:null,world:null,lastRestartAt:null,capabilities:capabilities()
+      software:null,world:null,lastRestartAt:null,capabilities:capabilities(server)
     };
   }
   const data = observation.payload;
@@ -40,14 +43,14 @@ export async function snapshot(pool: pg.Pool, config: Config, server: pg.QueryRe
     source:{kind:observation.source_kind,connectionId:server.connection_id,adapterVersion:data.adapterVersion ?? null},
     connectionState:server.connection_state==='revoked' ? 'revoked' : server.connection_state==='unreachable' ? 'unreachable' : observation.connection_state,
     serverState:data.serverState,freshness:{state:fresh ? 'fresh' : 'stale',maxAgeSeconds:30},metrics,metricAvailability:availability,
-    software:data.software ?? null,world:data.world ?? null,lastRestartAt:data.lastRestartAt ?? null,capabilities:capabilities()
+    software:data.software ?? null,world:data.world ?? null,lastRestartAt:data.lastRestartAt ?? null,capabilities:capabilities(server)
   };
 }
 export function policyDTO(server: pg.QueryResultRow) {
-  return { serverId:server.id,revision:server.policy_revision,rules:server.rules ?? policyDefaults,effectiveTools:tools.map(tool => ({tool:tool.name,mode:server.rules[tool.group],supported:tool.readOnly && tool.name!=='get_operation',reason:tool.readOnly && tool.name!=='get_operation' ? null : 'NOT_IMPLEMENTED'})) };
+  return { serverId:server.id,revision:server.policy_revision,rules:server.rules ?? policyDefaults,effectiveTools:capabilities(server).map(tool => ({tool:tool.tool,mode:server.rules[tools.find(item=>item.name===tool.tool)!.group],supported:tool.supported,reason:tool.reason})) };
 }
 export async function instanceAccess(pool: pg.Pool, config: Config, instanceId: string, userId: string) {
-  const result = await pool.query(`SELECT i.*,s.connection_id,c.binding_version,c.provenance FROM mcp_instances i
+  const result = await pool.query(`SELECT i.*,s.connection_id,c.provenance FROM mcp_instances i
     JOIN memberships m ON m.workspace_id=i.workspace_id JOIN servers s ON (s.workspace_id,s.id)=(i.workspace_id,i.server_id)
     JOIN connections c ON (c.workspace_id,c.id)=(s.workspace_id,s.connection_id) JOIN policies p ON (p.workspace_id,p.server_id)=(s.workspace_id,s.id)
     WHERE i.id=$1 AND m.user_id=$2 AND p.rules->>'status'='allow'`,[instanceId,userId]);

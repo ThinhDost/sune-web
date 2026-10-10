@@ -1,6 +1,6 @@
 # Lộ trình hoàn thành dịch vụ MCP Sune
 
-Ngày: 2026-10-10. Đây là kế hoạch triển khai tiếp theo, không phải danh sách chức năng đã hoạt động. [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) là nguồn trạng thái mã thực. Client đầu tiên người dùng chọn là **Antigravity/Gemini đang dùng**; phải xác nhận sản phẩm/phiên bản khi kiểm thử, không mặc định Antigravity và Gemini CLI có cấu hình giống nhau.
+Ngày: 2026-10-10. Đây là lộ trình; [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) là nguồn trạng thái mã thực. Các API vòng đời mốc 1 đã được xây, xem [CONNECTION_LIFECYCLE.md](CONNECTION_LIFECYCLE.md); adapter thật và activation/client config đi cùng mốc 2–3. Client đầu tiên người dùng chọn là **Antigravity/Gemini đang dùng**; phải xác nhận sản phẩm/phiên bản khi kiểm thử, không mặc định Antigravity và Gemini CLI có cấu hình giống nhau. Người dùng yêu cầu hoãn thu phí: không xây payment/subscription ở đợt này.
 
 ## Mục tiêu và phần nền giữ lại
 
@@ -82,7 +82,7 @@ Chỉ bật một số write tools được adapter hỗ trợ và đã kiểm t
 
 Hoàn thiện tenant/instance rate/concurrency limits, usage ledger, secret rotation, session/grant retention, monitoring đã lọc dữ liệu và diễn tập restore database. Chứng minh hai host độc lập không chia sẻ credential/scope. Global commercial quota không đồng nghĩa per-location IP rate limit hiện có.
 
-Thanh toán/subscriptions/webhooks triển khai sau khi chốt gói và metering, trước khi thu phí. Billing event cần signature/deduplication/reconciliation; không tự xóa Minecraft host khi hủy gói. Google login, automation, nhiều panel và plugin installer là mở rộng theo nhu cầu, không chặn private beta chỉ đọc.
+Thanh toán/subscriptions/webhooks nằm ngoài phạm vi hiện tại. Nếu sau này người dùng quyết định thu phí, mới chốt gói/metering và kiểm thử billing signature/deduplication/reconciliation. Google login, automation, nhiều panel và plugin installer là mở rộng theo nhu cầu, không chặn private beta chỉ đọc.
 
 ## Đầu vào và cách thực hiện
 

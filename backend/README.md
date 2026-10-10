@@ -1,6 +1,6 @@
-# Sune backend foundation
+# Sune backend
 
-Updated 2026-10-09. The [SaaS blueprint](../docs/backend/SAAS_BLUEPRINT.md) now has a production Cloudflare Worker, PostgreSQL schema and authenticated REST API. Discord sign-in is connected to the frontend; Minecraft views still use sample data.
+Updated 2026-10-10. Discord sign-in and the foundation API run in production. The new [connection/server/instance lifecycle](../docs/backend/CONNECTION_LIFECYCLE.md) is implemented and tested locally, awaiting deployment. Minecraft views still use sample data; billing is deferred at the user's request.
 
 ## Available now
 
@@ -9,10 +9,11 @@ Updated 2026-10-09. The [SaaS blueprint](../docs/backend/SAAS_BLUEPRINT.md) now 
 - Transactional, checksum-verified migrations; workspaces, memberships, host/server bindings, cached observations, policies, draft MCP instances and private-beta entitlement configuration.
 - Server-side sessions, hashed session identifiers, expiry and revocation. Direct Discord OAuth2 uses Authorization Code, browser-bound single-use state and server-side profile retrieval. Managed OIDC code/PKCE/state/nonce remains an alternative; both providers cannot be enabled together. 53 tests pass with mocked Discord; the user also completed real local consent and confirmed their Sune session JSON.
 - Workspace creation with idempotency and audit, owner/admin rename with ETag/If-Match, tenant-scoped reads and signed pagination.
+- Admin-only connection drafts/checks/cancellation/revocation, verified server registration/rename and draft/suspend/revoke instance APIs. Quota, current membership and binding races are checked transactionally. Missing host adapter produces a failed check, never simulated readiness.
 - Explicit local fixtures. Unavailable metrics remain null; stale observations retain the last known sample.
 - [OpenAPI 3.1](openapi.json) generated from runtime route schemas. [Implementation status](../docs/backend/IMPLEMENTATION_STATUS.md) distinguishes these routes from the larger proposed contract.
 
-No host network adapter, inbound MCP OAuth/transport, client grants, provisioning, connector, operation worker, approvals, automation or billing is available yet. `/mcp/{instanceId}` returns 501; client configuration returns 503. A draft endpoint is an identifier, not a working MCP service.
+No live host adapter, inbound MCP OAuth/transport, client grants, connector, operation worker, approvals, automation or billing is available yet. `/mcp/{instanceId}` returns 501; client configuration/activation returns 503. A draft endpoint is an identifier, not a working MCP service. Do not run production migration/deployment merely to try the local lifecycle tests.
 
 ## First local run — no credentials or Docker required
 

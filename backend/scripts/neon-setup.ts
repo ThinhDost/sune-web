@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import type { TLSSocket } from 'node:tls';
 import type { EventEmitter } from 'node:events';
 import pg from 'pg';
-import { applyMigrations } from '../src/migrate.js';
+import { applyMigrations, migrationManifest, validateMigrationPrefix } from '../src/migrate.js';
 
 export class SetupError extends Error {
   constructor(readonly code: string) { super(code); }
@@ -78,14 +78,16 @@ export async function assertMigrationTarget(client: pg.Client, value: Inventory,
   if (!publicRelations.length) return;
   if (publicRelations.some(row => row.kind !== 'r' || !knownTables.has(row.name))) throw new SetupError('UNEXPECTED_PUBLIC_OBJECTS');
   if (!publicRelations.some(row => row.name === 'schema_migrations')) throw new SetupError('UNRECOGNIZED_EXISTING_DATABASE');
-  if (publicRelations.length !== knownTables.size) throw new SetupError('INCOMPLETE_EXISTING_SCHEMA');
-  const applied = (await client.query('SELECT name,checksum FROM public.schema_migrations ORDER BY name')).rows;
+  const applied = (await client.query<{name:string;checksum:string}>('SELECT name,checksum FROM public.schema_migrations ORDER BY name')).rows;
   if (!applied.length) throw new SetupError('UNRECOGNIZED_EXISTING_DATABASE');
+  const manifest=await migrationManifest(); validateMigrationPrefix(applied,manifest);
+  const expectedTables=new Set(['schema_migrations',...manifest.slice(0,applied.length).flatMap(item=>item.tables)]);
+  if(publicRelations.length!==expectedTables.size || publicRelations.some(row=>!expectedTables.has(row.name))) throw new SetupError('INCOMPLETE_EXISTING_SCHEMA');
 }
 
 export async function migrateNeon(client: pg.Client, expectedDatabase: string) {
-  const source = await readFile(new URL('../../migrations/001_foundation.sql', import.meta.url), 'utf8');
-  const knownTables = new Set(['schema_migrations', ...source.matchAll(/^CREATE TABLE ([a-z_]+) /gm)].map(value => typeof value === 'string' ? value : value[1]!));
+  const manifest=await migrationManifest();
+  const knownTables = new Set(['schema_migrations',...manifest.flatMap(item=>item.tables)]);
   await client.query('BEGIN');
   try {
     await client.query("SET LOCAL search_path TO public, pg_catalog");

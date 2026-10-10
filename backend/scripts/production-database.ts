@@ -2,6 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { parseEnv } from 'node:util';
 import { randomBytes } from 'node:crypto';
 import { connectNeon, parseNeonInput, migrateNeon, SetupError } from './neon-setup.js';
+import { grantRuntimePrivileges } from '../src/runtime-privileges.js';
 
 const database = 'sune_production', role = 'sune_runtime';
 async function main() {
@@ -36,15 +37,7 @@ async function main() {
       await production.client.query('REVOKE ALL ON DATABASE sune_production FROM PUBLIC');
       await production.client.query('GRANT CONNECT ON DATABASE sune_production TO sune_runtime');
       await production.client.query('REVOKE ALL ON SCHEMA public FROM PUBLIC');
-      await production.client.query('GRANT USAGE ON SCHEMA public TO sune_runtime');
-      await production.client.query('GRANT SELECT ON schema_migrations,users,identities,sessions,oidc_flows,workspaces,memberships,connections,servers,policies,observations,console_entries,mcp_instances,workspace_entitlements,idempotency_records TO sune_runtime');
-      await production.client.query('GRANT INSERT ON users,identities,sessions,oidc_flows,workspaces,memberships,workspace_entitlements,idempotency_records,audit_events TO sune_runtime');
-      await production.client.query('GRANT UPDATE(revoked_at) ON sessions TO sune_runtime');
-      // PostgreSQL row locks require UPDATE privilege on at least one column.
-      await production.client.query('GRANT UPDATE(id) ON users TO sune_runtime');
-      await production.client.query('GRANT UPDATE(workspace_id) ON memberships TO sune_runtime');
-      await production.client.query('GRANT UPDATE(name,revision) ON workspaces TO sune_runtime');
-      await production.client.query('GRANT DELETE ON oidc_flows,idempotency_records TO sune_runtime');
+      await grantRuntimePrivileges(production.client);
       await production.client.query('COMMIT');
     } catch (error) { await production.client.query('ROLLBACK'); throw error; }
   } finally { await production.client.end(); }

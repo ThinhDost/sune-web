@@ -1,10 +1,12 @@
-# Hợp đồng API Sune v1 — proposal v0.3
+# Hợp đồng API Sune v1 — proposal v0.4
 
 Cập nhật: 2026-10-08. Đây là hợp đồng mục tiêu; chỉ một phần nền đã có runtime. [Kiến trúc](ARCHITECTURE.md), [khảo sát nguồn](SOURCE_SURVEY.md) và [PikaMC/Cloudflare](PIKAMC_CLOUDFLARE.md) là phần liên quan. v1 là namespace; v0.3 là mức trưởng thành của tài liệu. Phần runtime có OpenAPI 3.1 và JSON Schema riêng; mỗi bước tiếp theo cần chuyển DTO/endpoint tương ứng thành schema, kiểm chứng request/response và dùng chung validators với MCP khi transport đó được xây.
 
 Phần mở rộng SaaS instance/client grants/enrollment/usage nằm trong [SAAS_BLUEPRINT.md](SAAS_BLUEPRINT.md). MCP inbound dùng `/mcp/{instanceId}` bound một Minecraft server; endpoint MCP global trong ví dụ nền dưới đây chỉ là namespace, không cấp quyền vượt instance. Gateway resolve server từ binding thay vì tin `serverId` client gửi.
 
 **Triển khai 2026-10-08:** một phần nền đã có runtime; xem [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) và [OpenAPI thực](../../backend/openapi.json). Tài liệu này vẫn là hợp đồng mục tiêu, không ngụ ý mọi route đã hoạt động. Runtime dùng UUID; console sequence là decimal string để giữ chính xác bigint. Logout cần phiên hợp lệ và không yêu cầu Idempotency-Key; sau thu hồi, gọi lại trả 401.
+
+**Runtime bổ sung 2026-10-10:** [Connection lifecycle](CONNECTION_LIFECYCLE.md) ghi hợp đồng đã xây cho draft/check/cancel/revoke, đăng ký/rename server và draft/suspend/revoke instance. Check hiện chạy bounded trong request và trả 201 với state cuối; chưa có job async trả 202. Credential ingestion, ready activation, client config và MCP transport chưa có. Các phần tương lai bên dưới không thay thế OpenAPI thực. Billing được hoãn theo yêu cầu người dùng.
 
 ## Quy ước chung
 
