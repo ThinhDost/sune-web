@@ -6,7 +6,7 @@ Ngày: 2026-10-10. Đây là lộ trình; [IMPLEMENTATION_STATUS.md](IMPLEMENTAT
 
 Admin đăng nhập Sune, kết nối một Minecraft server trong phạm vi quyền được cấp, tạo MCP endpoint của Sune và cho AI Agent của mình sử dụng những công cụ được phép. Không yêu cầu admin đứng tên thuê VPS, nhưng quyền quản trị server không tự cấp quyền cài phần mềm hoặc đổi mạng trên host.
 
-Giữ Cloudflare Pages cho frontend, Workers cho API/MCP gateway và Hyperdrive + Neon PostgreSQL cho dữ liệu. Mốc 1–3 và dashboard dùng API đã deploy sau yêu cầu triển khai bản MCP chỉ đọc. Connector đã enroll/upload observations Minecraft thật qua HTTPS; người dùng xác nhận instance ready. Antigravity consent/call/revoke thật còn ở mốc 4, dispatch ở mốc 5, vận hành ở mốc 6; billing hoãn. Giữ nguyên thay đổi frontend không thuộc từng mốc.
+Giữ Cloudflare Pages cho frontend, Workers cho API/MCP gateway và Hyperdrive + Neon PostgreSQL cho dữ liệu. Mốc 1–3 và dashboard dùng API đã deploy sau yêu cầu triển khai bản MCP chỉ đọc. Connector đã enroll/upload observations Minecraft thật qua HTTPS; người dùng xác nhận instance ready. Người dùng xác nhận Antigravity OAuth/đọc/thu hồi và dashboard khớp trên host thử. Multi-host integration còn cần thử riêng; dispatch ở mốc 5, vận hành ở mốc 6; billing hoãn. Giữ nguyên thay đổi frontend không thuộc từng mốc.
 
 PikaMC là một nhánh existing-MCP tùy chọn. Người dùng được cấp hướng dẫn/SFTP, không sở hữu tài khoản hosting. Endpoint hiện chỉ được kiểm tra mạng không credential; chưa có HTTPS/private route đã xác minh. Không để quyền cấu hình host này chặn xây sản phẩm độc lập.
 
@@ -68,7 +68,7 @@ Nếu có một existing MCP HTTPS/private được chủ thể có quyền cung
 
 ## Mốc 4 — nối dashboard vào dữ liệu thật và chốt MVP chỉ đọc
 
-**Trạng thái:** [Workspace](LIVE_WORKSPACE.md) đã nối API, qua browser mock flow/56 layout cases và publish cùng backend/migrations/OAuth KV. Artifact đã enroll/upload observations thật qua HTTPS production; người dùng xác nhận instance ready. Antigravity consent/call/revoke thật đang kiểm chứng. Vì vậy chưa đánh dấu toàn bộ read-only MVP hoàn tất; rollout evidence ở [PRODUCTION_DEPLOYMENT.md](PRODUCTION_DEPLOYMENT.md).
+**Trạng thái:** [Workspace](LIVE_WORKSPACE.md) đã nối API, qua browser mock flow/56 layout cases và publish cùng backend/migrations/OAuth KV. Artifact đã enroll/upload observations thật qua HTTPS production; người dùng xác nhận instance ready. Người dùng đã xác nhận Antigravity OAuth/status/0 người chơi, thu hồi grant chặn request mới và dashboard vẫn khớp/dữ liệu mới. Luồng chính một host đã đạt; hai host production độc lập chưa kiểm chứng. Xem [kết quả và giới hạn](READONLY_ACCEPTANCE.md); rollout evidence ở [PRODUCTION_DEPLOYMENT.md](PRODUCTION_DEPLOYMENT.md).
 
 Thay nguồn mẫu trong luồng thêm server/MCP configuration/status/players bằng API đã hoàn thành, giữ thiết kế frontend hiện tại. Hiển thị loading, empty, expired session, unavailable/stale và lỗi kết nối rõ ràng. Khi đổi selected server, không để response cũ ghi đè server mới. Không fallback sang fixtures trong live mode. Logs và tính năng không hỗ trợ phải có trạng thái đúng capability.
 

@@ -1,10 +1,11 @@
 # Sune backend — thiết kế và trạng thái triển khai
 
-Ngày cập nhật: 2026-10-10. Backend **production Workers + Hyperdrive + Neon PostgreSQL** đã có session, API theo workspace, lifecycle, OAuth/MCP chỉ đọc và connector enrollment/report. Frontend dùng API, mẫu chỉ ở explicit demo. Người dùng đã xác nhận Discord login/logout và instance ready sau enrollment Minecraft thử; Antigravity CLI consent/call đang kiểm chứng. Mốc connector đạt 72 Node và 13 workerd tests; xem [bằng chứng rollout](PRODUCTION_DEPLOYMENT.md) cho bản production và bản sửa CSRF.
+Ngày cập nhật: 2026-10-10. Backend **production Workers + Hyperdrive + Neon PostgreSQL** đã có session, API theo workspace, lifecycle, OAuth/MCP chỉ đọc và connector enrollment/report. Frontend dùng API, mẫu chỉ ở explicit demo. Người dùng đã xác nhận Discord login/logout và instance ready sau enrollment Minecraft thử; người dùng đã xác nhận Antigravity OAuth/đọc thật, thu hồi grant chặn yêu cầu mới và dashboard khớp. Xem [kết quả và giới hạn](READONLY_ACCEPTANCE.md). Mốc connector đạt 72 Node và 13 workerd tests; xem [bằng chứng rollout](PRODUCTION_DEPLOYMENT.md) cho bản production và bản sửa CSRF.
 
 - [Trạng thái triển khai](IMPLEMENTATION_STATUS.md): route thực, cách kiểm chứng, giới hạn và đầu vào còn cần.
+- [Kiểm chứng MCP chỉ đọc](READONLY_ACCEPTANCE.md): Antigravity thật đọc/thu hồi, dashboard khớp và giới hạn của lần thử một host.
 - [API vòng đời kết nối](CONNECTION_LIFECYCLE.md): draft/check/register/server/instance đã deploy và dùng với host thử.
-- [Agent OAuth/MCP](AGENT_OAUTH_MCP.md): gateway chỉ đọc, consent/PKCE, replay guards và quản lý grants đã deploy; client thật đang kiểm chứng.
+- [Agent OAuth/MCP](AGENT_OAUTH_MCP.md): gateway chỉ đọc, consent/PKCE, replay guards và quản lý grants đã deploy; client thật đã xác nhận đọc và thu hồi quyền.
 - [Connector chỉ đọc](CONNECTOR_PROTOCOL.md): enrollment/report, RCON private, artifact public và kiểm thử Minecraft thật trên Windows.
 - [Workspace/API và phân phối connector](LIVE_WORKSPACE.md): frontend API đã publish, explicit demo, 56 Chrome layout cases và artifact đã gửi report thật qua HTTPS.
 - [Lộ trình hoàn thành MCP](MCP_DELIVERY_PLAN.md): sáu mốc từ connection APIs tới connector/MCP MVP và SaaS; client đầu tiên Antigravity, không phụ thuộc quyền quản lý PikaMC.

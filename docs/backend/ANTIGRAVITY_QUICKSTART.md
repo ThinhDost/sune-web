@@ -1,6 +1,6 @@
 # Kết nối Antigravity CLI vào Sune chỉ đọc
 
-Ngày 2026-10-10. Binary đã kiểm tra: Antigravity CLI 1.3.3. Luồng Authenticate/call thực tế đang kiểm chứng; không coi việc thêm endpoint là đã cấp quyền.
+Ngày 2026-10-10. Binary đã kiểm tra: Antigravity CLI 1.3.3. Người dùng đã xác nhận Authenticate và đọc trạng thái/danh sách người chơi qua production, với 0 người chơi trên host thử. Người dùng cũng xác nhận thu hồi grant chặn tool request mới, trong khi dashboard vẫn đọc dữ liệu mới. Chỉ thêm endpoint chưa cấp quyền; mỗi client cần consent riêng.
 
 1. Đăng nhập Discord trên [Sune](https://sune-web.pages.dev/#/connect), chọn workspace và enroll connector trên host bạn được phép quản lý. Connector cần Node 24 và RCON private/loopback; bảo vệ settings, không gửi file/token vào chat.
 2. Kiểm tra connector, đăng ký server, rồi tạo/kích hoạt MCP instance. Chỉ instance ready mới có profile hoạt động.

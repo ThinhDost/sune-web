@@ -1,6 +1,6 @@
 # Dashboard dùng API thật — 2026-10-10
 
-Đã publish frontend/backend sau khi người dùng yêu cầu triển khai bản MCP chỉ đọc. Migrations 001–004 và OAuth KV đã cấu hình production; người dùng enroll/check/register host thử và xác nhận instance ready. Đây là phần UI của mốc 4; **chưa khẳng định MVP đã hoàn tất** vì Antigravity CLI consent/call endpoint cloud đang kiểm chứng. Xem [bằng chứng rollout](PRODUCTION_DEPLOYMENT.md).
+Đã publish frontend/backend sau yêu cầu triển khai bản MCP chỉ đọc. Migrations 001–004 và OAuth KV đã cấu hình production; người dùng enroll/check/register host thử, xác nhận instance ready rồi Authenticate/đọc trạng thái và 0 người chơi bằng Antigravity CLI thật. Người dùng cũng xác nhận thu hồi grant chặn request Agent mới và dashboard vẫn hiện đúng server/0 người chơi/dữ liệu mới. Luồng chính một host đã đạt; xem [kết quả và giới hạn](READONLY_ACCEPTANCE.md). Xem [bằng chứng rollout](PRODUCTION_DEPLOYMENT.md).
 
 ## Luồng và nguồn dữ liệu
 
@@ -45,4 +45,4 @@ $env:SUNE_FRONTEND_TEST_ORIGIN='http://127.0.0.1:4185'
 node --test Live-Workspace.test.cjs
 ```
 
-Tái hiện artifact với Minecraft đã chuẩn bị/EULA tự chấp nhận: build Worker, `npm run connector:build`, rồi đặt `SUNE_CONNECTOR_RELEASE_TEST=true` và chạy `node scripts/Test-Minecraft-Connector.mjs` trong backend. Không dùng credential/database production. Chưa kiểm chứng cloud deployment, Antigravity CLI thật, người chơi join/tải lớn, physical devices hoặc Safari/Firefox. Operations/approvals, credential renewal/rotation và vận hành vẫn ở mốc 5–6; billing tiếp tục hoãn.
+Tái hiện artifact với Minecraft đã chuẩn bị/EULA tự chấp nhận: build Worker, `npm run connector:build`, rồi đặt `SUNE_CONNECTOR_RELEASE_TEST=true` và chạy `node scripts/Test-Minecraft-Connector.mjs` trong backend. Không dùng credential/database production trong bài test đó. Cloud deployment và Antigravity Authenticate/đọc thật đã được kiểm chứng riêng; client revoke và dashboard matching đã được người dùng xác nhận. Người chơi join/tải lớn, physical devices và Safari/Firefox còn chưa kiểm chứng. Operations/approvals, credential renewal/rotation và vận hành vẫn ở mốc 5–6; billing tiếp tục hoãn.

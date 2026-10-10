@@ -343,7 +343,7 @@ Frontend ở Cloudflare Pages (`sune-web.pages.dev`); backend ở Worker `sune-a
 
 ## 17. Deploy bản MCP chỉ đọc — 2026-10-10
 
-Các mục trước ghi lại trạng thái từng mốc. Sau khi bạn yêu cầu triển khai, migrations 001–004, Worker và Pages đã lên production. Dashboard mặc định gọi API; dữ liệu mẫu chỉ còn khi chủ động chọn demo. Artifact connector public đã enroll và gửi dữ liệu Minecraft thật qua HTTPS; bạn đã xác nhận instance ready. Antigravity CLI consent/call/revoke còn đang kiểm chứng, nên chưa kết luận toàn bộ MVP hoàn tất.
+Các mục trước ghi lại trạng thái từng mốc. Sau khi bạn yêu cầu triển khai, migrations 001–004, Worker và Pages đã lên production. Dashboard mặc định gọi API; dữ liệu mẫu chỉ còn khi chủ động chọn demo. Artifact connector public đã enroll và gửi dữ liệu Minecraft thật qua HTTPS; bạn đã xác nhận instance ready. Sau bản sửa OAuth, bạn đã xác nhận Antigravity CLI đăng nhập/đọc thật, thu hồi grant chặn yêu cầu mới và dashboard vẫn có dữ liệu mới khớp. Luồng chính một host đã đạt; multi-host/tải/vận hành còn ở các mốc sau.
 
 **Deploy khác Git push:** commit/push lưu và chia sẻ mã nguồn. Với cấu hình hiện tại, Wrangler mới đưa mã lên Cloudflare. Worker và Pages là hai bản phát hành riêng: API phải sẵn sàng trước khi frontend gọi route mới. Database cần migrations có checksum, áp dụng đúng thứ tự. Không sửa migration đã chạy hoặc xóa database để sửa một lỗi giao diện/OAuth.
 
@@ -361,4 +361,12 @@ Các mục trước ghi lại trạng thái từng mốc. Sau khi bạn yêu c�
 
 **Cách sửa:** riêng HTML consent dùng `same-origin`, giữ Origin khi form gửi về Sune và không gửi Referer sang client bên ngoài. Redirect/token/lỗi vẫn `no-referrer`. Không chấp nhận Origin null, không bỏ CSRF token và không tự đồng ý cho Agent. CSP còn giới hạn nơi form được đi tới: Chrome kiểm tra cả redirect, nên cho phép thêm origin của callback đã được OAuth xác minh. Các URL khác vẫn không được tự do dùng làm callback. Xem [CSP Standard](https://www.w3.org/TR/CSP/).
 
-**Kiểm chứng:** Chrome tự bấm form, tự tạo Origin, nhận code tại HTTP loopback thật, rồi client thử đổi code bằng PKCE và đọc MCP. Không chèn Origin bằng tay để làm bài kiểm thử qua. Bộ cuối đạt 13 ca workerd/PostgreSQL; yêu cầu thiếu/null/nguồn lạ hoặc token sai vẫn bị từ chối. Không đọc cookie/token thật của bạn. Phần còn lại cần chính Antigravity CLI của bạn Authenticate và gọi tool để chứng minh tương thích thực tế.
+**Kiểm chứng:** Chrome tự bấm form, tự tạo Origin, nhận code tại HTTP loopback thật, rồi client thử đổi code bằng PKCE và đọc MCP. Không chèn Origin bằng tay để làm bài kiểm thử qua. Bộ cuối đạt 13 ca workerd/PostgreSQL; yêu cầu thiếu/null/nguồn lạ hoặc token sai vẫn bị từ chối. Sau deploy bản sửa, bạn đã xác nhận chính Antigravity CLI Authenticate và đọc trạng thái/0 người chơi thành công. Đây là bằng chứng từ client thật, tách riêng với bài test tự động; không thu thập cookie/token/code của bạn.
+
+## 19. Luồng đọc thật và ý nghĩa thu hồi quyền — 2026-10-10
+
+Luồng đã xác nhận: Minecraft thử → RCON private → connector → HTTPS Sune → observations trong PostgreSQL → MCP → Antigravity đã được admin cấp quyền. Đăng nhập Discord xác định admin, OAuth MCP cấp quyền cho Agent; Sune không đưa mật khẩu RCON cho Agent. Kết quả 0 người chơi là một kết quả hợp lệ của server thử, không chứng minh tải nhiều người hoặc hoạt động trên mọi host.
+
+**Đăng nhập thành công chưa kiểm chứng thu hồi:** access token có thể còn thời hạn, nhưng admin phải có cách chặn các request mới ngay. Sune kiểm tra grant và membership trong PostgreSQL trên mỗi request/tool call, thay vì chỉ chờ token hết hạn. Kiểm thử phần mềm đã xác nhận; bạn cũng đã thu hồi Agent grant và xác nhận request Antigravity mới bị chặn/yêu cầu Authenticate lại. Dashboard sau đó vẫn cho bạn xem đúng server/0 người chơi/dữ liệu mới, phù hợp với hai loại quyền độc lập.
+
+**Thu hồi Agent khác thu hồi connector:** Agent mất quyền đọc, trong khi connector vẫn có thể gửi dữ liệu cho dashboard. Thu hồi connector chặn machine credential của host và khiến grant liên quan mất hiệu lực theo binding/state. Thu hồi không xóa dữ liệu đã trả cho Agent và không hủy ngược một response đang trên đường về. Để kiểm tra, cần request/tool call mới, tránh dùng câu trả lời đã lưu trong hội thoại.

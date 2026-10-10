@@ -1,6 +1,6 @@
 # Sune production deployment
 
-Updated 2026-10-10. Public origin: `https://sune-web.pages.dev`. Read-only MCP is deployed; real Antigravity consent/call/revoke verification is pending.
+Updated 2026-10-10. Public origin: `https://sune-web.pages.dev`. Read-only MCP is deployed; the user confirmed real Antigravity consent/status/player reads. The user also confirmed new CLI requests are denied after grant revocation and dashboard data still matches.
 
 ## Runtime and database
 
@@ -203,8 +203,13 @@ to a real loopback callback, absence of a cross-origin Referer, PKCE exchange an
 MCP read. One real-Minecraft test was skipped in that run because the separate
 production connector test already owned its ports; the preceding milestone ran
 that test successfully. Earlier Node suite: 72 passing cases. Post-deploy public
-health/session/discovery/anonymous-consent checks passed again. Real Antigravity
-consent/read/revoke confirmation is still pending; the software test is separate.
+health/session/discovery/anonymous-consent checks passed again. After the fix,
+the user confirmed real Antigravity Authenticate and status/player reads, with
+zero players on the authorized local host. This is user-reported client evidence,
+separate from automated tests; no code/cookie/token store was captured. The user subsequently
+confirmed new CLI requests are denied after grant revocation, while the dashboard
+shows the same server, zero players and fresh data. The supplied screenshot agrees.
+See [acceptance evidence and limits](READONLY_ACCEPTANCE.md).
 
 To rerun the Chrome case, set `SUNE_PLAYWRIGHT_MODULE` to an installed Playwright
 ES module file URL, with Chrome installed, then run `npm run worker:test`. Without
@@ -217,6 +222,6 @@ the client's OAuth token store.
 To contain a problem, disable MCP and restore the recorded Worker/Pages releases
 while preserving migrations and private keys; revoke affected connector/grants
 if needed. Do not drop customer data or restore an old snapshot over production
-as a routine rollback. Client read/revoke, renewal/rotation, scheduled retention,
+as a routine rollback. Renewal/rotation, scheduled retention,
 sanitized monitoring, a broader backup plan, multi-host integration and load tests
 remain. This release has no administrative execution or payments.

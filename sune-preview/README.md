@@ -2,7 +2,7 @@
 
 A frontend using plain HTML, CSS and JavaScript, with locally bundled fonts, character artwork and music. The [public website](https://sune-web.pages.dev/#/signin) connects account views to the production Discord backend. The local Python server previews assets and sample server views without a build step; it does not proxy authentication.
 
-The published website includes the [API workspace and connector setup](../docs/backend/LIVE_WORKSPACE.md). Default dashboard/setup routes use the real session/API; `#/dashboard/overview?demo=1` and `#/connect?demo=1` explicitly retain the sample experience. Empty/unavailable reads never fall back to fixtures. Real Antigravity OAuth/calls remain under verification; deployment details are in [PRODUCTION_DEPLOYMENT.md](../docs/backend/PRODUCTION_DEPLOYMENT.md).
+The published website includes the [API workspace and connector setup](../docs/backend/LIVE_WORKSPACE.md). Default dashboard/setup routes use the real session/API; `#/dashboard/overview?demo=1` and `#/connect?demo=1` explicitly retain the sample experience. Empty/unavailable reads never fall back to fixtures. The user confirmed real Antigravity OAuth/status/player reads, grant revocation denial and matching fresh dashboard data. Deployment details are in [PRODUCTION_DEPLOYMENT.md](../docs/backend/PRODUCTION_DEPLOYMENT.md).
 
 ## Preview
 
