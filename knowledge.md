@@ -1,6 +1,6 @@
 # Kiến thức từ dự án Sune
 
-Cập nhật: 2026-10-09. Tài liệu dành cho người mới, giải thích **mã đã xây** và phần còn trong kế hoạch. Sune là SaaS cung cấp MCP Server cho các host Minecraft. Backend nền Node/PostgreSQL chạy được local; target production đã chọn Workers + PostgreSQL. Foundation schema đã được tạo trên Neon cho môi trường phát triển. Website hiện vẫn dùng dữ liệu mẫu và chưa nối backend.
+Cập nhật: 2026-10-10. Tài liệu dành cho người mới, giải thích **mã đã xây** và phần còn trong kế hoạch. Sune là SaaS cung cấp MCP Server cho các host Minecraft. Backend Node/PostgreSQL chạy local; production dùng Cloudflare Workers + Hyperdrive + Neon PostgreSQL. Website đã nối Discord OAuth2 và API tài khoản thật. Dữ liệu Minecraft còn mô phỏng; kết nối host và dịch vụ MCP cho AI client chưa hoạt động thực tế.
 
 ## 1. Frontend, backend và database là gì?
 
@@ -10,12 +10,14 @@ Kiến trúc hiện tại có một ứng dụng backend chia thành các module
 
 ```mermaid
 flowchart LR
-  Local[Client thử API local] --> API[Sune API: Node + Fastify]
-  API --> DB[(PostgreSQL)]
-  Login[Discord OAuth2 trực tiếp: đã thử local] --> API
-  Web[Frontend hiện tại trên Cloudflare Pages] -. chưa tích hợp .-> API
+  Local[Client thử API local] --> LocalAPI[Node + Fastify]
+  LocalAPI --> LocalDB[(PostgreSQL local)]
+  Web[Frontend Cloudflare Pages] --> API[Sune API: Cloudflare Worker]
+  Login[Discord OAuth2 trực tiếp: đã thử production] --> API
+  API --> Hyperdrive[Hyperdrive]
+  Hyperdrive --> DB[(Neon PostgreSQL)]
   API -. adapter chưa xây .-> Host[MCP của host Minecraft]
-  AI[AI client của khách hàng] -. MCP OAuth chưa xây .-> API
+  AI[AI client của khách hàng] -. MCP authorization chưa xây .-> API
 ```
 
 Mũi tên liền là phần đã kiểm tra chạy được. Mũi tên nét đứt là phần cần làm tiếp. VPS/host Minecraft chạy trò chơi; nó không tự trở thành máy chạy SaaS Sune. Cần xác nhận nhà cung cấp cho phép chạy thêm dịch vụ trước khi dùng chung máy.
@@ -35,10 +37,10 @@ Mũi tên liền là phần đã kiểm tra chạy được. Mũi tên nét đ�
 | JSON Schema / Ajv | Kiểm tra cấu trúc dữ liệu | Từ chối trường lạ và kiểu sai. Schema là mã do dự án định nghĩa; không thực thi schema tùy ý do khách hàng đưa vào. |
 | OpenAPI 3.1 / `@fastify/swagger` | Hợp đồng API sinh từ route thực | Frontend có thể dựa vào đó khi bỏ dữ liệu mẫu. OpenAPI của phần nền không bao gồm mọi tính năng trong thiết kế tương lai. |
 | `node:test`, `embedded-postgres` | Kiểm thử với PostgreSQL tạm thật | Chỉ là công cụ phát triển. Không dùng PostgreSQL tạm làm database production. |
-| Cloudflare Workers / Hyperdrive | Runtime backend và pooling PostgreSQL trong hướng đã chọn | Chưa có Worker deployment. Hyperdrive kết nối tới DB có sẵn; không phải database. Query caching sẽ tắt để kiểm tra quyền hiện hành. |
-| Neon PostgreSQL | Database cloud cho môi trường phát triển Sune | Đã kết nối và tạo 16 bảng Sune trong `public`, giữ schema `neon_auth`. Tài khoản/database thuộc người dùng; có Console, SQL Editor và Tables để truy cập. |
+| Cloudflare Workers / Hyperdrive | Runtime backend production và pooling PostgreSQL | Đã deploy Worker qua Pages service binding. Hyperdrive kết nối tới DB có sẵn; không phải database. Query caching đã tắt để kiểm tra quyền hiện hành. |
+| Neon PostgreSQL | Database cloud cho phát triển và production Sune | Production có database/role runtime riêng; hai database còn chung branch/compute. Tài khoản thuộc người dùng; có Console, SQL Editor và Tables để truy cập. |
 
-Phiên bản dependency cụ thể nằm trong `backend/package.json` và `package-lock.json`. `npm ci` cài theo lockfile. Lựa chọn stack ưu tiên cùng ngôn ngữ với frontend và giao dịch dữ liệu rõ ràng; đổi lại, chúng ta phải vận hành một dịch vụ Node cùng PostgreSQL. [Node release schedule](https://nodejs.org/en/about/previous-releases), [Fastify schemas](https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/), [pg transactions](https://node-postgres.com/features/transactions).
+Phiên bản dependency cụ thể nằm trong `backend/package.json` và `package-lock.json`. `npm ci` cài theo lockfile. Lựa chọn stack ưu tiên cùng ngôn ngữ với frontend và giao dịch dữ liệu rõ ràng. Node/Fastify phục vụ phát triển local; production dùng Fetch adapter trên Workers và PostgreSQL do Neon quản lý. Chúng ta vẫn chịu trách nhiệm cấu hình quyền, migration, backup và monitoring. [Node release schedule](https://nodejs.org/en/about/previous-releases), [Fastify schemas](https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/), [pg transactions](https://node-postgres.com/features/transactions).
 
 ## 3. Xác thực khác phân quyền
 
@@ -164,6 +166,18 @@ Có thể đưa yêu cầu này cho Agent cũ:
 Không cần đưa lại hướng dẫn cũ hoặc gửi token trong chat. Ví dụ kết nối trong README dùng HTTP public, nên cần chuẩn bị HTTPS/đường riêng trước khi Sune gọi upstream thật. Kết nối Agent từng thành công chứng minh đã truy cập được dịch vụ ở thời điểm đó; chưa chứng minh hợp đồng status/player/log, quyền theo Minecraft instance hay khả năng xử lý lệnh trùng.
 
 Đã đọc hướng dẫn Antigravity bạn cung cấp: client ghi hai tool `ping` và `minecraft_command` (gửi console command qua RCON). Server name/version và protocol version còn chưa biết; `pikamc-agent` chỉ là alias client. Không có outputSchema cấu trúc hay binding instance đã xác minh. Sune sẽ ánh xạ typed reads vào lệnh cố định nếu host hỗ trợ, không mở raw console cho khách hàng. Prefix filter `startsWith` trong code mẫu không thay exact mapping, phân quyền và MCP transport đúng. `spark profiler start/stop` thay đổi trạng thái profiler, không phải chỉ đọc. Chi tiết ở [PIKAMC_MCP_REVIEW.md](docs/backend/PIKAMC_MCP_REVIEW.md).
+
+### Phân biệt SFTP, kết nối mạng và kết nối MCP — 2026-10-10
+
+Bạn xác nhận dùng **SFTP**: giao thức truyền tệp qua SSH. Nó cho phép đọc/ghi các tệp được cấp quyền, nhưng tài khoản có thể bị giới hạn chỉ vào SFTP; chưa chắc có terminal, root/sudo hoặc quyền chạy thêm dịch vụ. Agent trước có thể dùng SFTP để xem cấu hình rồi dùng endpoint MCP để gọi công cụ. Đây là hai đường truy cập khác nhau.
+
+Đã thử đúng endpoint PikaMC trong hướng dẫn, không gửi token: DNS phân giải được IPv4 public, HTTP trả **401**, và TLS trên cùng cổng báo `ERR_SSL_WRONG_VERSION_NUMBER`. **401** cho biết dịch vụ phản hồi và yêu cầu xác thực; không cho biết token đúng hay sai vì chưa gửi token. Lỗi TLS cho biết chưa tạo được kết nối TLS ở địa chỉ/cổng đã thử; host vẫn có thể có HTTPS ở endpoint khác.
+
+Một **bearer token** cho phép người giữ nó sử dụng các quyền mà token cấp. Gửi token qua HTTP public làm thiếu bảo vệ mã hóa trên đường truyền. Đổi chữ `http` thành `https` trong cấu hình không tự cài certificate hoặc TLS cho dịch vụ. Cần host cung cấp HTTPS hoặc thiết lập đường riêng/tunnel trước khi Sune dùng credential.
+
+Cloudflare Tunnel dùng tiến trình **`cloudflared`** ở phía host để chủ động kết nối ra Cloudflare. Nó cần quyền chạy tiến trình ở nơi truy cập được MCP. Chỉ đặt proxy HTTPS ở máy khác rồi tiếp tục nối tới HTTP public vẫn để đoạn mạng phía sau thiếu bảo vệ. Với connector cùng máy, chặng HTTP loopback có phạm vi khác HTTP qua Internet. Tunnel bảo vệ đường kết nối; token, phân quyền và ràng buộc đúng Minecraft server vẫn cần được kiểm tra riêng. [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/).
+
+Kiểm tra kết nối nên đi từng lớp: **mạng → TLS → credential → metadata/tool schemas MCP → đúng Minecraft instance → công cụ đọc được phép**. Có thể dừng ở một lớp và vẫn ghi lại phần đã xác minh; chưa gọi tool Minecraft trong lần kiểm tra này. Chi tiết và mẫu hỏi hỗ trợ host: [PIKAMC_MCP_REVIEW.md](docs/backend/PIKAMC_MCP_REVIEW.md).
 
 ## 10. HTTPS, Cloudflare và bí mật
 

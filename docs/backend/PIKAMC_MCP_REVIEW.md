@@ -1,6 +1,6 @@
 # Đánh giá metadata MCP từ Antigravity
 
-Ngày: 2026-10-09. Nguồn là `mcp_integration_guide.md` người dùng cung cấp từ Antigravity. Đã đọc bản local với các dòng credential/endpoint được che; không copy nguyên file vào repo. Các kết luận dưới đây là **metadata được báo cáo**, chưa phải kiểm chứng live/source MCP. Không gửi request tới host hoặc chạy tool Minecraft.
+Ngày: 2026-10-09, cập nhật 2026-10-10. Nguồn metadata là `mcp_integration_guide.md` người dùng cung cấp từ Antigravity. Đã đọc bản local với các dòng credential/endpoint được che; không copy nguyên file vào repo. Catalog dưới đây là **metadata được báo cáo**, chưa phải kiểm chứng live/source MCP. Mục kiểm tra mạng ghi riêng kết quả mới; chưa chạy tool Minecraft.
 
 ## Những gì đã có
 
@@ -14,6 +14,30 @@ Ngày: 2026-10-09. Nguồn là `mcp_integration_guide.md` người dùng cung c�
 | Tool `minecraft_command` | Input có `command: string`, minLength 1; RCON console output dạng text | Không có outputSchema cấu trúc hoặc server binding đã xác minh; có khả năng thực thi nhiều loại lệnh |
 
 Client metadata ghi hai tool; không coi đó là danh sách mọi tool mà server có thể cấp cho credential khác. Schema/mô tả là dữ liệu đầu vào để thiết kế mapping, không thay evidence capability và quyền.
+
+## Kiểm tra mạng không có credential — 2026-10-10
+
+Người dùng yêu cầu xác minh kết nối PikaMC. Đã kiểm tra đúng endpoint trong hướng dẫn từ máy phát triển, không gửi Authorization/token, không theo redirect và không đọc/lưu response body. Chỉ kiểm tra DNS, HTTP GET và TLS trên cổng đã được cung cấp; không dò quét cổng khác.
+
+| Kiểm tra | Kết quả | Ý nghĩa và giới hạn |
+| --- | --- | --- |
+| DNS | Phân giải được IPv4 public | Xác định địa chỉ mạng; không xác minh danh tính Minecraft |
+| HTTP GET không credential | 401, `Content-Type: text/plain` | Dịch vụ phản hồi và yêu cầu xác thực; chưa chứng minh đó là MCP tương thích hoặc token còn hợp lệ |
+| TLS trên chính cổng được hướng dẫn | `ERR_SSL_WRONG_VERSION_NUMBER` | Chưa có TLS hoạt động ở địa chỉ/cổng đã thử; không kết luận host không có endpoint HTTPS khác |
+
+Chưa discovery có xác thực, chưa gọi `ping`/`minecraft_command`, chưa kiểm tra Minecraft binding và chưa thử kết nối từ Cloudflare Worker. HTTP public hiện tại chưa phù hợp để gửi bearer token quản trị. Thay `http` bằng `https` đơn thuần chưa tạo được TLS; cần endpoint TLS do host cung cấp hoặc đường riêng/tunnel được cấu hình đúng.
+
+Người dùng xác nhận có SFTP và từng cấp thông tin SFTP cho Agent trước. SFTP chứng minh khả năng truy cập tệp, không chứng minh SSH shell, root/sudo hoặc khả năng chạy tiến trình bổ sung. Không yêu cầu gửi lại mật khẩu SFTP trong chat.
+
+### Bước tiếp theo với quyền truy cập hiện biết
+
+Có thể gửi cho hỗ trợ PikaMC (người dùng tự gửi):
+
+> Tôi có Minecraft server và MCP đang chạy trên host của mình, hiện truy cập tệp bằng SFTP. Endpoint MCP trong hướng dẫn đang dùng HTTP. Bên bạn có thể cung cấp endpoint HTTPS cho MCP, giữ xác thực hiện tại và hỗ trợ transport MCP/streaming đang dùng không? Tài khoản của tôi có SSH shell hay chỉ SFTP? Tôi có được chạy thêm tiến trình như `cloudflared`, và MCP chạy trong môi trường nào? Vui lòng không gửi token/mật khẩu trong câu trả lời.
+
+Nếu có HTTPS/private route, kiểm tra certificate/hostname trước, sau đó lấy metadata và tool schemas qua transport phù hợp bằng credential server-side. Nếu host cho chạy thêm tiến trình, có thể thiết kế Tunnel đặt cùng môi trường với MCP hoặc truy cập MCP qua mạng riêng. `cloudflared` phải chạy ở phía host có quyền truy cập dịch vụ; đặt nó ở máy khác rồi nối tới HTTP public không bảo vệ đoạn mạng đó. Tunnel không thay xác thực/phân quyền của MCP. [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/).
+
+Agent đã kết nối trước cũng có thể cung cấp metadata cached và vị trí/configuration MCP đã che bí mật. Không yêu cầu nó gọi Minecraft tools, sửa cấu hình hoặc gửi token qua HTTP public để kiểm tra.
 
 ## Thiết kế adapter Sune
 
