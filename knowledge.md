@@ -183,6 +183,16 @@ Cloudflare Tunnel dùng tiến trình **`cloudflared`** ở phía host để ch�
 
 Kiểm tra kết nối nên đi từng lớp: **mạng → TLS → credential → metadata/tool schemas MCP → đúng Minecraft instance → công cụ đọc được phép**. Có thể dừng ở một lớp và vẫn ghi lại phần đã xác minh; chưa gọi tool Minecraft trong lần kiểm tra này. Chi tiết và mẫu hỏi hỗ trợ host: [PIKAMC_MCP_REVIEW.md](docs/backend/PIKAMC_MCP_REVIEW.md).
 
+### Lộ trình MCP và các thành phần mới — 2026-10-10
+
+Client đầu tiên bạn chọn là **Antigravity/Gemini đang dùng**. Tài liệu Antigravity hỗ trợ remote MCP qua `serverUrl` và OAuth, nhưng phải thử đúng sản phẩm/phiên bản của bạn trước khi công bố tương thích. Gemini CLI dùng profile khác; không mặc định cấu hình hai client giống nhau. **DCR** là đăng ký ứng dụng client tự động với dịch vụ OAuth; việc đăng ký không tự cấp quyền Minecraft. Người dùng vẫn cần đồng ý cấp quyền vào đúng endpoint. [Antigravity MCP](https://www.antigravity.google/docs/mcp), [Gemini CLI MCP](https://geminicli.com/docs/tools/mcp-server/).
+
+**MCP gateway** là cửa vào cho AI client; **connector** là chương trình cạnh Minecraft để lấy dữ liệu/thực hiện công cụ được cấp. Connector Sune được đề xuất bằng Node/TypeScript và HTTPS outbound, chưa được cài hay phát hành. Nó khác AI Agent của khách hàng: connector không phải mô hình AI và không nhận yêu cầu shell tùy ý. Mật khẩu RCON ở host, identity connector và token của AI client có phạm vi riêng. Quyền web session Discord không thay ba loại credential này.
+
+Luồng đọc đầu tiên sẽ cho connector gửi observations về backend, rồi API/MCP đọc dữ liệu có timestamp và freshness. Vì vậy "dữ liệu thật" không đồng nghĩa "tức thì": khi host mất kết nối phải báo stale/unavailable. MCP dùng Streamable HTTP; SDK và OAuth library cho Workers còn cần chọn/pin/kiểm thử, không phải dependency đã cài trong backend. [MCP transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports), [Cloudflare MCP authorization](https://developers.cloudflare.com/agents/model-context-protocol/protocol/authorization/).
+
+Thứ tự tiếp theo: quản lý connection/server/instance → MCP gateway và quyền AI client → connector + Minecraft test server thật → dashboard dữ liệu thật → write operations có approval/audit → vận hành/usage/billing. Mốc đầu tiên không cần quyền root hay token PikaMC mới. Một MVP chỉ đọc chứng minh được kết nối và cách ly khách hàng; chưa có nghĩa tính năng restart hoặc thu phí đã sẵn sàng. [Lộ trình và tiêu chí hoàn tất từng mốc](docs/backend/MCP_DELIVERY_PLAN.md).
+
 ## 10. HTTPS, Cloudflare và bí mật
 
 **TLS/HTTPS** bảo vệ dữ liệu trên đường truyền và xác minh đích bằng certificate. Production public origin bắt buộc HTTPS. PostgreSQL remote yêu cầu TLS với kiểm tra certificate; cấu hình không cho dùng query URL để âm thầm tắt kiểm tra. HTTP loopback chỉ được dùng cho bài thử local.

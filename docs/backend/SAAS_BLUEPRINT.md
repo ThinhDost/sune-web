@@ -1,6 +1,6 @@
 # Sune SaaS — thiết kế backend cho MCP Server Minecraft
 
-Ngày: 2026-10-08, cập nhật topology 2026-10-09. Trạng thái: SaaS target design; nền Node/PostgreSQL đã chạy local, chưa có SaaS public. Người dùng đã chọn **Workers + PostgreSQL**; [WORKERS_POSTGRES_PLAN.md](WORKERS_POSTGRES_PLAN.md) chốt runtime/database hiện hành, [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) ghi phần thực đã có. Cơ chế operation/approval/idempotency trong [API_CONTRACT.md](API_CONTRACT.md) vẫn áp dụng.
+Ngày: 2026-10-08, cập nhật 2026-10-10. Trạng thái: SaaS target design; Workers + PostgreSQL API/Discord đã chạy production, live MCP/Minecraft chưa triển khai. Người dùng đã chọn **Workers + PostgreSQL**; [WORKERS_POSTGRES_PLAN.md](WORKERS_POSTGRES_PLAN.md) chốt runtime/database hiện hành, [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) ghi phần thực đã có. [MCP_DELIVERY_PLAN.md](MCP_DELIVERY_PLAN.md) cập nhật thứ tự triển khai độc lập với PikaMC và client đầu tiên Antigravity. Cơ chế operation/approval/idempotency trong [API_CONTRACT.md](API_CONTRACT.md) vẫn áp dụng.
 
 ## Sản phẩm và đối tượng
 
@@ -14,7 +14,7 @@ Frontend mới `#/dashboard/mcp` chỉ mô phỏng instance từ ID server mẫu
 
 ## Kiến trúc triển khai đề xuất
 
-Giữ HTML/CSS/JS trên **Cloudflare Pages hiện có**. Target backend TypeScript chạy trên **Cloudflare Workers + managed PostgreSQL** qua Hyperdrive với query caching tắt; modular domain và API contracts được giữ. Foundation schema đã tạo trên Neon trong database phát triển của người dùng; runtime role/Hyperdrive chưa cấu hình. Node/Fastify là nền local hiện có, không còn là target compute production. Durable consumers/scheduler Cloudflare, MCP resource authorization và identity provider còn cần xây/chốt; không cần Kubernetes/Docker/VPS SaaS cho hướng đã chọn.
+Giữ HTML/CSS/JS trên **Cloudflare Pages hiện có**. Backend TypeScript production chạy trên **Cloudflare Workers + managed PostgreSQL** qua Hyperdrive với query caching tắt; modular domain và API contracts được giữ. Runtime role/Hyperdrive và database production Neon đã cấu hình, Discord web identity đã hoạt động. Node/Fastify là nền local hiện có. Durable dispatch/scheduler, MCP resource authorization và connector còn cần xây/chốt; không cần Kubernetes/Docker/VPS SaaS cho hướng đã chọn.
 
 ```mermaid
 flowchart LR
@@ -54,7 +54,7 @@ Connector connection bắt đầu draft chưa có serverId; enrollment và hands
 
 Enroll connector: admin tạo mã dùng một lần, lưu hash, bound workspace/draft connection/mode, hết hạn 10 phút, consume atomically; server binding được chốt sau read check. Connector nhận credential riêng có expiry/rotation/revocation; reconnect phải xác thực lại, không dùng shared master token. Mã và credential không vào URL/log/Git. Mọi message/job mang operation ID và binding version; connector chỉ thực hiện tool được cấp, không nhận shell/code tùy ý. Public egress destination cố định; không phải generic reverse tunnel cho khách hàng.
 
-MVP có thể triển khai existing MCP read-only trước để tận dụng upstream đang có, sau đó bổ sung connector outbound. URL khách hàng nhập không được fetch trước xác thực/admin review và SSRF guard. DNS pinning, redirect deny, metadata/link-local/private filtering vẫn theo kiến trúc hiện tại; private route được enroll theo network profile quản trị riêng. Không gọi discovery trên endpoint HTTP Bearer public hiện có trước khi chuyển HTTPS/private. Không suy đoán quyền host từ tên nhà cung cấp.
+Lộ trình hiện hành ưu tiên connector outbound và Minecraft test server do dự án kiểm soát, vì người dùng không sở hữu tài khoản hosting PikaMC và chưa có đường upstream bảo mật. Existing MCP là adapter tùy chọn khi có đủ quyền/binding/HTTPS, không phải điều kiện xây Sune. URL khách hàng nhập không được fetch trước xác thực/admin review và SSRF guard. DNS pinning, redirect deny, metadata/link-local/private filtering vẫn theo kiến trúc hiện tại; private route được enroll theo network profile quản trị riêng. Không gọi discovery trên endpoint HTTP Bearer public hiện có trước khi chuyển HTTPS/private. Không suy đoán quyền host từ tên nhà cung cấp.
 
 ## Data model bổ sung
 
@@ -114,8 +114,10 @@ Protocol enrollment/heartbeat/dispatch giữa connector và backend là transpor
 
 ## Thứ tự xây dựng và thay demo
 
+Danh sách dưới đây giữ các nhóm chức năng; thứ tự thực thi chi tiết được cập nhật ở [MCP_DELIVERY_PLAN.md](MCP_DELIVERY_PLAN.md). Connector read-only được đưa lên trước frontend live reads để có nguồn dữ liệu thật không phụ thuộc PikaMC; packaging đa môi trường/commercial readiness vẫn ở giai đoạn sau.
+
 1. **Tenant foundation:** backend skeleton, migrations, OIDC web session, memberships, server/connection registry, entitlement config, contract schemas. Verify tenant isolation, denied access, empty lists, If-Match và quota races.
-2. **Read-only product slice:** một existing MCP upstream qua HTTPS/private, authenticated discovery/schema mapping, status/players/logs; provision instance logic; MCP OAuth + metadata + một client conformance check. Chỉ đọc trước, no writes. Verify audience instance A không dùng được cho B, revoke, upstream mismatch và null/stale/unreachable.
+2. **Read-only product slice:** connection/instance provisioning, MCP OAuth/gateway và connector outbound trên Minecraft test server được kiểm soát; một existing MCP HTTPS/private là adapter bổ sung khi sẵn sàng. Status/players/logs chỉ bật theo nguồn/capability đã xác minh; client đầu tiên Antigravity. Chỉ đọc trước, no writes. Verify audience instance A không dùng được cho B, revoke, binding mismatch và null/stale/unreachable.
 3. **Frontend live reads:** async repository thay local state cho host/instance/config/snapshot; loading/error/empty/auth flows, selected-server race protection. Demo là chế độ explicit riêng, không live fallback. Marketing/workflow vẫn dùng minh họa có nhãn.
 4. **Writes:** operations/approval/outbox/worker, canonical typed registry và receipts/reconcile. Verify duplicate approvals, revoke trước dispatch, policy change, worker crash và unknown locks; không auto retry write thiếu durable upstream dedupe.
 5. **Connector và commercial readiness:** package enrollment/revoke/update, usage ledger/limits; payment provider/webhooks sau khi chọn gói. Thử tối thiểu hai workspace và hai host, abuse limits và restore-from-backup cho DB; không xóa host khi hủy gói.

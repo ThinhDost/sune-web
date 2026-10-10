@@ -1,8 +1,9 @@
 # Sune backend — thiết kế và trạng thái triển khai
 
-Ngày cập nhật: 2026-10-09. Backend đã chạy **production Workers + Hyperdrive + Neon PostgreSQL**, cung cấp session và API theo workspace. Frontend có đăng nhập Discord trực tiếp; người dùng đã xác nhận consent, đăng xuất và đăng nhập lại thật trên website public. 53 tests Node và 6 tests workerd đạt. Sune là SaaS cung cấp MCP Server cho các host Minecraft; live MCP/Minecraft vẫn là phần tiếp theo.
+Ngày cập nhật: 2026-10-10. Backend đã chạy **production Workers + Hyperdrive + Neon PostgreSQL**, cung cấp session và API theo workspace. Frontend có đăng nhập Discord trực tiếp; người dùng đã xác nhận consent, đăng xuất và đăng nhập lại thật trên website public. 53 tests Node và 6 tests workerd đạt. Sune là SaaS cung cấp MCP Server cho các host Minecraft; live MCP/Minecraft vẫn là phần tiếp theo.
 
 - [Trạng thái triển khai](IMPLEMENTATION_STATUS.md): route thực, cách kiểm chứng, giới hạn và đầu vào còn cần.
+- [Lộ trình hoàn thành MCP](MCP_DELIVERY_PLAN.md): sáu mốc từ connection APIs tới connector/MCP MVP và SaaS; client đầu tiên Antigravity, không phụ thuộc quyền quản lý PikaMC.
 - [Chạy backend](../../backend/README.md), [OpenAPI 3.1 thực](../../backend/openapi.json), [kiến thức cho người mới](../../knowledge.md).
 - [Workers + PostgreSQL](WORKERS_POSTGRES_PLAN.md): kiến trúc đã chọn, database Neon đề xuất, cách tạo và vào xem dữ liệu.
 - [Neon database setup](NEON_DATABASE_SETUP.md): kết nối đã xác minh, 16 bảng đã tạo, CLI chỉ đọc/migration và ranh giới Neon Auth.
