@@ -9,6 +9,7 @@ Bản source tiếp theo có [gia hạn credential và phục hồi connector](C
 - [API vòng đời kết nối](CONNECTION_LIFECYCLE.md): draft/check/register/server/instance đã deploy và dùng với host thử.
 - [Agent OAuth/MCP](AGENT_OAUTH_MCP.md): gateway chỉ đọc, consent/PKCE, replay guards và quản lý grants đã deploy; client thật đã xác nhận đọc và thu hồi quyền.
 - [Connector chỉ đọc](CONNECTOR_PROTOCOL.md): enrollment/report, RCON private, artifact public và kiểm thử Minecraft thật trên Windows.
+- [Thao tác có phê duyệt](APPROVED_OPERATIONS.md): source 006, write scope riêng, human approval, SQL outbox, local journal và unknown; chưa triển khai production.
 - [Workspace/API và phân phối connector](LIVE_WORKSPACE.md): frontend API đã publish, explicit demo, 56 Chrome layout cases và artifact đã gửi report thật qua HTTPS.
 - [Lộ trình hoàn thành MCP](MCP_DELIVERY_PLAN.md): sáu mốc từ connection APIs tới connector/MCP MVP và SaaS; client đầu tiên Antigravity, không phụ thuộc quyền quản lý PikaMC.
 - [Chạy backend](../../backend/README.md), [OpenAPI 3.1 thực](../../backend/openapi.json), [kiến thức cho người mới](../../knowledge.md).

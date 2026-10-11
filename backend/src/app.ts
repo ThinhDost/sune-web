@@ -19,6 +19,7 @@ import { registerAgentGrants } from './agent-grants.js';
 import { adminAccess } from './lifecycle.js';
 import { registerConnectorAdmin,registerConnectorMachine } from './connector-routes.js';
 import { connectorVerifier } from './connector.js';
+import { registerOperationAdmin,registerOperationMachine } from './operation-routes.js';
 
 type WorkspaceParams = { workspaceId: string };
 type ServerParams = WorkspaceParams & { serverId: string };
@@ -82,6 +83,7 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
   if (config.discord) await registerDiscord(app,pool,config,options.authFetch);
   else await registerOIDC(app,pool,config);
   registerConnectorMachine(app,pool,config);
+  registerOperationMachine(app,pool,config);
   if (config.devLogin) app.post('/auth/dev-login', { schema: { body: object({}), response: responses(envelope(object({ environment: { const: 'fixture' } }))) }, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request,reply) => localLogin(pool,config,request,reply));
 
   await app.register(async api => {
@@ -91,6 +93,7 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
     registerLifecycleRoutes(api,pool,config,options.hostVerifier ?? connectorVerifier(pool),options.mcpAvailable);
     registerConnectorAdmin(api,pool,config);
     registerAgentGrants(api,pool,config);
+    registerOperationAdmin(api,pool,config);
     api.get('/session', { schema: { ...secured, response: responses(envelope(object({
       user: object({ id: uuid, displayName: text }), workspaces: { type: 'array', items: object({ id: uuid, name: text, role: { enum: ['owner','admin','operator','viewer'] } }) }, expiresAt: { type: 'string', format: 'date-time' }, csrfToken: text
     }))) } }, async request => {

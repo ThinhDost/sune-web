@@ -4,11 +4,15 @@ import { dirname } from 'node:path';
 import { randomUUID,randomBytes } from 'node:crypto';
 import { readRconPlayers } from './rcon-reader.js';
 import type { ConnectorReport } from './connector.js';
+import { executeRconOperation } from './rcon-writer.js';
+import { validateJob,type OperationJob } from './operation-contract.js';
+import type { OperationOutcome } from './operations.js';
 
 type Identity={connectorId:string;connectionId:string;deploymentId:string;bindingVersion:number;generation:number;expiresAt:string;pollSeconds:10};
 export type ConnectorSettings={origin:string;rconHost:string;rconPort:number;rconPassword:string;enrollmentCode?:string;
   connectorId?:string;credential?:string;deploymentId?:string;sequence?:string;connectionId?:string;bindingVersion?:number;generation?:number;expiresAt?:string;
-  pendingRotation?:{rotationId:string;nextCredential:string}};
+  pendingRotation?:{rotationId:string;nextCredential:string};allowApprovedWrites?:boolean;
+  pendingOperation?:{job:OperationJob;executionId:string;phase:'intent'|'executing'|'receipt';outcome?:OperationOutcome}};
 type Options={once?:boolean;rotate?:boolean;recoverLock?:boolean;signal:AbortSignal};
 const secret=/^[A-Za-z0-9_-]{43}$/,uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const failure=(code:string)=>new Error(code);
@@ -88,7 +92,50 @@ async function load(file:string) {
   if((settings.connectionId!==undefined && !uuid.test(settings.connectionId)) || (settings.bindingVersion!==undefined && (!Number.isInteger(settings.bindingVersion) || settings.bindingVersion<1)) ||
     (settings.generation!==undefined && (!Number.isInteger(settings.generation) || settings.generation<1)) || (settings.expiresAt!==undefined && (typeof settings.expiresAt!=='string' || !Number.isFinite(Date.parse(settings.expiresAt)))))throw failure('CONNECTOR_SETTINGS_INVALID');
   if(!settings.deploymentId){if(settings.credential)throw failure('CONNECTOR_SETTINGS_INVALID');settings.deploymentId=randomUUID();await save(file,settings);}
+  if(settings.allowApprovedWrites!==undefined && typeof settings.allowApprovedWrites!=='boolean')throw failure('CONNECTOR_SETTINGS_INVALID');
+  if(settings.pendingOperation) {
+    const pending=settings.pendingOperation;
+    if(!settings.connectorId || !settings.connectionId || !settings.bindingVersion || !uuid.test(pending.executionId) || !['intent','executing','receipt'].includes(pending.phase) ||
+      (pending.phase==='receipt' && (!pending.outcome || !['succeeded','failed','unknown'].includes(pending.outcome.state) ||
+        !['RCON_CONFIRMED','RCON_REJECTED','RCON_NOT_SENT','RCON_OUTCOME_UNKNOWN','CONNECTOR_RECOVERY_UNKNOWN'].includes(pending.outcome.code))))throw failure('CONNECTOR_SETTINGS_INVALID');
+    validateJob(pending.job,{connectorId:settings.connectorId,connectionId:settings.connectionId,deploymentId:settings.deploymentId,bindingVersion:settings.bindingVersion});
+  }
   return settings;
+}
+async function approvedOperation(file:string,settings:ConnectorSettings,signal:AbortSignal) {
+  const path='/api/v1/connectors/'+settings.connectorId;
+  if(!settings.pendingOperation && settings.allowApprovedWrites===true) {
+    const value=await request(settings.origin,path+'/jobs/poll',signal,settings.credential,{deploymentId:settings.deploymentId});
+    if(value===null)return;
+    const job=validateJob(value,{connectorId:settings.connectorId!,connectionId:settings.connectionId!,deploymentId:settings.deploymentId!,bindingVersion:settings.bindingVersion!});
+    settings.pendingOperation={job,executionId:randomUUID(),phase:'intent'};await save(file,settings);
+  }
+  const pending=settings.pendingOperation;if(!pending)return;
+  const jobPath=path+'/jobs/'+pending.job.operationId;let freshPermit=false,deadline=0;
+  if(pending.phase==='intent') {
+    const started=Date.now();
+    const result=await request(settings.origin,jobPath+'/start',signal,settings.credential,{deploymentId:settings.deploymentId,executionId:pending.executionId,payloadHash:pending.job.payloadHash}) as {execute:boolean;state:string;deadline:string|null};
+    if(!result || typeof result.execute!=='boolean' || typeof result.state!=='string')throw failure('OPERATION_PERMIT_INVALID');
+    if(result.execute) {
+      deadline=Date.parse(result.deadline ?? '');
+      freshPermit=settings.allowApprovedWrites===true && !signal.aborted && Date.now()-started<5000 && deadline>Date.now() && deadline<=Date.now()+35000;
+      pending.phase='executing';await save(file,settings);
+    }else if(['executing','unknown'].includes(result.state))pending.phase='executing';
+    else if(['expired','rejected','canceled','succeeded','failed'].includes(result.state)){delete settings.pendingOperation;await save(file,settings);return;}
+    else throw failure('OPERATION_PERMIT_INVALID');
+  }
+  if(pending.phase==='executing') {
+    // On restart/lost start reply there is no new permit: never repeat RCON.
+    pending.outcome=freshPermit && deadline>Date.now() && !signal.aborted?
+      await executeRconOperation({host:settings.rconHost,port:settings.rconPort,password:settings.rconPassword},pending.job.tool,pending.job.arguments):
+      {state:'unknown',code:'CONNECTOR_RECOVERY_UNKNOWN'};
+    pending.phase='receipt';await save(file,settings);
+  }
+  if(pending.phase==='receipt') {
+    const result=await request(settings.origin,jobPath+'/result',signal,settings.credential,{deploymentId:settings.deploymentId,executionId:pending.executionId,outcome:pending.outcome}) as {id:string;state:string;resultCode:string};
+    if(result?.id!==pending.job.operationId || result.state!==pending.outcome?.state || result.resultCode!==pending.outcome?.code)throw failure('OPERATION_RECEIPT_INVALID');
+    delete settings.pendingOperation;await save(file,settings);
+  }
 }
 async function run(file:string,options:Options) {
   const settings=await load(file);let failures=0,refresh=true,forceRotate=options.rotate===true;
@@ -110,7 +157,10 @@ async function run(file:string,options:Options) {
       try{report.sample=await readRconPlayers({host:settings.rconHost,port:settings.rconPort,password:settings.rconPassword});report.connectionState='connected';report.observedAt=new Date().toISOString();}
       catch(error){if(error instanceof Error && error.message==='RCON_CONFIGURATION_INVALID')throw error;console.log('Minecraft observation unavailable');}
       if(options.signal.aborted)break;
-      await request(settings.origin,'/api/v1/connectors/'+settings.connectorId+'/reports',options.signal,settings.credential,report);failures=0;
+      if(settings.allowApprovedWrites===true)report.writeTools=['send_message','save_world'];
+      await request(settings.origin,'/api/v1/connectors/'+settings.connectorId+'/reports',options.signal,settings.credential,report);
+      if(settings.pendingOperation || (settings.allowApprovedWrites===true && report.connectionState==='connected'))await approvedOperation(file,settings,options.signal);
+      failures=0;
     }catch(error) {
       if(options.signal.aborted)break;
       if(error instanceof DeliveryError && !error.transient)throw error;

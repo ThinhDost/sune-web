@@ -4,6 +4,8 @@
 
 ## Luồng và ranh giới tin cậy
 
+**Source mới ngày 2026-10-12, chưa publish:** [rotation 005](CONNECTOR_ROTATION.md) và [approved operations 006](APPROVED_OPERATIONS.md). `writeTools` là trường report tùy chọn, chỉ gồm `send_message`/`save_world`; connector bỏ trường đó khi `allowApprovedWrites` không phải true. Mặc định tiếp tục chỉ đọc. Khi operator bật, connector poll job đã được admin duyệt, lưu journal trước start/RCON và báo receipt; không có shell/raw console/lifecycle. Các route job yêu cầu credential machine hiện hành. Artifact mới chỉ phân phối sau migration/grants và Worker tương ứng; protocol chỉ đọc production dưới đây vẫn giữ nguyên.
+
 ```mermaid
 sequenceDiagram
   participant Admin as Admin Sune

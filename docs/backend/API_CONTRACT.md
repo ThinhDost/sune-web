@@ -10,6 +10,8 @@ Phần mở rộng SaaS instance/client grants/enrollment/usage nằm trong [SAA
 
 ## Quy ước chung
 
+**Source bổ sung 2026-10-12:** [approved operations](APPROVED_OPERATIONS.md) và OpenAPI thực ghi các route policy/decision/history và machine job poll/start/result. Đề nghị được tạo bằng MCP tool có `requestId` UUID, không bằng generic raw-command REST endpoint. Chỉ broadcast/lưu world, human approval riêng, outbox/journal và unknown. Source 005/006 chưa deploy; production 001–004/chỉ đọc đã deploy và được người dùng xác nhận. Các ví dụ mục tiêu dưới đây không thay thế hợp đồng runtime này.
+
 - REST base `/api/v1`, JSON UTF-8, same-origin. Browser dùng session cookie; không dùng adapter/MCP bearer token. Discord/OIDC entry/callback ngoài base API; provider chỉ bật một hướng cấu hình.
 - ID opaque string do backend cấp, timestamp RFC3339 UTC, đơn vị bytes/seconds/ms/% rõ trong tên. Các ID minh họa không phải ID tồn tại.
 - Success một object: `{"data":{...},"meta":{"requestId":"req_01"}}`. List: `{"data":{"items":[],"nextCursor":null},"meta":{"requestId":"req_01"}}`. Collection rỗng là thành công, không fallback server mẫu.

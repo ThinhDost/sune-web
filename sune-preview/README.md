@@ -142,6 +142,8 @@ First Discord sign-in creates an account and returns to the sample dashboard. Co
 
 ## Public hosting
 
+Source update 2026-10-12: live Permissions adds policy controls for approved broadcast/save, exact proposal review and approve/reject; Logs/Audit shows operation history. The connector download now includes rotation and explicit host opt-in writes. These additions require backend migrations 005/006 and the matching Worker; **they are not published**. Production remains the read-only release. See [APPROVED_OPERATIONS.md](../docs/backend/APPROVED_OPERATIONS.md). Existing demo/marketing layouts and the user's uncommitted music playlist are preserved.
+
 The frontend is public at **https://sune-web.pages.dev/** on Cloudflare Pages.
 See [DEPLOY_CLOUDFLARE.md](DEPLOY_CLOUDFLARE.md) for preparing and publishing releases.
 The deployment is independent of the local preview server. Git pushes do not

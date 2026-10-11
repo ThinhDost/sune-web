@@ -1,8 +1,14 @@
 # Backend implementation status
 
-Updated 2026-10-10. The implementation is in [`backend/`](../../backend/README.md). Cloudflare Workers + PostgreSQL production is implemented; see [deployment instructions](PRODUCTION_DEPLOYMENT.md). Node/Fastify remains the local runtime; Workers executes the same route definitions through a Fetch adapter. Architecture/blueprint documents include features still unimplemented.
+Updated 2026-10-12. The implementation is in [`backend/`](../../backend/README.md). Cloudflare Workers + PostgreSQL production is implemented; see [deployment instructions](PRODUCTION_DEPLOYMENT.md). Node/Fastify remains the local runtime; Workers executes the same route definitions through a Fetch adapter. Architecture/blueprint documents include features still unimplemented.
 
 The published [live workspace](LIVE_WORKSPACE.md) uses session/scoped API for setup, server reads, MCP instances and grant/connection revocation, while `?demo=1` preserves the sample experience. Browser mock flow and 56 responsive cases pass. A standalone Node connector artifact passed its own real Minecraft/workerd/MCP test and production HTTPS enrollment/report. The user confirmed a ready instance, real Antigravity consent/status/player reads, denial after grant revocation and matching fresh dashboard data. The main one-host read-only flow passed; see [acceptance limits](READONLY_ACCEPTANCE.md). No billing or administrative command execution was added.
+
+## Approved operations — source, not deployed
+
+[Migration 006 and contracts](APPROVED_OPERATIONS.md) add immutable typed proposals, exact-payload human approval/rejection, a transactional SQL outbox, one executable start permit and append-only events. Separate `mcp:write` consent permits proposals; existing read grants do not gain write scope. Host settings must explicitly opt in and the two editable policies require approval, never immediate execution. Worker rechecks scope/grant/roles/policy/instance/entitlement/binding and recent host capability before dispatch. Connector journals intent/execution/receipt and never blindly repeats an ambiguous RCON command; absent receipts reconcile to unknown. Only broadcast `say` and fixed `save-all flush` exist. `get_operation` is a status-policy read of that grant's own operations, also available after host write capabilities disappear. No lifecycle commands, raw console, shell, automation or billing.
+
+The live permissions view now edits the two approval policies and reviews exact arguments/expiry/state; session CSRF, ETag and idempotency apply server-side. Logs displays operation history. Source validation passes 92 Node/PostgreSQL tests, 13 workerd cases with native Chrome consent, a separately executed real Minecraft 1.21.11/Java 21 case using the 26,301-byte standalone artifact, and a Chrome UI case for explicit confirmation/hash/revision/XSS/mobile. Process SIGKILL after RCON send recovers unknown without a second send. Real protocol tests identified coalesced-request handling and empty `say` completion; the implementation handles these specific verified cases. No production migration, deployment or write-enabled user host is claimed. Migration 005/006 rollout and full-schema backup/restore are follow-ups.
 
 ## Lifecycle, connector and read-only MCP — deployed
 
@@ -62,7 +68,7 @@ The executable contract is [`backend/openapi.json`](../../backend/openapi.json).
 | `GET /api/v1/mcp-instances/{instanceId}/client-config` | Admin-only ready-instance OAuth profile; no token |
 | `/mcp/{instanceId}` | Bearer OAuth, scoped read-only SDK transport; anonymous gets 401 discovery challenge |
 
-The route table is a subset of production routes. Lifecycle, connector and OAuth routes are listed in their linked contracts. `restart_server` and the rest of the canonical write registry are schema definitions only; all write capabilities are disabled. Read capabilities come from stored verified connection capabilities; explicit local fixtures seed their own read capabilities.
+The route table is a subset of production routes. Lifecycle, connector and OAuth routes are listed in their linked contracts. Production writes remain disabled. Source adds only the two approved commands and the operation/policy/machine APIs in [APPROVED_OPERATIONS.md](APPROVED_OPERATIONS.md); remaining write registry entries such as `restart_server` are schema definitions only. Read capabilities come from stored verified connection capabilities; explicit local fixtures seed their own read capabilities.
 
 ## Foundation verification history and remaining limits
 

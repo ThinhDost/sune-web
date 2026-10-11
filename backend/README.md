@@ -1,10 +1,12 @@
 # Sune backend
 
-Updated 2026-10-10. Discord sign-in, lifecycle APIs, Agent OAuth/MCP and the [read-only outbound connector](../docs/backend/CONNECTOR_PROTOCOL.md) are deployed to Cloudflare/Neon. Default dashboard/setup routes use the API; samples require explicit demo mode. The user enrolled the local Minecraft host, activated a ready instance and confirmed real Antigravity authentication/status/player reads with zero players. The user also confirmed grant revocation denies new CLI requests and the dashboard retains fresh matching data. Billing is deferred at the user's request.
+Updated 2026-10-12. Discord sign-in, lifecycle APIs, Agent OAuth/MCP and the [read-only outbound connector](../docs/backend/CONNECTOR_PROTOCOL.md) are deployed to Cloudflare/Neon. Default dashboard/setup routes use the API; samples require explicit demo mode. The user enrolled the local Minecraft host, activated a ready instance and confirmed real Antigravity authentication/status/player reads with zero players. The user also confirmed grant revocation denies new CLI requests and the dashboard retains fresh matching data. Billing is deferred at the user's request.
 
 ## Available now
 
 Source also includes [connector rotation and recovery](../docs/backend/CONNECTOR_ROTATION.md), migration 005: auto-renewal, pending-secret recovery after lost responses, append-only machine events, database clock validation and bounded delivery backoff. **This source change is not deployed**; production still has migrations 001–004. Update database/grants and Worker before distributing the new connector artifact.
+
+[Approved operations](../docs/backend/APPROVED_OPERATIONS.md), migration 006, now adds typed broadcast/save proposals, separate OAuth write consent, admin decisions, a PostgreSQL transactional outbox and connector crash receipts. Host writes default off, policies default blocked and every request needs approval. The existing permissions page can review/approve/reject exact proposals and update those two policies. Restart/stop/raw console and billing remain absent. **005/006 and these frontend/connector changes are source only, not published.** See [knowledge.md](../knowledge.md#21-thao-tác-quản-trị-có-phê-duyệt-dataflow-và-hàng-đợi-bền-vững--2026-10-12) for the Vietnamese explanation.
 
 - Node.js 24, TypeScript, Fastify 5 and PostgreSQL, with exact dependency versions in the lockfile.
 - Cloudflare Workers uses the same routes through a Fetch adapter and precompiled schemas, with a restricted Neon role, cache-disabled Hyperdrive and verified origin TLS. See [production deployment](../docs/backend/PRODUCTION_DEPLOYMENT.md).
@@ -15,7 +17,7 @@ Source also includes [connector rotation and recovery](../docs/backend/CONNECTOR
 - Explicit local fixtures. Unavailable metrics remain null; stale observations retain the last known sample.
 - [OpenAPI 3.1](openapi.json) generated from runtime route schemas. [Implementation status](../docs/backend/IMPLEMENTATION_STATUS.md) distinguishes these routes from the larger proposed contract.
 
-The [Agent OAuth/MCP gateway](../docs/backend/AGENT_OAUTH_MCP.md) has explicit consent/PKCE, resource-bound grants, replay guards, admin revocation and read-only SDK transport. Production Workers has `MCP_ENABLED=true` and a dedicated `OAUTH_KV` binding; migrations 001–004 are applied. Node's ordinary local runner still has no OAuth KV handler. A draft endpoint alone does not establish a host connection. The Node connector enrolls once, reads private RCON with a fixed `list` command and uploads authenticated observations every ten seconds. The preceding connector milestone passed 72 Node/PostgreSQL and 13 workerd/PostgreSQL tests with real local Minecraft. The rotation source milestone passes 80 Node tests, 13 workerd cases and a separate real-Minecraft artifact case. Renewal rollout, operations/approvals and automations remain follow-ups; see [release evidence](../docs/backend/PRODUCTION_DEPLOYMENT.md).
+The [Agent OAuth/MCP gateway](../docs/backend/AGENT_OAUTH_MCP.md) has explicit consent/PKCE, resource-bound grants, replay guards, admin revocation and SDK transport. Production is still read-only, with `MCP_ENABLED=true`, dedicated `OAUTH_KV` and migrations 001–004. Node's ordinary local runner still has no OAuth KV handler. A draft endpoint alone does not establish a host connection. The Node connector enrolls once, reads private RCON with a fixed `list` command and uploads authenticated observations every ten seconds. New source additionally polls approved jobs when the operator enables writes. Source verification: 92 Node/PostgreSQL tests, 13 workerd cases with Chrome consent, a separate real-Minecraft artifact case for both approved commands and a Chrome approval UI case. Rollout, retention/monitoring, backup/restore and automations remain follow-ups; see [release evidence](../docs/backend/PRODUCTION_DEPLOYMENT.md).
 
 ## Real Minecraft connector test on Windows
 
@@ -47,7 +49,7 @@ $suneWorkspaceId = $suneIdentity.data.workspaces[0].id
 Invoke-RestMethod -Uri "$suneOrigin/api/v1/workspaces/$suneWorkspaceId/servers" -WebSession $suneSession
 ```
 
-The local-only sign-in always selects the seeded owner A. It is not Google/Discord sign-in and cannot run with production configuration. Secrets are not required for this exercise. Authentication, cookie and CSRF values stay in your local PowerShell variables; do not share them.
+The local-only sign-in always selects the seeded owner A. It is not Google/Discord sign-in and cannot run with production configuration. Secrets are not required for this exercise. Authentication, cookie and CSRF values stay in your local PowerShell variables; do not share them. Approved dispatch is restricted to verified real connector bindings, never seeded sample servers.
 
 ## Verify or change code
 

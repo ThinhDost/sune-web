@@ -7,7 +7,7 @@ export type AgentProps={grantId:string;workspaceId:string;instanceId:string;bind
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export async function agentAccess(pool:pg.Pool,config:Config,instanceId:string,props:AgentProps,clientId:string) {
   if(!props || ![props.grantId,props.workspaceId,props.instanceId,props.userId].every(value=>typeof value==='string' && uuid.test(value)) || !Number.isSafeInteger(props.bindingVersion) || props.instanceId!==instanceId) throw new ApiError(401,'AGENT_GRANT_INVALID','Authorize this MCP instance again');
-  const row=(await pool.query(`SELECT i.server_id,c.capabilities FROM agent_grants g
+  const row=(await pool.query(`SELECT i.server_id,c.capabilities,g.scopes AS grant_scopes FROM agent_grants g
     JOIN mcp_instances i ON (i.workspace_id,i.id)=(g.workspace_id,g.instance_id)
     JOIN memberships m ON (m.workspace_id,m.user_id)=(g.workspace_id,g.user_id)
     JOIN servers s ON (s.workspace_id,s.id)=(i.workspace_id,i.server_id)
@@ -19,5 +19,5 @@ export async function agentAccess(pool:pg.Pool,config:Config,instanceId:string,p
       AND m.role IN ('owner','admin') AND e.status='active' AND ($7 OR c.provenance<>'fixture')`,
     [props.workspaceId,props.grantId,instanceId,props.userId,clientId,props.bindingVersion,config.fixtures])).rows[0];
   if(!row) throw new ApiError(401,'AGENT_GRANT_INVALID','Authorize this MCP instance again');
-  return serverAccess(pool,config,props.workspaceId,row.server_id,props.userId,'status');
+  return {...await serverAccess(pool,config,props.workspaceId,row.server_id,props.userId,'status'),grant_scopes:row.grant_scopes as string[]};
 }

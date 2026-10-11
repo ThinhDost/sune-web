@@ -20,6 +20,7 @@
   function issue(error){return typeof error?.message==='string' && /^[A-Z_]{1,64}$/.test(error.message)?error.message:'API_UNAVAILABLE';}
   function errorText(api,code){
     const copy={SESSION_REQUIRED:['Please sign in again.','Hãy đăng nhập lại.'],REVISION_CONFLICT:['This item changed. Refresh before trying again.','Dữ liệu đã thay đổi. Làm mới trước khi thử lại.'],MCP_NOT_READY:['MCP has not been enabled for this deployment.','MCP chưa được bật ở môi trường này.'],HOST_UNREACHABLE:['No recent connector observation. Check the connector and RCON, then retry.','Chưa có dữ liệu connector mới. Kiểm tra connector và RCON rồi thử lại.'],HOST_ADAPTER_NOT_CONFIGURED:['The connector has not enrolled yet.','Connector chưa đăng ký kết nối.'],LIMIT_EXCEEDED:['The workspace has reached its current capacity.','Không gian làm việc đã đạt giới hạn hiện tại.'],POLICY_BLOCKED:['This read is blocked by server policy.','Chính sách máy chủ chặn quyền đọc này.'],NOT_FOUND:['This resource or feature is unavailable. Refresh your workspace.','Tài nguyên hoặc tính năng chưa khả dụng. Hãy làm mới không gian làm việc.']};
+    Object.assign(copy,{APPROVAL_INVALIDATED:['Permissions, policy or host state changed. Ask for and review a new proposal.','Quyền, chính sách hoặc trạng thái host đã thay đổi. Hãy tạo và xem xét đề nghị mới.'],APPROVAL_MISMATCH:['The request does not match the reviewed content. Refresh it first.','Yêu cầu không khớp nội dung đã xem. Hãy làm mới trước.'],OPERATION_NOT_PENDING:['This request no longer awaits approval. Refresh its result.','Yêu cầu không còn chờ phê duyệt. Hãy làm mới kết quả.'],OPERATION_LIMIT:['Resolve pending operations or wait before requesting more.','Xử lý thao tác đang chờ hoặc đợi trước khi yêu cầu thêm.']});
     return api.t(...(copy[code]||['The request could not finish. Check your connection and retry.','Yêu cầu chưa hoàn tất. Kiểm tra kết nối rồi thử lại.']));
   }
   async function collection(path,signal){
@@ -42,8 +43,9 @@
         if(!m.servers.some(server=>server.id===m.selected)){m.selected=m.servers[0]?.id||null;m.detail=null;}
         const selected=m.selected;
         if(selected){
-          const reads=await Promise.allSettled(['snapshot','players','policies'].map(path=>request(base(m)+'/servers/'+id(selected)+'/'+path,{signal})));if(generation!==m.generation || selected!==m.selected)return;
-          m.detail={serverId:selected};['snapshot','players','policies'].forEach((field,n)=>{if(reads[n].status==='fulfilled')m.detail[field]=reads[n].value;else m.detail[field+'Error']=issue(reads[n].reason);});
+          const fields=['snapshot','players','policies',...(admin(m)?['operations']:[])];
+          const reads=await Promise.allSettled(fields.map(path=>request(base(m)+'/servers/'+id(selected)+'/'+path,{signal})));if(generation!==m.generation || selected!==m.selected)return;
+          m.detail={serverId:selected};fields.forEach((field,n)=>{if(reads[n].status==='fulfilled')m.detail[field]=reads[n].value;else m.detail[field+'Error']=issue(reads[n].reason);});
         }
       }else{m.servers=[];m.connections=[];m.instances=[];m.grants=[];m.detail=null;}
       m.phase='ready';m.loaded=true;
@@ -86,7 +88,13 @@
   }
   function permissions(m,api){
     const t=api.t,e=api.escape,policy=m.detail?.policies;
-    return `<section>${policy?policy.effectiveTools.map(tool=>`<div class="mcp-tool"><code>${e(tool.tool)}</code><span class="badge">${e(tool.supported?tool.mode:tool.reason)}</span></div>`).join(''):`<p>${t('Policy is unavailable.','Chưa có chính sách.')}</p>`}</section><section><h2>${t('Agent access','Quyền của Agent')}</h2>${m.grants.filter(grant=>m.instances.some(instance=>instance.id===grant.instanceId && instance.serverId===m.selected)).map(grant=>`<div class="mcp-tool"><div><code>${e(grant.clientId)}</code><small>${e(grant.state)} · ${e(new Date(grant.expiresAt).toLocaleString())}</small></div>${button(api,t('Revoke','Thu hồi'),'revoke-grant','data-grant="'+e(grant.id)+'" '+(m.busy||!admin(m)||grant.state==='revoked'?'disabled':''))}</div>`).join('')||`<p>${t('No Agent grants to display.','Chưa có quyền Agent để hiển thị.')}</p>`}</section>`;
+    const controls=policy && admin(m)?`<form class="live-policy-form" data-live-form="policies"><h2>${t('Changes that require approval','Thay đổi cần phê duyệt')}</h2>${[['messages','Send messages','Gửi thông báo'],['commands','Save world','Lưu world']].map(([group,en,vi])=>`<div class="field"><label for="live-policy-${group}">${t(en,vi)}</label><select class="input" id="live-policy-${group}" name="${group}" ${m.busy?'disabled':''}>${[['block','Blocked','Bị chặn'],['approval','Approval required','Cần phê duyệt']].map(([value,en,vi])=>`<option value="${value}" ${policy.rules[group]===value?'selected':''}>${t(en,vi)}</option>`).join('')}</select></div>`).join('')}<button class="button secondary" ${m.busy?'disabled':''}>${t('Save policy','Lưu chính sách')}</button><p>${t('The host must enable approved writes. Your Agent also needs separate OAuth write consent. Changing a policy invalidates earlier approvals.','Host cần bật thao tác có phê duyệt. Agent cũng cần được cấp thêm quyền ghi qua OAuth. Đổi chính sách làm mất hiệu lực phê duyệt cũ.')}</p></form>`:'';
+    return `<section class="live-permissions">${policy?policy.effectiveTools.map(tool=>`<div class="mcp-tool"><code>${e(tool.tool)}</code><span class="badge">${e(tool.supported?tool.mode:tool.reason)}</span></div>`).join(''):`<p>${t('Policy is unavailable.','Chưa có chính sách.')}</p>`}${controls}</section>${operations(m,api)}<section class="live-permissions"><h2>${t('Agent access','Quyền của Agent')}</h2>${m.grants.filter(grant=>m.instances.some(instance=>instance.id===grant.instanceId && instance.serverId===m.selected)).map(grant=>`<div class="mcp-tool"><div><code>${e(grant.clientId)}</code><small>${e(grant.state)} · ${e(new Date(grant.expiresAt).toLocaleString())} · ${e((grant.scopes||['mcp:read']).join(', '))}</small></div>${button(api,t('Revoke','Thu hồi'),'revoke-grant','data-grant="'+e(grant.id)+'" '+(m.busy||!admin(m)||grant.state==='revoked'?'disabled':''))}</div>`).join('')||`<p>${t('No Agent grants to display.','Chưa có quyền Agent để hiển thị.')}</p>`}</section>`;
+  }
+  function operations(m,api){
+    const t=api.t,e=api.escape;
+    const labels={pending:['Awaiting approval','Chờ phê duyệt'],approved:['Approved, awaiting host','Đã duyệt, chờ host'],rejected:['Rejected','Đã từ chối'],canceled:['Canceled','Đã hủy'],executing:['Executing','Đang thực thi'],succeeded:['Confirmed','Đã xác nhận'],failed:['Failed','Thất bại'],unknown:['Outcome unknown','Chưa xác định kết quả'],expired:['Expired','Hết hạn']};
+    return `<section><h2>${t('Operations','Thao tác')}</h2>${m.detail?.operationsError?`<p role="alert">${errorText(api,m.detail.operationsError)}</p>`:(m.detail?.operations?.items||[]).map(item=>`<article class="live-operation"><div class="dash-section-heading"><h3><code>${e(item.tool)}</code></h3><span class="badge">${t(...(labels[item.state]||labels.unknown))}</span></div><p>${e(current(m)?.name)} · ${t('Client (unverified name)','Client (tên chưa xác minh)')}: <code>${e(item.clientId)}</code></p><pre>${e(JSON.stringify(item.arguments,null,2))}</pre><small>${t('Policy revision','Phiên bản chính sách')}: ${item.policyRevision} · ${t('Binding','Liên kết')}: ${item.bindingVersion} · ${t('Expires','Hết hạn')}: ${e(new Date(item.expiresAt).toLocaleString())}</small>${item.resultCode?`<p><code>${e(item.resultCode)}</code></p>`:''}${item.state==='unknown'?`<p>${t('The host may have applied this action. Check Minecraft before creating another request.','Host có thể đã thực hiện thao tác. Kiểm tra Minecraft trước khi tạo yêu cầu khác.')}</p>`:''}${item.state==='pending' && admin(m)?`<div class="product-action-row">${['approve','reject'].map(decision=>button(api,decision==='approve'?t('Approve this request','Duyệt yêu cầu này'):t('Reject','Từ chối'),decision+'-operation',`data-operation="${e(item.id)}" data-revision="${item.revision}" data-payload-hash="${e(item.payloadHash)}" ${m.busy||Date.parse(item.expiresAt)<=Date.now()?'disabled':''}`,decision==='approve'?'primary':'secondary')).join('')}</div>`:''}</article>`).join('')||`<p>${t('No operations yet.','Chưa có thao tác.')}</p>`}</section>`;
   }
   function content(m,state,api){
     const t=api.t,e=api.escape,route=state.route.split('/')[2],blocked=gate(m,api);if(blocked)return blocked;
@@ -97,6 +105,7 @@
     if(route==='players')return players(m,api);
     if(route==='mcp')return mcp(m,api);
     if(route==='permissions')return permissions(m,api);
+    if(route==='logs' && admin(m))return operations(m,api);
     return `<p class="dash-empty">${t('This connector does not support this feature yet.','Connector này chưa hỗ trợ tính năng này.')}</p>`;
   }
   function render(state,api,routes){
@@ -136,6 +145,8 @@
         if(action==='profile'){const item=instance();m.profile={...await safe(request('/api/v1/mcp-instances/'+id(item.id)+'/client-config')),instanceId:item.id};}
         if(action==='revoke-grant'){const grant=m.grants.find(item=>item.id===element.dataset.grant);Object.assign(grant,await safe(mutation(m,base(m)+'/agent-grants/'+id(grant.id)+'/revoke',{},grant.revision)));}
         if(action==='revoke-connection'){const server=m.servers.find(item=>item.id===element.dataset.server),route=base(m)+'/connections/'+id(server.connectionId),connection=await safe(request(route));await safe(mutation(m,route+'/revoke',{},connection.revision));m.profile=null;}
+        if(action==='policies'){const values=new FormData(form);await safe(mutation(m,base(m)+'/servers/'+id(selected)+'/policies',{messages:values.get('messages'),commands:values.get('commands')},m.detail.policies.revision,'PATCH'));}
+        if(['approve-operation','reject-operation'].includes(action))await safe(mutation(m,base(m)+'/servers/'+id(selected)+'/operations/'+id(element.dataset.operation)+'/decision',{decision:action==='approve-operation'?'approve':'reject',payloadHash:element.dataset.payloadHash},Number(element.dataset.revision)));
       }catch(error){if(generation===m.generation)m.error=issue(error);}
       finally{if(generation===m.generation && wid===m.workspaceId){m.busy=false;redraw(api);if(!m.error && !['profile','enroll','draft','check'].includes(action))void load(state,api,true);}}
     }
@@ -152,6 +163,10 @@
         if(text){if(navigator.clipboard)navigator.clipboard.writeText(text).then(()=>api.toast(api.t('Copied.','Đã sao chép.'))).catch(fallback);else fallback();}return;
       }
       if(action==='draft')return; // Form submission owns its validation.
+      if(['approve-operation','reject-operation'].includes(action)){
+        const wid=m.workspaceId,selected=m.selected,item=m.detail?.operations?.items.find(value=>value.id===element.dataset.operation);if(!item)return;
+        api.confirm({title:api.t(action==='approve-operation'?'Approve this exact action?':'Reject this request?',action==='approve-operation'?'Duyệt đúng thao tác này?':'Từ chối yêu cầu này?'),body:current(m)?.name+' · '+item.tool+' · '+JSON.stringify(item.arguments),onConfirm:()=>{if(wid===m.workspaceId && selected===m.selected)void run(action,element);}});return;
+      }
       if(['revoke-instance','revoke-grant','revoke-connection'].includes(action)){const wid=m.workspaceId,selected=m.selected;api.confirm({title:api.t('Revoke access?','Thu hồi quyền?'),body:api.t('New requests using this access will be denied.','Yêu cầu mới dùng quyền này sẽ bị từ chối.'),onConfirm:()=>{if(wid===m.workspaceId && selected===m.selected)void run(action,element);}});return;}
       void run(action,element);
     };

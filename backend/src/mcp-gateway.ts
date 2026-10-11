@@ -7,23 +7,38 @@ import { agentAccess, type AgentProps } from './agent-access.js';
 import { snapshot } from './reads.js';
 import { ApiError } from './security.js';
 import { tools } from './registry.js';
+import { proposeOperation,getOperation } from './operations.js';
+import { writeTools,operationGroup,type WriteTool } from './operation-contract.js';
 
-export async function mcpGateway(request:Request,pool:pg.Pool,config:Config,instanceId:string,props:AgentProps,clientId:string) {
+export async function mcpGateway(request:Request,pool:pg.Pool,config:Config,instanceId:string,props:AgentProps,clientId:string,tokenScopes:string[]=['mcp:read']) {
   if(request.headers.has('origin') && request.headers.get('origin')!==config.origin) return Response.json({error:'Origin rejected'},{status:403});
   const current=await agentAccess(pool,config,instanceId,props,clientId);
+  if(request.method==='POST' && !tokenScopes.includes('mcp:write')) {
+    let input;try{input=await request.clone().json() as {method?:string;params?:{name?:string}};}catch{/* SDK validates malformed JSON. */}
+    if(input?.method==='tools/call' && writeTools.includes(input.params?.name as WriteTool) && current.capabilities.includes(input.params!.name!) && current.rules[operationGroup(input.params!.name as WriteTool)]==='approval')return Response.json({error:'insufficient_scope'},
+      {status:403,headers:{'cache-control':'no-store','WWW-Authenticate':`Bearer error="insufficient_scope", scope="mcp:read mcp:write", resource_metadata="${config.origin}/.well-known/oauth-protected-resource/mcp/${instanceId}"`}});
+  }
   const handler=createMcpHandler(()=>{
     const server=new McpServer({name:'Sune',version:'0.3.0'},{jsonSchemaValidator:new CfWorkerJsonSchemaValidator()});
-    for(const tool of tools.filter(tool=>tool.readOnly && tool.name!=='get_operation')) {
-      if(!current.capabilities.includes(tool.name) || current.rules[tool.group]!=='allow') continue;
-      server.registerTool(tool.name,{description:tool.name==='get_server_status'?'Read the latest Minecraft observation, including freshness and unsupported metrics.':tool.name==='get_online_players'?'Read the latest available player observation.':'Read stored console history; this is not a console command interface.',
-        inputSchema:tool.name==='read_console_logs'?z.strictObject({limit:z.number().int().min(1).max(100)}):z.strictObject({}),
-        annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}},async(args)=>{
+    for(const tool of tools.filter(tool=>tool.readOnly || writeTools.includes(tool.name as WriteTool))) {
+      const write=writeTools.includes(tool.name as WriteTool),operationRead=tool.name==='get_operation';
+      if(operationRead?!current.capabilities.includes('get_server_status'):
+        !current.capabilities.includes(tool.name) || current.rules[tool.group]!== (write?'approval':'allow')) continue;
+      server.registerTool(tool.name,{description:write?'Propose '+tool.name+' for this server. Requires mcp:write. Returns an operation awaiting human approval on Sune; does not execute immediately. Supply a UUID requestId and reuse it only when retrying this exact proposal.':operationRead?'Read the state of your own operation. Unknown means it may have run; do not automatically propose it again.':tool.name==='get_server_status'?'Read the latest Minecraft observation, including freshness and unsupported metrics.':tool.name==='get_online_players'?'Read the latest available player observation.':'Read stored console history; this is not a console command interface.',
+        inputSchema:tool.name==='read_console_logs'?z.strictObject({limit:z.number().int().min(1).max(100)}):operationRead?z.strictObject({operationId:z.uuid()}):
+          tool.name==='save_world'?z.strictObject({requestId:z.uuid()}):tool.name==='send_message'?z.strictObject({requestId:z.uuid(),message:z.string().min(1).max(300),target:z.strictObject({kind:z.literal('broadcast')})}):z.strictObject({}),
+        annotations:{readOnlyHint:tool.readOnly,destructiveHint:false,openWorldHint:false}},async(args)=>{
         try {
           // Recheck grant/membership/binding/policy even after tools/list was cached by a client.
           const live=await agentAccess(pool,config,instanceId,props,clientId);
-          if(!live.capabilities.includes(tool.name) || live.rules[tool.group]!=='allow') throw new ApiError(403,'POLICY_BLOCKED','This tool is no longer permitted');
+          if(!operationRead && (!live.capabilities.includes(tool.name) || live.rules[tool.group]!== (write?'approval':'allow'))) throw new ApiError(403,'POLICY_BLOCKED','This tool is no longer permitted');
           let value:unknown;
-          if(tool.name==='get_server_status') value=await snapshot(pool,config,live);
+          if(write) {
+            const input=args as unknown as {requestId:string;message?:string;target?:{kind:'broadcast'}};
+            value=await proposeOperation(pool,config,instanceId,props,clientId,tokenScopes,tool.name as WriteTool,
+              tool.name==='save_world'?{}:{message:input.message,target:input.target},input.requestId);
+          }else if(operationRead)value=await getOperation(pool,config,live.workspace_id,live.id,props.userId,(args as unknown as {operationId:string}).operationId,props.grantId);
+          else if(tool.name==='get_server_status') value=await snapshot(pool,config,live);
           else if(tool.name==='get_online_players') {
             const state=await snapshot(pool,config,live),observation=(await pool.query('SELECT players FROM observations WHERE workspace_id=$1 AND server_id=$2',[live.workspace_id,live.id])).rows[0];
             value={serverId:live.id,items:state.freshness.state==='unavailable'?[]:observation?.players ?? [],observedAt:state.observedAt,freshness:state.freshness.state,availability:state.freshness.state==='unavailable'?'unavailable':'available'};

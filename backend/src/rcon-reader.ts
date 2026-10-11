@@ -9,13 +9,13 @@ export function parsePlayerList(raw:string):PlayerRead {
   const complete=playersOnline<=100 && names.length===playersOnline && new Set(names).size===names.length && names.every(name=>/^[A-Za-z0-9_]{1,16}$/.test(name));
   return {playersOnline,maxPlayers,players:complete?names:null};
 }
-function privateAddress(host:string) {
+export function privateAddress(host:string) {
   if(host==='::1')return true;
   if(isIP(host)!==4)return false;
   const parts=host.split('.').map(Number);
   return parts[0]===127 || parts[0]===10 || (parts[0]===172 && parts[1]!>=16 && parts[1]!<=31) || (parts[0]===192 && parts[1]===168);
 }
-function packet(id:number,type:number,value:string) {
+export function packet(id:number,type:number,value:string) {
   const body=Buffer.from(value,'utf8'),bytes=Buffer.alloc(body.length+14);
   bytes.writeInt32LE(body.length+10,0);bytes.writeInt32LE(id,4);bytes.writeInt32LE(type,8);body.copy(bytes,12);return bytes;
 }

@@ -6,8 +6,8 @@ import { ApiError,cursor,readCursor } from './security.js';
 import { adminAccess,prior,record,idempotencyKey,revisionHeader } from './lifecycle.js';
 import { object,uuid,text,envelope,collection,errorSchema,listQuery,workspaceParams } from './schema.js';
 
-const grantSchema=object({id:uuid,workspaceId:uuid,instanceId:uuid,userId:uuid,clientId:text,bindingVersion:{type:'integer'},revision:{type:'integer'},state:{enum:['active','revoked']},createdAt:{type:'string',format:'date-time'},expiresAt:{type:'string',format:'date-time'}});
-const dto=(row:pg.QueryResultRow)=>({id:row.id,workspaceId:row.workspace_id,instanceId:row.instance_id,userId:row.user_id,clientId:row.client_id,bindingVersion:row.binding_version,revision:row.revision,state:row.state,createdAt:row.created_at.toISOString(),expiresAt:row.expires_at.toISOString()});
+const grantSchema=object({id:uuid,workspaceId:uuid,instanceId:uuid,userId:uuid,clientId:text,scopes:{type:'array',items:{enum:['mcp:read','mcp:write']}},bindingVersion:{type:'integer'},revision:{type:'integer'},state:{enum:['active','revoked']},createdAt:{type:'string',format:'date-time'},expiresAt:{type:'string',format:'date-time'}});
+const dto=(row:pg.QueryResultRow)=>({id:row.id,workspaceId:row.workspace_id,instanceId:row.instance_id,userId:row.user_id,clientId:row.client_id,scopes:row.scopes,bindingVersion:row.binding_version,revision:row.revision,state:row.state,createdAt:row.created_at.toISOString(),expiresAt:row.expires_at.toISOString()});
 export function registerAgentGrants(api:FastifyInstance,pool:pg.Pool,config:Config) {
   api.get('/workspaces/:workspaceId/agent-grants',{schema:{security:[{session:[]}],params:workspaceParams,querystring:listQuery,response:{200:collection(grantSchema),'4xx':errorSchema,'5xx':errorSchema}}},async request=>{
     const {workspaceId}=request.params as {workspaceId:string},userId=request.principal!.userId;

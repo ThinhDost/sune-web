@@ -4,17 +4,18 @@ export const tools = [
   { name: 'get_server_status', group: 'status', readOnly: true, input: object({}) },
   { name: 'get_online_players', group: 'players', readOnly: true, input: object({}) },
   { name: 'read_console_logs', group: 'logs', readOnly: true, input: object({ limit: { type: 'integer', minimum: 1, maximum: 100 } }, ['limit']) },
-  { name: 'get_operation', group: 'logs', readOnly: true, input: object({ operationId: uuid }) },
-  { name: 'save_world', group: 'commands', readOnly: false, input: object({}) },
+  { name: 'get_operation', group: 'status', readOnly: true, input: object({ operationId: uuid }) },
+  { name: 'save_world', group: 'commands', readOnly: false, input: object({requestId:uuid}) },
   { name: 'start_server', group: 'restart', readOnly: false, input: object({}) },
   { name: 'restart_server', group: 'restart', readOnly: false, input: object({ requireEmpty: { type: 'boolean' } }) },
   { name: 'stop_server', group: 'stop', readOnly: false, input: object({}) },
-  { name: 'send_message', group: 'messages', readOnly: false, input: object({ message: { type: 'string', minLength: 1, maxLength: 300, pattern: '^[^\\u0000-\\u001f\\u007f]+$' }, target: { oneOf: [object({ kind: { const: 'broadcast' } }),object({ kind: { const: 'player' }, uuid })] } }) },
+  { name: 'send_message', group: 'messages', readOnly: false, input: object({requestId:uuid,message:{type:'string',minLength:1,maxLength:300,pattern:'^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+$'},target:object({kind:{const:'broadcast'}})}) },
   { name: 'kick_player', group: 'moderate', readOnly: false, input: object({ uuid, reason: { type: 'string', maxLength: 300 } }, ['uuid']) },
   { name: 'ban_player', group: 'moderate', readOnly: false, input: object({ uuid, reason: { type: 'string', maxLength: 300 } }, ['uuid']) },
   { name: 'whitelist_player', group: 'moderate', readOnly: false, input: object({ uuid }) }
 ] as const;
-// Write dispatch is deliberately absent until adapter receipts and approvals are implemented.
+// Only send_message and save_world have approved dispatch. Lifecycle, moderation,
+// arbitrary console, shell, file deletion and restore remain unsupported.
 export const metricNames = ['tps','memoryUsedBytes','memoryTotalBytes','cpuPercent','pingMs','uptimeSeconds','playersOnline','maxPlayers'] as const;
 export const metricsSchema = object(Object.fromEntries(metricNames.map(name => [name, { type: ['number','null'], minimum: 0, ...(name === 'tps' ? { maximum: 20 } : name === 'cpuPercent' ? { maximum: 100 } : {}) }])));
 export const snapshotSchema = object({

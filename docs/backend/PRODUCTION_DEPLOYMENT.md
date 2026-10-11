@@ -237,3 +237,16 @@ before Pages publishes it. No production migration, secret upload or deployment
 was performed for this source milestone. Foundation-only backup tooling cannot
 back up the current schema; prepare and restore-test a current backup before
 any requested migration 005 rollout.
+
+### Source successor: approved operations, not rolled out — 2026-10-12
+
+Migration 006 adds explicit OAuth write consent and individually approved broadcast/save
+operations with a durable PostgreSQL outbox, connector journal and typed outcomes.
+See [contracts, dataflow, boundaries and rollout requirements](APPROVED_OPERATIONS.md).
+The source connector now includes rotation and opt-in approved writes: 26,301 bytes,
+SHA256 `e8fcc4a41f3d0722f10aa62ef34a66da6270f897d26715364781b3d2f1452563`.
+Default host writes remain off and write policies remain blocked; existing grants
+remain read-only. No resource provisioning, migration, secret upload or publish
+was performed for this milestone. Production above remains migrations 001–004
+and its recorded 8,343-byte artifact. Back up/rehearse restore of the full current
+schema before a requested 005/006 rollout; foundation-only backup tooling is insufficient.

@@ -19,8 +19,9 @@ export async function serverAccess(pool: pg.Pool, config: Config, workspaceId: s
 export function workspaceDTO(row: pg.QueryResultRow) { return { id:row.id,name:row.name,revision:row.revision,createdAt:row.created_at.toISOString() }; }
 export function serverDTO(row: pg.QueryResultRow) { return { id:row.id,workspaceId:row.workspace_id,name:row.name,connectionId:row.connection_id,hostType:row.host_type,externalServerId:row.external_server_id,revision:row.revision,createdAt:row.created_at.toISOString() }; }
 export function capabilities(server:pg.QueryResultRow) { return tools.map(tool => {
-  const supported=tool.readOnly && tool.name!=='get_operation' && server.capabilities?.includes(tool.name);
-  return {tool:tool.name,supported:Boolean(supported),reason:supported?null:tool.readOnly?'UNSUPPORTED':'NOT_IMPLEMENTED',revision:server.binding_version,features:[]};
+  const supported=tool.name==='get_operation'?server.capabilities?.includes('get_server_status'):
+    (tool.readOnly || ['send_message','save_world'].includes(tool.name)) && server.capabilities?.includes(tool.name);
+  return {tool:tool.name,supported:Boolean(supported),reason:supported?null:['send_message','save_world'].includes(tool.name)?'HOST_WRITE_UNAVAILABLE':tool.readOnly?'UNSUPPORTED':'NOT_IMPLEMENTED',revision:server.binding_version,features:[]};
 }); }
 export async function snapshot(pool: pg.Pool, config: Config, server: pg.QueryResultRow) {
   const result = await pool.query('SELECT * FROM observations WHERE workspace_id=$1 AND server_id=$2',[server.workspace_id,server.id]);

@@ -77,6 +77,105 @@ async function readRconPlayers(options) {
   });
 }
 
+// src/rcon-writer.ts
+import { createConnection as createConnection2 } from "node:net";
+
+// src/operation-contract.ts
+import { createHash } from "node:crypto";
+var writeTools = ["send_message", "save_world"];
+var uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function canonicalArguments(tool, input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  const args = input;
+  if (tool === "save_world" && Object.keys(args).length === 0) return {};
+  if (tool !== "send_message" || Object.keys(args).sort().join(",") !== "message,target" || typeof args.message !== "string" || [...args.message].length < 1 || [...args.message].length > 300 || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(args.message) || !args.target || typeof args.target !== "object" || Array.isArray(args.target) || Object.keys(args.target).join(",") !== "kind" || args.target.kind !== "broadcast") throw new Error("OPERATION_ARGUMENTS_INVALID");
+  return { message: args.message, target: { kind: "broadcast" } };
+}
+function jobHash(job) {
+  return createHash("sha256").update(JSON.stringify([
+    job.operationId,
+    job.connectorId,
+    job.connectionId,
+    job.deploymentId,
+    job.serverId,
+    job.bindingVersion,
+    job.policyRevision,
+    job.tool,
+    canonicalArguments(job.tool, job.arguments)
+  ])).digest("hex");
+}
+function validateJob(value, identity2) {
+  if (!value || typeof value !== "object") throw new Error("OPERATION_JOB_INVALID");
+  const job = value;
+  if (![job.operationId, job.serverId, job.connectorId, job.connectionId, job.deploymentId].every((id) => typeof id === "string" && uuidPattern.test(id)) || job.connectorId !== identity2.connectorId || job.connectionId !== identity2.connectionId || job.deploymentId !== identity2.deploymentId || job.bindingVersion !== identity2.bindingVersion || !Number.isSafeInteger(job.policyRevision) || job.policyRevision < 1 || !writeTools.includes(job.tool) || typeof job.expiresAt !== "string" || !Number.isFinite(Date.parse(job.expiresAt)) || job.payloadHash !== jobHash(job)) throw new Error("OPERATION_JOB_INVALID");
+  canonicalArguments(job.tool, job.arguments);
+  return job;
+}
+
+// src/rcon-writer.ts
+function typedCommand(tool, args) {
+  const value = canonicalArguments(tool, args);
+  return tool === "save_world" ? "save-all flush" : "say " + value.message;
+}
+async function executeRconOperation(options, tool, args) {
+  const command = typedCommand(tool, args);
+  if (!privateAddress(options.host) || !Number.isInteger(options.port) || options.port < 1 || options.port > 65535 || !options.password || Buffer.byteLength(options.password) > 512 || /[\u0000\r\n]/.test(options.password)) throw new Error("RCON_CONFIGURATION_INVALID");
+  return new Promise((resolve2) => {
+    const socket = createConnection2({ host: options.host, port: options.port });
+    let buffer = Buffer.alloc(0), received = 0, authenticated = false, sent = false, ended = false, sentinel = false, reply = "";
+    const finish = (outcome) => {
+      if (ended) return;
+      ended = true;
+      clearTimeout(timer);
+      socket.destroy();
+      resolve2(outcome);
+    };
+    const uncertain = () => finish(sent ? { state: "unknown", code: "RCON_OUTCOME_UNKNOWN" } : { state: "failed", code: "RCON_NOT_SENT" });
+    const timer = setTimeout(uncertain, options.timeoutMs ?? 5e3);
+    socket.on("error", uncertain);
+    socket.on("end", uncertain);
+    socket.on("connect", () => socket.write(packet(1, 3, options.password)));
+    socket.on("data", (chunk) => {
+      received += chunk.length;
+      if (received > 16384) return uncertain();
+      buffer = Buffer.concat([buffer, chunk]);
+      while (buffer.length >= 4) {
+        const length = buffer.readInt32LE(0);
+        if (length < 10 || length > 4096) return uncertain();
+        if (buffer.length < length + 4) return;
+        const frame = buffer.subarray(0, length + 4);
+        buffer = buffer.subarray(length + 4);
+        if (frame[length + 2] !== 0 || frame[length + 3] !== 0) return uncertain();
+        const id = frame.readInt32LE(4), type = frame.readInt32LE(8);
+        if (id === -1) return uncertain();
+        if (!authenticated && id === 1 && type === 2) {
+          authenticated = true;
+          sent = true;
+          socket.write(packet(2, 2, command));
+        } else if (authenticated && id === 2 && type === 0) {
+          reply += frame.subarray(12, length + 2).toString("utf8");
+          if (!sentinel) {
+            sentinel = true;
+            socket.write(packet(3, 2, "list"));
+          }
+        } else if (authenticated && id === 3 && type === 0) {
+          try {
+            parsePlayerList(frame.subarray(12, length + 2).toString("utf8"));
+          } catch {
+            return uncertain();
+          }
+          const message = tool === "send_message" ? canonicalArguments(tool, args).message : "";
+          const saves = ["Saved the game", "Saving the game\nSaved the game", "Saving the game (this may take a moment!)Saved the game", "Saving the game (this may take a moment!)\nSaved the game"];
+          const success = tool === "save_world" ? saves.includes(reply) : ["", "[Server] " + message, "[Rcon] " + message].includes(reply);
+          if (success) return finish({ state: "succeeded", code: "RCON_CONFIRMED" });
+          if (/Unknown or incomplete command|Incorrect argument|Unknown command|No player was found|not allowed|permission/i.test(reply)) return finish({ state: "failed", code: "RCON_REJECTED" });
+          return uncertain();
+        }
+      }
+    });
+  });
+}
+
 // src/connector-client.ts
 var secret = /^[A-Za-z0-9_-]{43}$/;
 var uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -217,7 +316,54 @@ async function load(file) {
     settings.deploymentId = randomUUID();
     await save(file, settings);
   }
+  if (settings.allowApprovedWrites !== void 0 && typeof settings.allowApprovedWrites !== "boolean") throw failure("CONNECTOR_SETTINGS_INVALID");
+  if (settings.pendingOperation) {
+    const pending = settings.pendingOperation;
+    if (!settings.connectorId || !settings.connectionId || !settings.bindingVersion || !uuid.test(pending.executionId) || !["intent", "executing", "receipt"].includes(pending.phase) || pending.phase === "receipt" && (!pending.outcome || !["succeeded", "failed", "unknown"].includes(pending.outcome.state) || !["RCON_CONFIRMED", "RCON_REJECTED", "RCON_NOT_SENT", "RCON_OUTCOME_UNKNOWN", "CONNECTOR_RECOVERY_UNKNOWN"].includes(pending.outcome.code))) throw failure("CONNECTOR_SETTINGS_INVALID");
+    validateJob(pending.job, { connectorId: settings.connectorId, connectionId: settings.connectionId, deploymentId: settings.deploymentId, bindingVersion: settings.bindingVersion });
+  }
   return settings;
+}
+async function approvedOperation(file, settings, signal) {
+  const path = "/api/v1/connectors/" + settings.connectorId;
+  if (!settings.pendingOperation && settings.allowApprovedWrites === true) {
+    const value = await request(settings.origin, path + "/jobs/poll", signal, settings.credential, { deploymentId: settings.deploymentId });
+    if (value === null) return;
+    const job = validateJob(value, { connectorId: settings.connectorId, connectionId: settings.connectionId, deploymentId: settings.deploymentId, bindingVersion: settings.bindingVersion });
+    settings.pendingOperation = { job, executionId: randomUUID(), phase: "intent" };
+    await save(file, settings);
+  }
+  const pending = settings.pendingOperation;
+  if (!pending) return;
+  const jobPath = path + "/jobs/" + pending.job.operationId;
+  let freshPermit = false, deadline = 0;
+  if (pending.phase === "intent") {
+    const started = Date.now();
+    const result = await request(settings.origin, jobPath + "/start", signal, settings.credential, { deploymentId: settings.deploymentId, executionId: pending.executionId, payloadHash: pending.job.payloadHash });
+    if (!result || typeof result.execute !== "boolean" || typeof result.state !== "string") throw failure("OPERATION_PERMIT_INVALID");
+    if (result.execute) {
+      deadline = Date.parse(result.deadline ?? "");
+      freshPermit = settings.allowApprovedWrites === true && !signal.aborted && Date.now() - started < 5e3 && deadline > Date.now() && deadline <= Date.now() + 35e3;
+      pending.phase = "executing";
+      await save(file, settings);
+    } else if (["executing", "unknown"].includes(result.state)) pending.phase = "executing";
+    else if (["expired", "rejected", "canceled", "succeeded", "failed"].includes(result.state)) {
+      delete settings.pendingOperation;
+      await save(file, settings);
+      return;
+    } else throw failure("OPERATION_PERMIT_INVALID");
+  }
+  if (pending.phase === "executing") {
+    pending.outcome = freshPermit && deadline > Date.now() && !signal.aborted ? await executeRconOperation({ host: settings.rconHost, port: settings.rconPort, password: settings.rconPassword }, pending.job.tool, pending.job.arguments) : { state: "unknown", code: "CONNECTOR_RECOVERY_UNKNOWN" };
+    pending.phase = "receipt";
+    await save(file, settings);
+  }
+  if (pending.phase === "receipt") {
+    const result = await request(settings.origin, jobPath + "/result", signal, settings.credential, { deploymentId: settings.deploymentId, executionId: pending.executionId, outcome: pending.outcome });
+    if (result?.id !== pending.job.operationId || result.state !== pending.outcome?.state || result.resultCode !== pending.outcome?.code) throw failure("OPERATION_RECEIPT_INVALID");
+    delete settings.pendingOperation;
+    await save(file, settings);
+  }
 }
 async function run(file, options) {
   const settings = await load(file);
@@ -253,7 +399,9 @@ async function run(file, options) {
         console.log("Minecraft observation unavailable");
       }
       if (options.signal.aborted) break;
+      if (settings.allowApprovedWrites === true) report.writeTools = ["send_message", "save_world"];
       await request(settings.origin, "/api/v1/connectors/" + settings.connectorId + "/reports", options.signal, settings.credential, report);
+      if (settings.pendingOperation || settings.allowApprovedWrites === true && report.connectionState === "connected") await approvedOperation(file, settings, options.signal);
       failures = 0;
     } catch (error) {
       if (options.signal.aborted) break;

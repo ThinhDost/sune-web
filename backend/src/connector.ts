@@ -7,7 +7,7 @@ import { adminAccess,prior,record } from './lifecycle.js';
 import { VerificationError,type HostVerifier } from './host-verifier.js';
 
 export type ConnectorReport={version:1;sequence:string;deploymentId:string;connectionState:'connected'|'unreachable';observedAt:string|null;
-  sample:{playersOnline:number;maxPlayers:number;players:string[]|null}|null};
+  sample:{playersOnline:number;maxPlayers:number;players:string[]|null}|null;writeTools?:('send_message'|'save_world')[]};
 type Context={workspaceId:string;userId:string;requestId:string;method:string;path:string;key:string};
 const enrollmentKey=(config:Config)=>createHmac('sha256',config.flowKey).update('sune-connector-enrollment:v1').digest();
 const missing=()=>new ApiError(404,'NOT_FOUND','Resource not found');
@@ -62,7 +62,7 @@ export async function connectorIdentity(pool:pg.Pool,id:string,credential:string
   const row=(await pool.query(connectorJoin.replace('SELECT k.*,','SELECT clock_timestamp() AS validated_at,k.*,')+' WHERE k.id=$1 AND k.credential_hash=$2',[id,hash(credential)])).rows[0];
   return identityDTO(validBinding(row));
 }
-async function lockedConnector(client:pg.PoolClient,id:string,credential?:string) {
+export async function lockedConnector(client:pg.PoolClient,id:string,credential?:string) {
   const row=(await client.query(connectorJoin+' WHERE k.id=$1'+(credential?' AND k.credential_hash=$2':'')+' FOR UPDATE OF k,c',credential?[id,hash(credential)]:[id])).rows[0];
   // Database time after lock acquisition: transaction now() is frozen and a
   // Worker/Windows host clock can differ from PostgreSQL's clock.
@@ -109,7 +109,7 @@ export async function ingestReport(pool:pg.Pool,id:string,credential:string,repo
     const previous=(await client.query('SELECT last_observed_at FROM connector_reports WHERE workspace_id=$1 AND connector_id=$2',[row.workspace_id,id])).rows[0];
     if(report.connectionState==='connected' && previous?.last_observed_at && observed! < previous.last_observed_at.getTime())throw new ApiError(409,'OBSERVATION_REGRESSION','Observation time must not move backwards');
     await client.query('UPDATE connectors SET sequence=$3 WHERE workspace_id=$1 AND id=$2',[row.workspace_id,id,report.sequence]);
-    if(report.connectionState==='connected')await client.query('UPDATE connections SET capabilities=$3 WHERE workspace_id=$1 AND id=$2',[row.workspace_id,row.connection_id,JSON.stringify(['get_server_status',...(report.sample!.players===null?[]:['get_online_players'])])]);
+    if(report.connectionState==='connected')await client.query('UPDATE connections SET capabilities=$3 WHERE workspace_id=$1 AND id=$2',[row.workspace_id,row.connection_id,JSON.stringify(['get_server_status',...(report.sample!.players===null?[]:['get_online_players']),...(report.writeTools ?? [])])]);
     await client.query('INSERT INTO connector_reports(workspace_id,connector_id,body,last_observed_at) VALUES($1,$2,$3,$4) ON CONFLICT(workspace_id,connector_id) DO UPDATE SET body=excluded.body,received_at=now(),last_observed_at=COALESCE(excluded.last_observed_at,connector_reports.last_observed_at)',[row.workspace_id,id,JSON.stringify(report),report.observedAt]);
     const server=(await client.query('SELECT id FROM servers WHERE workspace_id=$1 AND connection_id=$2 AND external_server_id=$3',[row.workspace_id,row.connection_id,'connector:'+row.deployment_id])).rows[0];
     if(server && report.connectionState==='connected') {
@@ -131,6 +131,6 @@ export function connectorVerifier(pool:pg.Pool):HostVerifier {
     const identity='connector:'+row.deployment_id;
     const registered=(await pool.query('SELECT external_server_id FROM servers WHERE workspace_id=$1 AND connection_id=$2',[binding.workspaceId,binding.connectionId])).rows[0];
     if(registered && registered.external_server_id!==identity)throw new VerificationError('SERVER_BINDING_MISMATCH');
-    return {externalServerId:identity,capabilities:['get_server_status',...(report.sample.players===null?[]:['get_online_players'])],provenance:'adapter'};
+    return {externalServerId:identity,capabilities:['get_server_status',...(report.sample.players===null?[]:['get_online_players']),...(report.writeTools ?? [])],provenance:'adapter'};
   };
 }

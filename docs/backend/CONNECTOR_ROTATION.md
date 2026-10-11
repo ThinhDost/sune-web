@@ -4,6 +4,8 @@ Ngày 2026-10-10. Đây là **bản source mới, chưa deploy**. Production v�
 
 ## Kiến trúc và hợp đồng API
 
+Artifact rotation 16,693 bytes ghi ở mốc này là bằng chứng lịch sử. Source hiện có thêm [approved operations 006](APPROVED_OPERATIONS.md), mặc định vẫn tắt ghi; hash/kích thước candidate mới ở tài liệu đó và LIVE_WORKSPACE.md. Cả 005/006 chưa triển khai, production vẫn chỉ đọc.
+
 Giữ Worker stateless, PostgreSQL là nơi quyết định credential/binding hiện hành, Node connector giữ secret ở host. Không thêm queue, Durable Object hay dịch vụ mới cho một giao dịch đổi credential ngắn. Credential 256 bit do connector tạo; API chỉ lưu SHA256, không gửi lại secret mới trong response.
 
 | Route | Xác thực và dữ liệu | Kết quả |

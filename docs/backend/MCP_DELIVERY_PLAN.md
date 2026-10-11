@@ -76,6 +76,8 @@ Thay nguồn mẫu trong luồng thêm server/MCP configuration/status/players b
 
 ## Mốc 5 — thao tác quản trị có kiểm soát
 
+**Đã xây trong source ngày 2026-10-12, chưa deploy:** migration 006, typed `send_message`/`save_world`, OAuth write scope riêng, policy/decision APIs, giao diện phê duyệt, SQL transactional outbox, outbound job polling, start permit một lần và local recovery journal/receipt. [Hợp đồng và giới hạn](APPROVED_OPERATIONS.md). Kiểm chứng Node/PostgreSQL, workerd/Chrome, crash thật và hai lệnh trên Minecraft local; không mở lệnh lifecycle/raw console. Production vẫn migrations 001–004/chỉ đọc; cần rollout riêng cho 005/006 và xác nhận write consent bằng Antigravity thật.
+
 Thêm operation/approval, transactional outbox và durable dispatch/reconciliation. Chọn dispatch mechanism phù hợp Workers ở mốc này; connector có thể nhận typed jobs qua HTTPS outbound, không dùng browser token để authenticate jobs. Approval bind đúng tool/arguments/server/binding/policy revision; worker và connector recheck ngay trước thực thi. AI không tự approve operation của nó.
 
 Chỉ bật một số write tools được adapter hỗ trợ và đã kiểm thử; không mở shell/raw console. Restart/start/stop cần integration lifecycle phù hợp, không suy ra từ quyền RCON. Có operation IDs, connector receipt/journal và audit. Mất kết nối hoặc crash quanh RCON execution có thể tạo kết quả unknown: không hứa exactly-once và không auto retry write khi chưa có bằng chứng dedupe/receipt an toàn.

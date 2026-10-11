@@ -33,6 +33,9 @@ export async function verifyHost(config: Config, binding: HostBinding, verifier?
   try {
     const result=await Promise.race([verifier(binding,controller.signal),deadline]);
     const allowed=new Set(tools.filter(tool=>tool.readOnly && tool.name!=='get_operation').map(tool=>tool.name as string));
+    if(binding.mode==='connector' && result?.provenance==='adapter' && /^connector:[0-9a-f-]{36}$/.test(result.externalServerId)) {
+      allowed.add('send_message');allowed.add('save_world');
+    }
     if (!result || typeof result.externalServerId!=='string' || !/^[\x21-\x7e]{1,200}$/.test(result.externalServerId) ||
         !Array.isArray(result.capabilities) || result.capabilities.length>allowed.size ||
         result.capabilities.some(item=>typeof item!=='string' || !allowed.has(item)) ||

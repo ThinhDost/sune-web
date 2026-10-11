@@ -4,6 +4,8 @@ Ngày 2026-10-10. Phần này đã kiểm thử bằng workerd/PostgreSQL riêng
 
 ## Đường đi của một yêu cầu
 
+**Source tiếp nối ngày 2026-10-12, chưa deploy:** hỗ trợ `mcp:write` được người dùng đồng ý riêng và HTTP `insufficient_scope` để client xin thêm quyền. Scope này chỉ cho đề nghị; từng thao tác vẫn cần phê duyệt web và host/policy opt-in. Grant cũ được migration 006 giữ `mcp:read`; reauthorize tạo grant thay thế, không nâng token cũ. `get_operation` đọc tiến độ của chính grant theo policy status, không cần console log capability. Xem [APPROVED_OPERATIONS.md](APPROVED_OPERATIONS.md). Luồng production bên dưới vẫn là bản chỉ đọc đã được người dùng xác nhận.
+
 1. Admin tạo instance từ server đã được adapter xác minh. Activation kiểm tra binding gốc, capability status và entitlement kỹ thuật đang active. Worker chỉ cho activate khi `MCP_ENABLED=true` và binding `OAUTH_KV` có thật.
 2. Client mở `/mcp/{instanceId}`. Khi chưa có token, response 401 có `WWW-Authenticate` trỏ tới metadata của chính instance.
 3. Client discovery, đăng ký OAuth dynamic client và dùng PKCE S256. Admin đăng nhập Discord nếu cần, xem tên client/server/quyền đọc và chủ đích đồng ý trên form. Tên client tự đăng ký chưa được xác minh; không dùng tên đó làm bằng chứng đáng tin.
