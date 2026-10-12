@@ -21,3 +21,4 @@
 /backend/dist/
 /backend/.local/
 !/backend/.env.example
+!/backend/.env.operations.example

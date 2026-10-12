@@ -88,6 +88,8 @@ Chỉ bật một số write tools được adapter hỗ trợ và đã kiểm t
 
 **Đã xây trước mốc write:** [connector credential rotation và phục hồi](CONNECTOR_ROTATION.md), migration 005; source có auto-renew, pending-intent recovery, machine audit, clock/lock guards và bounded backoff. Chưa deploy. Retention, restore, monitoring, nhiều host thật và global limits vẫn chưa hoàn tất.
 
+**Bổ sung source 2026-10-12:** [công cụ vận hành](OPERATIONS_RUNBOOK.md), migration 007, bao phủ backup mã hóa các bảng Sune theo migration prefix, diễn tập restore từ file đã lưu với quarantine, role riêng, retention dry-run/batch/reconciliation và status tổng hợp. Đã kiểm chứng bằng PostgreSQL riêng và compiled Worker; chưa thực hiện production backup/deletion/restore/deploy. Mốc 6 vẫn chưa hoàn tất: còn lịch/cảnh báo, custody backup/key ngoài máy, diễn tập dữ liệu/cutover thật, global limits/usage và nhiều host/tải. [Tiến độ và trọng số](PROGRESS.md).
+
 Hoàn thiện tenant/instance rate/concurrency limits, usage ledger, secret rotation, session/grant retention, monitoring đã lọc dữ liệu và diễn tập restore database. Chứng minh hai host độc lập không chia sẻ credential/scope. Global commercial quota không đồng nghĩa per-location IP rate limit hiện có.
 
 Thanh toán/subscriptions/webhooks nằm ngoài phạm vi hiện tại. Nếu sau này người dùng quyết định thu phí, mới chốt gói/metering và kiểm thử billing signature/deduplication/reconciliation. Google login, automation, nhiều panel và plugin installer là mở rộng theo nhu cầu, không chặn private beta chỉ đọc.

@@ -23,7 +23,8 @@
     "connector": "node dist/scripts/connector.js",
     "connector:build": "node scripts/build-connector.mjs",
     "minecraft:test": "npm run worker:build && node scripts/Test-Minecraft-Connector.mjs",
-    "frontend:operations:test": "node --test test/live-operations-ui.test.mjs"
+    "frontend:operations:test": "node --test test/live-operations-ui.test.mjs",
+    "ops": "node dist/scripts/operations-cli.js"
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "1.2.3",

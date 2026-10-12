@@ -4,7 +4,11 @@ Ngày cập nhật: 2026-10-10. Backend **production Workers + Hyperdrive + Neon
 
 Bản source tiếp theo có [gia hạn credential và phục hồi connector](CONNECTOR_ROTATION.md), migration 005, **chưa triển khai production**. Nhật ký học tập/kiến trúc/dataflow ở [knowledge.md](../../knowledge.md), mục 20.
 
+Source mới còn có [approved operations](APPROVED_OPERATIONS.md), migration 006, và [công cụ vận hành](OPERATIONS_RUNBOOK.md), migration 007. Kiểm chứng mới nhất đạt 102 Node/PostgreSQL và 13 workerd cases; backup/restore được diễn tập trên database riêng, retention chưa chạy trên production. [Tiến độ private beta](PROGRESS.md) khoảng 85%; 005–007 chưa rollout. `knowledge.md` mục 21–22 giải thích kiến trúc, dataflow và kiến thức bảo mật cho người mới.
+
 - [Trạng thái triển khai](IMPLEMENTATION_STATUS.md): route thực, cách kiểm chứng, giới hạn và đầu vào còn cần.
+- [Tiến độ và phạm vi 100%](PROGRESS.md): trọng số các mốc, source khác production và việc còn lại.
+- [Runbook vận hành](OPERATIONS_RUNBOOK.md): backup mã hóa, restore có quarantine, role riêng, retention và status tổng hợp; source chưa rollout.
 - [Kiểm chứng MCP chỉ đọc](READONLY_ACCEPTANCE.md): Antigravity thật đọc/thu hồi, dashboard khớp và giới hạn của lần thử một host.
 - [API vòng đời kết nối](CONNECTION_LIFECYCLE.md): draft/check/register/server/instance đã deploy và dùng với host thử.
 - [Agent OAuth/MCP](AGENT_OAUTH_MCP.md): gateway chỉ đọc, consent/PKCE, replay guards và quản lý grants đã deploy; client thật đã xác nhận đọc và thu hồi quyền.

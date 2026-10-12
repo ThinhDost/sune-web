@@ -250,3 +250,18 @@ remain read-only. No resource provisioning, migration, secret upload or publish
 was performed for this milestone. Production above remains migrations 001–004
 and its recorded 8,343-byte artifact. Back up/rehearse restore of the full current
 schema before a requested 005/006 rollout; foundation-only backup tooling is insufficient.
+
+### Source successor: operations foundation, not rolled out — 2026-10-12
+
+[Application backup/restore and operator runbook](OPERATIONS_RUNBOOK.md) now supports
+the current production prefix (23 tables/four migrations) and source prefix
+(28 tables/seven migrations), with authenticated encryption, saved-file rehearsal,
+schema/row/sequence checks and recovery quarantine. Migration 007 adds maintenance
+indexes; separate operator roles support dry-run/bounded cleanup and aggregate
+health. Validation used only disposable loopback databases: 102 Node tests, a
+final focused 10-case operator run and 13 compiled workerd cases passed. No real
+production capture, retention deletion, role provisioning, schema migration,
+secret upload or deployment was performed. The public artifact/version above
+remains unchanged. Before rollout, capture and rehearse an authorized current
+snapshot with a matching PostgreSQL major and establish off-machine archive/key
+custody; then explicitly apply 005–007/grants and publish compatible releases.

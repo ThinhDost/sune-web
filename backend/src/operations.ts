@@ -27,7 +27,7 @@ async function event(client:pg.PoolClient,row:Row,kind:string,actor:string,name:
 async function operation(client:pg.PoolClient,workspaceId:string,id:string) {
   const row=(await client.query('SELECT * FROM operations WHERE workspace_id=$1 AND id=$2 FOR UPDATE',[workspaceId,id])).rows[0];if(!row)throw notFound();return row;
 }
-async function reconcile(client:pg.PoolClient,row:Row) {
+export async function reconcile(client:pg.PoolClient,row:Row) {
   const now=(await client.query('SELECT clock_timestamp() AS now')).rows[0].now as Date;
   let state:string|undefined,code:string|undefined;
   if(['pending','approved'].includes(row.state) && row.expires_at<=now){state='expired';code='APPROVAL_EXPIRED';}
