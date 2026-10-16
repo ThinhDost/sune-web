@@ -82,6 +82,56 @@ test('Explicit Cloudflare runtime uses SCRAM over verified TLS while native Node
   }
 });
 
+test('Dedicated SQL timeout cache preserves server limits across helper overrides and transaction boundaries',async()=>{
+  const reader=await connect('sune_schedule_observer'),events:AggregateEvent[]=[];
+  let refreshes=0,checked=0,helperOverrides=0,boundaries=0;
+  const observed=new Proxy(reader,{get(target,key){
+    if(key!=='query'){const value=Reflect.get(target,key);return typeof value==='function'?value.bind(target):value;}
+    return async(...args:unknown[])=>{
+      const sql=typeof args[0]==='string'?args[0]:'';
+      if(sql==="SELECT set_config('statement_timeout',$1,false)"){
+        refreshes++;assert.ok(Number((args[1] as string[])[0])<=5000);
+      }else if(!/^\s*(ROLLBACK\b|SELECT pg_advisory_unlock\b)/i.test(sql)){
+        const setting=(await target.query("SELECT setting::int AS ms FROM pg_settings WHERE name='statement_timeout'")).rows[0].ms;
+        assert.ok(setting>0 && setting<=5000,`Every controlled statement starts with a bounded server timeout: ${setting}`);checked++;
+      }
+      const result=await (target.query as Function).apply(target,args);
+      if(sql.includes("set_config('statement_timeout'") && sql!== "SELECT set_config('statement_timeout',$1,false)")helperOverrides++;
+      if(/^\s*(BEGIN|COMMIT)\b/i.test(sql))boundaries++;
+      return result;
+    };
+  }});
+  try{
+    assert.equal((await runScheduledOperations(observed,config(),manifest,event=>events.push(event))).mode,'observe');
+    assert.ok(checked>30);assert.ok(refreshes<=20,`Timeout refreshes must stay bounded across repeated checks: ${refreshes}`);
+    assert.ok(helperOverrides>=4);assert.equal(boundaries,4);
+    assert.equal(events[0]!.phase,'complete');
+    assert.deepEqual(Object.keys(events[0]!.phaseDurationsMs as Record<string,number>),['schema','role','lock','status','retention']);
+    for(const value of Object.values(events[0]!.phaseDurationsMs as Record<string,number>))assert.ok(Number.isSafeInteger(value) && value>=0);
+  }finally{await reader.end();}
+});
+
+test('A short total budget always lowers SQL timeout below the fixed per-statement ceiling',async()=>{
+  const reader=await connect('sune_backup_reader'),limits:number[]=[];
+  const observed=new Proxy(reader,{get(target,key){
+    if(key!=='query'){const value=Reflect.get(target,key);return typeof value==='function'?value.bind(target):value;}
+    return async(...args:unknown[])=>{
+      if(args[0]==="SELECT set_config('statement_timeout',$1,false)"){
+        const limit=Number((args[1] as string[])[0]);assert.ok(limit>0 && limit<=1000);limits.push(limit);
+      }else if(!/^\s*(ROLLBACK\b|SELECT pg_advisory_unlock\b)/i.test(String(args[0]))){
+        const setting=(await target.query("SELECT setting::int AS ms FROM pg_settings WHERE name='statement_timeout'")).rows[0].ms;
+        assert.ok(setting>0 && setting<=1000);
+      }
+      return (target.query as Function).apply(target,args);
+    };
+  }});
+  try{
+    assert.equal((await runScheduledOperations(observed,{...config(),deadlineMs:1000},manifest,()=>{})).mode,'observe');
+    assert.ok(limits.length>1);
+    for(let i=1;i<limits.length;i++)assert.ok(limits[i]!<=limits[i-1]!);
+  }finally{await reader.end();}
+});
+
 test('Scheduler rejects wrong database, changed manifest and admin/unsafe effective role without deleting',async()=>{
   const reader=await connect('sune_backup_reader'),owner=await connect('sune_schedule_admin');const events:AggregateEvent[]=[];
   try {

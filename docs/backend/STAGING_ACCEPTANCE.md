@@ -38,3 +38,9 @@ Hồ sơ chi tiết/hash/resource proof riêng ở backend/.local/releases, khô
 ## Tối ưu observe trước chốt Cron
 
 Cron cloud version 2c64286b đã kết nối được Neon nhưng hai lượt chạm deadline 20 giây. Không tăng deadline: gộp 9 retention COUNT thành 1 query, giữ operationsdue riêng và nguyên nhánh apply/checks. Build và 20/20 focused đạt; workerd→Neon thật đạt observe/health ok, duration 3653 ms, deleted rỗng. Bản tối ưu chờ publish/Cron xác nhận.
+
+## Bổ sung giảm roundtrip cấu hình
+
+Fullsuite tại 4e82489: 188/188 đạt. Tối ưu COUNT chưa đủ trên cloud; giữ 20s và thêm cache statement_timeout≤min(5s,remaining), invalidation khi SQL settings/transaction có thể đổi; 12/12 focused đạt. Workerd thật 2249 ms, phase complete, health ok, một connector fresh và 0 deleted. Log phase/timing để đọc được nơi nghẽn. Chờ Cron bản mới.
+
+Connector staging đã enroll, generation 1, báo RCON thật 0 người, allowApprovedWrites=false. Minecraft/RCON lắng nghe 127.0.0.1 cổng 25570/25576; không chứng minh hai host độc lập. Người dùng đã xác nhận instance ready. Profile Antigravity CLI 1.3.5 sune-staging-readonly-dc1f3a5f đã thêm không bearer tĩnh; Authenticate sau nút Cho phép đọc đang lỗi gateway 503, chưa ghi nhậnread/grant thành công.

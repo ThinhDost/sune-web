@@ -72,17 +72,31 @@ export function healthEvent(observedAt:string,status:'ok'|'degraded'|'error',cod
 export async function runScheduledOperations(original:pg.Client,config:ScheduleConfig,manifest:OperationsManifest,emit:OperationsLogger=event=>console.log(JSON.stringify(event))) {
   const started=Date.now(),observedAt=new Date(started).toISOString(),deadline=started+config.deadlineMs;
   if(!config.enabled){emit({event:'sune.operations.scheduled',observedAt,mode:'disabled'});return {mode:'disabled'};}
-  let acquired=false,expired=false;
+  let acquired=false,expired=false,statementTimeout:number|undefined;
+  type Phase='schema'|'role'|'lock'|'status'|'retention';
+  let phase:Phase='schema',phaseStarted=started;
+  const phaseDurationsMs:Partial<Record<Phase,number>>={};
+  const nextPhase=(next:Phase)=>{phaseDurationsMs[phase]=Date.now()-phaseStarted;phase=next;phaseStarted=Date.now();};
+  const phaseTimings=()=>({...phaseDurationsMs,[phase]:Date.now()-phaseStarted});
   const remaining=()=>{const ms=deadline-Date.now();if(ms<=0)throw new OperationsError('OPERATIONS_DEADLINE_EXCEEDED');return ms;};
-  // Each SQL statement is bounded by the SAME total budget, including nested reconcile queries.
-  // set_config itself runs only on this dedicated client, never a runtime/API pool.
+  // The dedicated connection has a 5s per-statement ceiling and the SAME total budget.
+  // Reuse a known, tighter server timeout across controlled SQL to avoid an extra network
+  // round trip for every query. Helpers and transaction boundaries invalidate this cache.
   const client=new Proxy(original,{get(target,key){
     if(key!=='query'){const value=Reflect.get(target,key);return typeof value==='function'?value.bind(target):value;}
     return async(...args:unknown[])=>{
       const sql=typeof args[0]==='string'?args[0]:'';
       if(!/^\s*(ROLLBACK\b|SELECT pg_advisory_unlock\b)/i.test(sql)) {
-        await target.query("SELECT set_config('statement_timeout',$1,false)",[String(Math.max(1,remaining()))]);remaining();
+        const timeout=Math.max(1,Math.min(5000,remaining()));
+        if(statementTimeout===undefined || statementTimeout>timeout) {
+          await target.query("SELECT set_config('statement_timeout',$1,false)",[String(timeout)]);statementTimeout=timeout;
+        }
+        remaining();
       }
+      // Unknown query objects are never trusted to preserve session state. Invalidate
+      // before execution too, so errors cannot leave a stale value marked as known.
+      if(!sql || /^\s*(BEGIN|START|COMMIT|END|ROLLBACK|ABORT|SAVEPOINT|RELEASE|SET|RESET|DISCARD)\b/i.test(sql) ||
+        /\bstatement_timeout\b|\bset_config\s*\(/i.test(sql))statementTimeout=undefined;
       return (target.query as Function).apply(target,args);
     };
   }});
@@ -91,22 +105,22 @@ export async function runScheduledOperations(original:pg.Client,config:ScheduleC
   const timer=setTimeout(()=>{expired=true;void original.end().catch(()=>{});},config.deadlineMs);
   try {
     const schema=await supportedSchema(client,config.database,manifest);
-    await assertOperationsRole(client,config.role,schema.tables);
-    acquired=Boolean((await client.query('SELECT pg_try_advisory_lock($1) AS acquired',[scheduleLock])).rows[0].acquired);
+    nextPhase('role');await assertOperationsRole(client,config.role,schema.tables);
+    nextPhase('lock');acquired=Boolean((await client.query('SELECT pg_try_advisory_lock($1) AS acquired',[scheduleLock])).rows[0].acquired);
     if(!acquired){emit({event:'sune.operations.scheduled',observedAt,mode:'busy'});return {mode:'busy'};}
-    const status=await operationsStatus(client,config.database,{manifest,deadlineMs:remaining()});
-    const maintenance=await maintenanceRun(client,config.database,config.apply,config.batch,{manifest,deadlineMs:remaining()});
+    nextPhase('status');const status=await operationsStatus(client,config.database,{manifest,deadlineMs:remaining()});
+    nextPhase('retention');const maintenance=await maintenanceRun(client,config.database,config.apply,config.batch,{manifest,deadlineMs:remaining()});
     remaining();
     const mode=maintenance.mode==='busy'?'busy':config.apply?'apply':'observe';
     emit({event:'sune.operations.scheduled',observedAt:status.observedAt,mode,migrations:status.migrations,
-      durationMs:Date.now()-started,counts:aggregates(status.counts,countKeys),retention:{mode:maintenance.mode,due:aggregates(maintenance.due,tableKeys),
+      durationMs:Date.now()-started,phase:'complete',phaseDurationsMs:phaseTimings(),counts:aggregates(status.counts,countKeys),retention:{mode:maintenance.mode,due:aggregates(maintenance.due,tableKeys),
         deleted:aggregates(maintenance.deleted,tableKeys),reconciled:maintenance.reconciled}});
     // Stateless condition sample: "clear" is emitted on every healthy run. It is not a deduplicated recovery transition.
     emit(healthEvent(status.observedAt,status.status==='ok'?'ok':'degraded'));
     return {mode,status:status.status};
   }catch(error) {
     const code=expired || Date.now()>=deadline?'OPERATIONS_DEADLINE_EXCEEDED':scheduleFailure(error);
-    emit({event:'sune.operations.scheduled',observedAt,mode:'error',code,durationMs:Date.now()-started});
+    emit({event:'sune.operations.scheduled',observedAt,mode:'error',code,durationMs:Date.now()-started,phase,phaseDurationsMs:phaseTimings()});
     emit(healthEvent(observedAt,'error',code));throw new OperationsError(code);
   }finally {
     clearTimeout(timer);
