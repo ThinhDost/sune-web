@@ -42,7 +42,7 @@ before(async ()=>{
 after(async ()=>{ if(app) await app.close(); if(pool) await pool.end(); if(cluster) await cluster.stop(); });
 
 test('PostgreSQL migrations persist once and reject changed applied checksums',async()=>{
-  await migrate(pool); assert.equal((await pool.query('SELECT count(*)::int AS n FROM schema_migrations')).rows[0].n,7);
+  await migrate(pool); assert.equal((await pool.query('SELECT count(*)::int AS n FROM schema_migrations')).rows[0].n,8);
   const prior=(await pool.query("SELECT checksum FROM schema_migrations WHERE name='001_foundation.sql'")).rows[0].checksum;
   await pool.query("UPDATE schema_migrations SET checksum='changed' WHERE name='001_foundation.sql'"); await assert.rejects(migrate(pool),/Applied migration has changed/);
   await pool.query("UPDATE schema_migrations SET checksum=$1 WHERE name='001_foundation.sql'",[prior]);
@@ -56,7 +56,7 @@ test('Direct Neon migration can replay Sune migrations while preserving another 
   const client=await pool.connect();
   try {
     const result=await migrateNeon(client,'sune_test');
-    assert.equal(result.publicTableCount,28); assert.deepEqual(result.otherSchemasPreserved,['neon_auth']); assert.equal(result.fixturesSeeded,false);
+    assert.equal(result.publicTableCount,30); assert.deepEqual(result.otherSchemasPreserved,['neon_auth']); assert.equal(result.fixturesSeeded,false);
     assert.equal((await client.query('SELECT marker FROM neon_auth.existing_auth WHERE id=1')).rows[0].marker,'preserve-auth');
     assert.equal((await client.query('SELECT name FROM public.workspaces WHERE id=$1',[ids.workspaceA])).rows[0].name,priorName);
   } finally { client.release(); }
@@ -70,11 +70,11 @@ test('Direct Neon migration initializes only public in an empty application data
     await client.query('CREATE TABLE neon_auth.existing_auth(id integer PRIMARY KEY,marker text NOT NULL)');
     await client.query("INSERT INTO neon_auth.existing_auth VALUES(1,'preserve-auth')");
     const result=await migrateNeon(client,'sune_setup');
-    assert.equal(result.publicTableCount,28); assert.deepEqual(result.otherSchemasPreserved,['neon_auth']);
+    assert.equal(result.publicTableCount,30); assert.deepEqual(result.otherSchemasPreserved,['neon_auth']);
     assert.equal((await client.query('SELECT count(*)::int AS n FROM public.users')).rows[0].n,0);
     assert.equal((await client.query('SELECT count(*)::int AS n FROM public.workspaces')).rows[0].n,0);
     assert.equal((await client.query('SELECT marker FROM neon_auth.existing_auth WHERE id=1')).rows[0].marker,'preserve-auth');
-    assert.equal((await migrateNeon(client,'sune_setup')).publicTableCount,28);
+    assert.equal((await migrateNeon(client,'sune_setup')).publicTableCount,30);
   } finally { client.release(); await setupPool.end(); }
 });
 test('Direct Neon migration refuses unrelated public tables and wrong database without changing existing data',async()=>{
@@ -85,7 +85,7 @@ test('Direct Neon migration refuses unrelated public tables and wrong database w
     await assert.rejects(migrateNeon(client,'sune_test'),(error:unknown)=>error instanceof SetupError && error.code==='UNEXPECTED_PUBLIC_OBJECTS');
     await assert.rejects(migrateNeon(client,'wrong_database'),(error:unknown)=>error instanceof SetupError && error.code==='DATABASE_TARGET_MISMATCH');
     assert.equal((await client.query('SELECT marker FROM public.unrelated_setup_test WHERE id=1')).rows[0].marker,'keep-me');
-    assert.equal((await client.query('SELECT count(*)::int AS n FROM schema_migrations')).rows[0].n,7);
+    assert.equal((await client.query('SELECT count(*)::int AS n FROM schema_migrations')).rows[0].n,8);
   } finally { client.release(); await pool.query('DROP TABLE public.unrelated_setup_test'); }
 });
 test('Health, readiness, request IDs and no-store headers',async()=>{

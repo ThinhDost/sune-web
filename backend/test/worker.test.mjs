@@ -1,3 +1,4 @@
+import { acquireCapacity } from '../dist/src/capacity.js';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp,readFile,writeFile,access } from 'node:fs/promises';
@@ -379,4 +380,38 @@ test('Worker limits large bodies and OAuth bursts before database writes',async(
   const statuses=[];for(let i=0;i<11;i++)statuses.push((await fetchWorker('/auth/login',{headers:{'x-sune-client-ip':'rate-case'}})).status);
   assert.deepEqual(statuses,[...Array(10).fill(302),429]);
   assert.equal((await fetchWorker('/mcp/'+randomUUID())).status,401);
+});
+
+test('Global MCP tool admission holds its slot during modern and legacy SSE callbacks', {timeout:30000},async()=>{
+  for(const legacy of [false,true]) {
+    const f=await mcpFixture(),authorization=await authorizeClient(f),exchanged=await exchange(f,authorization);
+    assert.equal(exchanged.status,200);const tokens=await exchanged.json();
+    const held=await Promise.all(Array.from({length:3},()=>acquireCapacity(pool,{kind:'mcp',workspaceId:f.wid,instanceId:f.iid})));
+    const blocker=await pool.connect();let pending,response;
+    const call=()=>legacy?fetchWorker('/mcp/'+f.iid,{method:'POST',headers:{authorization:'Bearer '+tokens.access_token,'content-type':'application/json',accept:'application/json, text/event-stream','mcp-protocol-version':'2025-03-26'},
+      body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'get_server_status',arguments:{}}})}):rpc(f,tokens.access_token,'tools/call',{name:'get_server_status',arguments:{}});
+    const decode=async r=>{const text=await r.text();if(r.headers.get('content-type')?.startsWith('text/event-stream')){
+      const messages=[...text.matchAll(/^data:\s*(.+)$/gm)].map(m=>JSON.parse(m[1]));return messages.find(m=>m.id===1);
+    }return JSON.parse(text);};
+    try {
+      await blocker.query('BEGIN');await blocker.query('LOCK TABLE observations IN ACCESS EXCLUSIVE MODE');
+      pending=call();
+      const until=Date.now()+3000;let active=0;
+      while(Date.now()<until) {
+        active=(await pool.query("SELECT count(*)::int n FROM capacity_leases WHERE kind='mcp' AND scope_key=$1",['instance:'+f.iid])).rows[0].n;
+        if(active===4)break;await new Promise(done=>setTimeout(done,20));
+      }
+      assert.equal(active,4,'The delayed tool owns admission before reading observations');
+      const limited=await call(),body=await decode(limited);
+      assert.equal(limited.status,200);assert.equal(body.result.isError,true);
+      const error=JSON.parse(body.result.content[0].text).error;assert.equal(error.code,'CAPACITY_LIMITED');assert.ok(error.retryAfterSeconds>=1);
+      await blocker.query('ROLLBACK');response=await pending;
+      assert.equal(response.status,200);const completed=await decode(response);assert.notEqual(completed.result.isError,true);
+    } finally {
+      await blocker.query('ROLLBACK');blocker.release();
+      if(pending && !response){const abandoned=await pending.catch(()=>undefined);if(abandoned && !abandoned.bodyUsed)await abandoned.text().catch(()=>{});}
+      await Promise.all(held.map(lease=>lease.release()));
+    }
+    assert.equal((await pool.query("SELECT count(*)::int n FROM capacity_leases WHERE kind='mcp' AND scope_key=$1",['instance:'+f.iid])).rows[0].n,0);
+  }
 });

@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sune-operations",
+  "main": "src/operations-worker.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "build": {"command": "npm run build && node scripts/build-operations-manifest.mjs"},
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [],
+  "triggers": {"crons": ["*/5 * * * *"]},
+  "vars": {
+    "OPERATIONS_ENABLED": "false",
+    "OPERATIONS_DATABASE": "",
+    "OPERATIONS_ROLE": "sune_backup_reader",
+    "OPERATIONS_RETENTION_APPLY": "false",
+    "OPERATIONS_BATCH": "100",
+    "OPERATIONS_DEADLINE_MS": "20000"
+  },
+  "observability": {"enabled": true}
+}

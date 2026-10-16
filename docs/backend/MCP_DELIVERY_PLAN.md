@@ -92,6 +92,8 @@ Chỉ bật một số write tools được adapter hỗ trợ và đã kiểm t
 
 Hoàn thiện tenant/instance rate/concurrency limits, usage ledger, secret rotation, session/grant retention, monitoring đã lọc dữ liệu và diễn tập restore database. Chứng minh hai host độc lập không chia sẻ credential/scope. Global commercial quota không đồng nghĩa per-location IP rate limit hiện có.
 
+**Source 2026-10-15:** migration 008 thêm [hạn mức chung](CAPACITY_LIMITS.md) và [scheduler riêng](SCHEDULED_OPERATIONS.md). PostgreSQL/workerd đã kiểm chứng; chưa provision/deploy/bật lịch hay chuyển cảnh báo ra ngoài. Còn đo tải/nhiều host, archive/key ngoài máy và DR thật.
+
 Thanh toán/subscriptions/webhooks nằm ngoài phạm vi hiện tại. Nếu sau này người dùng quyết định thu phí, mới chốt gói/metering và kiểm thử billing signature/deduplication/reconciliation. Google login, automation, nhiều panel và plugin installer là mở rộng theo nhu cầu, không chặn private beta chỉ đọc.
 
 ## Đầu vào và cách thực hiện

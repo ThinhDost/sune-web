@@ -69,6 +69,9 @@ async function verifyRows(client:pg.Client,snapshot:Snapshot) {
   }
 }
 async function quarantine(client:pg.Client,tables:string[]) {
+  // Admission state is ephemeral; a restored archive must not revive old slots.
+  if(tables.includes('capacity_leases'))await client.query('DELETE FROM capacity_leases');
+  if(tables.includes('capacity_counters'))await client.query('DELETE FROM capacity_counters');
   await client.query('UPDATE sessions SET revoked_at=COALESCE(revoked_at,clock_timestamp())');await client.query('DELETE FROM oidc_flows');
   if(tables.includes('agent_grants'))await client.query("UPDATE agent_grants SET state='revoked',revision=revision+1 WHERE state='active'");
   if(tables.includes('connectors'))await client.query("UPDATE connectors SET state='revoked' WHERE state='active'");

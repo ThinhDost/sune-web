@@ -14,6 +14,7 @@ import { readConfig,type Config } from '../src/config.js';
 import { migrate,migrationManifest } from '../src/migrate.js';
 import { seedFixtures,fixtureIds as ids } from '../src/fixtures.js';
 import { hash } from '../src/security.js';
+import { acquireCapacity } from '../src/capacity.js';
 import { issueSession } from '../src/sessions.js';
 import { connectorIdentity } from '../src/connector.js';
 import { agentAccess,type AgentProps } from '../src/agent-access.js';
@@ -63,6 +64,8 @@ before(async()=>{
   }
   await client.query("INSERT INTO console_entries(workspace_id,server_id,id,sequence,type,text) OVERRIDING SYSTEM VALUE VALUES($1,$2,$3,9007199254740993,'INFO',$4)",[ids.workspaceA,ids.serverA,randomUUID(),marker]);
   await client.query("SELECT setval('console_entries_sequence_seq',9007199254740993,true)");
+  // An archived request may have been in flight: restore must not revive its slot.
+  await acquireCapacity(pool,{kind:'api',workspaceId:ids.workspaceA});
   snapshot=await captureSnapshot(client,database);
 },{timeout:120000});
 after(async()=>{client?.release();await pool?.end();await cluster?.stop();});
@@ -80,12 +83,15 @@ test('Full-schema restore verifies all rows, preserves bigint and quarantines cr
   const {name,db}=await target('full'),url=new URL(config.databaseUrl);url.pathname='/'+name;const restoredPool=createPool({...config,databaseUrl:url.href});
   try {
     const proof=await restoreSnapshot(db,decryptSnapshot(encryptSnapshot(snapshot,Buffer.alloc(32,7)),Buffer.alloc(32,7)),name);
-    assert.equal(proof.tables,28);assert.equal(proof.sourceDatabase,database);assert.equal(proof.capturedAt,snapshot.capturedAt);assert.equal(proof.sourceContentVerified,true);assert.equal(proof.quarantined,true);
+    assert.equal(proof.tables,30);assert.equal(proof.sourceDatabase,database);assert.equal(proof.capturedAt,snapshot.capturedAt);assert.equal(proof.sourceContentVerified,true);assert.equal(proof.quarantined,true);
     assert.equal((await db.query('SELECT max(sequence)::text AS value FROM console_entries')).rows[0].value,'9007199254740993');
     assert.equal((await db.query("SELECT nextval('console_entries_sequence_seq')::text AS value")).rows[0].value,'9007199254740994');
     assert.equal((await db.query('SELECT count(*)::int n FROM sessions WHERE revoked_at IS NULL')).rows[0].n,0);
     assert.equal((await db.query("SELECT count(*)::int n FROM agent_grants WHERE state='active'")).rows[0].n,0);
     assert.equal((await db.query('SELECT count(*)::int n FROM oidc_flows')).rows[0].n,0);
+    assert.equal((await db.query('SELECT count(*)::int n FROM capacity_leases')).rows[0].n,0);
+    assert.equal((await db.query('SELECT count(*)::int n FROM capacity_counters')).rows[0].n,0);
+    assert.equal((await client.query('SELECT count(*)::int n FROM capacity_leases')).rows[0].n,2,'Restoring does not release original in-flight source slots');
     await assert.rejects(agentAccess(restoredPool,config,ids.instanceA,props,'test-client'),/Authorize this MCP/);
     await assert.rejects(connectorIdentity(restoredPool,kid,machineSecret),/Enroll an authorized/);
     const states=(await db.query('SELECT id,state,result_code FROM operations')).rows;
@@ -122,7 +128,7 @@ test('Backup supports the published four-migration schema and refuses additional
   }finally{await a.db.end();}
 });
 test('Separate roles allow capture/maintenance while runtime and operators cannot approve, migrate or erase audit',async()=>{
-  await client.query('SET ROLE sune_backup_reader');try{assert.equal((await captureSnapshot(client,database)).tables.length,28);await assert.rejects(client.query("UPDATE users SET display_name='changed'"),/permission denied/);}finally{await client.query('RESET ROLE');}
+  await client.query('SET ROLE sune_backup_reader');try{assert.equal((await captureSnapshot(client,database)).tables.length,30);await assert.rejects(client.query("UPDATE users SET display_name='changed'"),/permission denied/);}finally{await client.query('RESET ROLE');}
   await client.query('SET ROLE sune_runtime');try{await assert.rejects(client.query('DELETE FROM sessions'),/permission denied/);await assert.rejects(client.query('DELETE FROM operation_events'),/permission denied/);}finally{await client.query('RESET ROLE');}
   await client.query('SET ROLE sune_maintenance');try{await assert.rejects(client.query('UPDATE operations SET approval_hash=payload_hash'),/permission denied/);await assert.rejects(client.query('INSERT INTO operation_outbox SELECT * FROM operation_outbox'),/permission denied/);await assert.rejects(client.query('DELETE FROM audit_events'),/permission denied/);await assert.rejects(client.query('CREATE TABLE operator_bad(id int)'),/permission denied/);}finally{await client.query('RESET ROLE');}
   await client.query('GRANT UPDATE ON audit_events TO sune_backup_reader');await assert.rejects(grantOperationsPrivileges(client,database),/SAFE_OPERATIONS_ROLE_REQUIRED/);await client.query('REVOKE UPDATE ON audit_events FROM sune_backup_reader');
@@ -163,7 +169,7 @@ test('Maintenance skips a concurrent run and locked workspace without waiting be
 });
 test('Operator status is aggregate-only, detects delayed/unavailable work and emits no source secrets/identities',async()=>{
   await client.query("UPDATE connector_reports SET received_at=clock_timestamp()-interval '1 minute' WHERE connector_id=$1",[kid]);
-  const value=await operationsStatus(client,database),text=JSON.stringify(value);assert.equal(value.status,'degraded');assert.equal(value.counts.staleConnectors,1);assert.equal(value.migrations,7);
+  const value=await operationsStatus(client,database),text=JSON.stringify(value);assert.equal(value.status,'degraded');assert.equal(value.counts.staleConnectors,1);assert.equal(value.migrations,8);
   for(const secret of [marker,rawSession,machineSecret,ids.ownerA,ids.workspaceA,kid,gid,config.databaseUrl])assert.equal(text.includes(secret),false);
   await assert.rejects(operationsStatus(client,'wrong_database'),/DATABASE_TARGET_MISMATCH/);await assert.rejects(maintenanceRun(client,database,true,1001),/MAINTENANCE_BATCH_INVALID/);
 });

@@ -58,6 +58,10 @@ function identityDTO(row:pg.QueryResultRow) {
 }
 const connectorJoin=`SELECT k.*,c.binding_version AS current_binding,c.state AS connection_state FROM connectors k
   JOIN connections c ON (c.workspace_id,c.id)=(k.workspace_id,k.connection_id)`;
+export async function connectorCapacityScope(pool:pg.Pool,id:string,credential:string) {
+  const row=(await pool.query(connectorJoin.replace('SELECT k.*,','SELECT clock_timestamp() AS validated_at,k.*,')+' WHERE k.id=$1 AND k.credential_hash=$2',[id,hash(credential)])).rows[0];
+  return {workspaceId:validBinding(row).workspace_id as string};
+}
 export async function connectorIdentity(pool:pg.Pool,id:string,credential:string) {
   const row=(await pool.query(connectorJoin.replace('SELECT k.*,','SELECT clock_timestamp() AS validated_at,k.*,')+' WHERE k.id=$1 AND k.credential_hash=$2',[id,hash(credential)])).rows[0];
   return identityDTO(validBinding(row));

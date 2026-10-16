@@ -1,3 +1,5 @@
+import { CapacityError } from './capacity.js';
+import { registerApiCapacity,registerMachineCapacity } from './capacity-hooks.js';
 import Fastify, { type FastifyRequest, type FastifyError, type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
@@ -63,7 +65,9 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
     // Route templates omit OAuth codes, cookies, request bodies and resource identifiers.
     app.log.info({ requestId: request.id, method: request.method, route: request.routeOptions.url ?? 'unknown', status: reply.statusCode },'request completed');
   });
+  registerMachineCapacity(app,pool,config);
   app.setErrorHandler((error, request, reply) => {
+    if(error instanceof CapacityError)reply.header('Retry-After',String(error.retryAfter));
     const known = error instanceof ApiError;
     const frameworkError = error as FastifyError;
     const status = known ? error.status : frameworkError.validation || frameworkError.statusCode === 400 ? 400 : [413,415,429].includes(frameworkError.statusCode ?? 0) ? frameworkError.statusCode! : 500;
@@ -89,6 +93,7 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
   await app.register(async api => {
     api.addHook('onRequest', async request => authenticate(pool,config,request));
     api.addHook('preValidation', async request => { if (!['GET','HEAD','OPTIONS'].includes(request.method)) csrf(config,request); });
+    registerApiCapacity(api,pool,config);
     const secured = { security: [{ session: [] }] };
     registerLifecycleRoutes(api,pool,config,options.hostVerifier ?? connectorVerifier(pool),options.mcpAvailable);
     registerConnectorAdmin(api,pool,config);

@@ -1,8 +1,16 @@
 # Backend implementation status
 
-Updated 2026-10-12. The implementation is in [`backend/`](../../backend/README.md). Cloudflare Workers + PostgreSQL production is implemented; see [deployment instructions](PRODUCTION_DEPLOYMENT.md). Node/Fastify remains the local runtime; Workers executes the same route definitions through a Fetch adapter. Architecture/blueprint documents include features still unimplemented.
+Updated 2026-10-16. The implementation is in [`backend/`](../../backend/README.md). Cloudflare Workers + PostgreSQL production is implemented; see [deployment instructions](PRODUCTION_DEPLOYMENT.md). Node/Fastify remains the local runtime; Workers executes the same route definitions through a Fetch adapter. Architecture/blueprint documents include features still unimplemented.
 
 The published [live workspace](LIVE_WORKSPACE.md) uses session/scoped API for setup, server reads, MCP instances and grant/connection revocation, while `?demo=1` preserves the sample experience. Browser mock flow and 56 responsive cases pass. A standalone Node connector artifact passed its own real Minecraft/workerd/MCP test and production HTTPS enrollment/report. The user confirmed a ready instance, real Antigravity consent/status/player reads, denial after grant revocation and matching fresh dashboard data. The main one-host read-only flow passed; see [acceptance limits](READONLY_ACCEPTANCE.md). No billing or administrative command execution was added.
+
+## Capacity and scheduled operations — source, not deployed
+
+Source updated 2026-10-15 adds migration 008 and [shared admission](CAPACITY_LIMITS.md): PostgreSQL rate counters and expiring concurrency leases for API, actual MCP tool callbacks and regular connector traffic. Authenticated scopes prevent charging foreign tenants; transactions/row locks coordinate Worker isolates. The admission transaction finishes before domain work. Recovery/revocation paths retain security checks without ordinary tenant budgets; edge limits remain. Legacy SSE holds its slot through the actual tool callback.
+
+The [isolated operations Worker](SCHEDULED_OPERATIONS.md) has a five-minute Cron definition, default-disabled/observe configuration, separate direct-Neon TLS credentials, effective privilege/ownership checks, non-overlap locks, bounded retention and a total deadline. It reuses status/retention with a build-time manifest. Events are aggregate status and stateless health samples, not delivered/deduplicated external notifications.
+
+Source now has **30 tables/eight migrations**. Backup includes admission tables and restore quarantine clears their ephemeral state. Production remains the last recorded read-only migrations 001–004; this milestone performs no cloud rollout, scheduled invocation, production deletion or external delivery. Separate operator provisioning, off-machine archive/key custody, real rollout/client validation and independent hosts/load remain required. Current verification: **136/136 Node/PostgreSQL tests**, **14 passing main workerd cases including Chrome consent and delayed modern/legacy MCP callbacks** (one real-Minecraft case skipped), plus **3/3 isolated scheduled workerd cases**. Final restore hardening additionally seeds nonempty admission records and verifies they are quarantined while source requests remain untouched. Earlier sections below record historical milestone evidence.
 
 ## Operations foundation — source, not deployed
 

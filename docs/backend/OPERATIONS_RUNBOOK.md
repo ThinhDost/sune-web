@@ -1,5 +1,7 @@
 # Operations foundation — 2026-10-12
 
+Source update 2026-10-15: [capacity](CAPACITY_LIMITS.md) adds 008 and [an isolated scheduler](SCHEDULED_OPERATIONS.md) reuses these operations with a bundled manifest. Current source has 30 tables/eight migrations; scheduler is disabled/observe and unprovisioned. The original 007 milestone/evidence follow.
+
 Source only; migration `007_maintenance_indexes.sql`. Production remains migrations 001–004. Rotation 005, approved operations 006 and maintenance indexes 007 have not been rolled out. No scheduled job, paid service, production backup or retention deletion is activated by this change.
 
 ## Components and boundaries
@@ -90,6 +92,6 @@ Status reports active/stale/expired connectors, blocked bindings, delayed approv
 
 Verification: 102/102 Node/PostgreSQL tests passed, including 10 new operator cases; 13 compiled workerd cases passed, with the separately verified real-Minecraft case skipped because this change adds no host command behavior. A final focused run passed all 10 operator cases after hardening path/write-profile guards. Cases exercise authenticated encryption, all-table restore, precision, recovery quarantine and source isolation, legacy four-migration restore, actual schema drift/nonempty-target refusal, SQL privilege boundaries, bounded cleanup/replay-window retention, concurrent locks, aggregate redaction, actual saved-file CLI rehearsal and concurrent repeatable-read capture. Only synthetic data and owned PostgreSQL clusters are used; no production retention/capture/restore/deploy is claimed.
 
-Before rollout: take and rehearse a real current production snapshot with a matching PostgreSQL major; arrange separate encrypted off-machine storage/key custody; apply 005–007 and runtime/operator grants deliberately; deploy compatible Worker/Pages/connector; verify actual Antigravity write consent/approval, rotation and revoke with the user. Then test two independent hosts, load/global limits and a real disaster-recovery cutover. No paid tier or billing is requested.
+Before rollout: take and rehearse a real current production snapshot with a matching PostgreSQL major; arrange separate encrypted off-machine storage/key custody; apply 005–008 and runtime/operator grants deliberately; deploy compatible Worker/Pages/connector; verify actual Antigravity write consent/approval, rotation and revoke with the user. Then test two independent hosts, load/global limits and a real disaster-recovery cutover. No paid tier or billing is requested.
 
 References: [Node crypto authenticated encryption](https://nodejs.org/docs/latest-v24.x/api/crypto.html#class-decipheriv), [PostgreSQL repeatable-read isolation](https://www.postgresql.org/docs/18/transaction-iso.html), [sequence semantics](https://www.postgresql.org/docs/18/functions-sequence.html).

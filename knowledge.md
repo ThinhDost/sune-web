@@ -509,3 +509,68 @@ flowchart LR
 **Role và monitoring:** backup-reader/maintenance tách khỏi API runtime; role vận hành là global và đáng tin, không phải quyền tenant của khách hàng. Nó có thể đọc dữ liệu nhạy cảm, và DELETE privilege SQL không tự biết row nào đã hết hạn: chương trình áp điều kiện, người vận hành phải bảo vệ account. Maintenance không được cấp quyền phê duyệt/sửa payload/grant scope/tạo job hay xóa audit. Status chỉ xuất số liệu tổng hợp về connector cũ/hết hạn/binding sai, approval chậm, execution quá hạn và unknown gần đây; không in UUID tenant/user, token, URL, payload hay raw RCON. `healthz` chỉ chứng minh API sống, `readyz` là DB check tối thiểu; không chứng minh host hoặc backup phục hồi được. Chưa gửi cảnh báo qua email/Discord và chưa cài collector/scheduler.
 
 **Bằng chứng:** 102/102 bài Node/PostgreSQL đạt, gồm 10 bài mới. Có diễn tập CLI từ archive đã lưu, phục hồi toàn bộ 28 bảng/7 migrations và schema 23 bảng/4 migrations, kiểm tra `bigint`, schema drift, target có dữ liệu, mã hóa bị sửa, role boundaries, dry-run/batch/replay-window, lock đồng thời và output không chứa dữ liệu nhạy cảm. Đã xử lý cách biểu diễn IP PostgreSQL và trường hợp hook `beforeExit` của helper native có thể kết thúc CLI trước promise cleanup: giữ lifecycle CLI sống tới khi dừng cluster. Không dùng credential production/PikaMC; không deploy hoặc xóa dữ liệu production. [Runbook](docs/backend/OPERATIONS_RUNBOOK.md) ghi phạm vi, lệnh và gate trước rollout.
+
+
+## 23. Hạn mức dùng chung giữa các Worker — 2026-10-15
+
+**Vấn đề:** Cloudflare chạy nhiều Worker ở nhiều nơi. Biến đếm trong RAM chỉ thấy lưu lượng của một bản; giới hạn theo IP cũng không biểu thị tổng công việc của workspace. Sune cần quản lý tần suất và số việc đang chạy bằng trạng thái dùng chung. Đây là hạn mức kỹ thuật private beta, không phải thu phí.
+
+**Stack và lý do chọn:** giữ TypeScript/Node 24, Workers và PostgreSQL; migration 008 thêm `capacity_counters` và `capacity_leases`. Transaction, khóa hàng và đồng hồ database giúp mọi Worker thống nhất việc nhận việc, chưa cần Redis/Durable Objects. Đổi lại, mỗi yêu cầu có thêm truy vấn và hàng khóa chung cho mỗi loại lưu lượng là điểm tranh chấp; phải đo tải/độ trễ thực tế trước khi mở rộng. Đây chưa là bộ lập lịch công bằng giữa mọi khách hàng.
+
+```mermaid
+flowchart LR
+  Client[Web / tool MCP / connector] --> Auth[Kiểm tra session, grant hoặc machine credential]
+  Auth --> Scope[Lấy workspace/instance từ dữ liệu đã xác thực]
+  Scope --> Admission[Transaction nhận việc]
+  Admission --> Counters[(Counter và lease PostgreSQL)]
+  Counters -->|Được nhận| Work[Chạy handler hoặc callback tool]
+  Counters -->|Đạt giới hạn| Retry[Lỗi và thời gian nên chờ]
+  Work --> Release[Giải phóng lease]
+```
+
+**Dataflow:** khóa hàng theo thứ tự global → workspace → instance; đọc thời gian database sau khi lấy khóa; kiểm tra mọi hạn mức rồi ghi nhận trong cùng transaction. Bị từ chối ở một phạm vi thì không tiêu hạn mức ở phạm vi khác. Transaction trả kết nối trước khi chạy nghiệp vụ, không giữ khóa suốt tác vụ. Tách ngân sách API, thực thi tool MCP và báo cáo/poll connector để các luồng không tiêu lẫn nhau; MCP có thêm phạm vi instance. Xem các giá trị cố định trong [CAPACITY_LIMITS.md](docs/backend/CAPACITY_LIMITS.md).
+
+**Bảo mật:** UUID trong URL không chứng minh quyền sở hữu. Backend xác minh membership/grant/credential trước khi tính vào workspace; UUID người khác không được tiêu hạn mức của họ. Không tin đồng hồ client. Runtime chỉ sửa các cột đếm cần thiết, không đổi tenant/instance của counter. Thiếu migration hoặc không kiểm tra được hạn mức thì trả lỗi, không bỏ qua lớp bảo vệ. API không có workspace vẫn chịu ngân sách chung; chưa có hạn mức riêng theo người dùng/chống mọi kiểu lạm dụng tạo workspace.
+
+Web nhận HTTP 429 và `Retry-After`; lỗi kiểm tra hệ thống trả 503. MCP tool trả `isError`, mã lỗi và `retryAfterSeconds` theo giao thức SDK, không giả định mọi lỗi tool đều là HTTP 429. Metadata như initialize/tools/list/ping, discovery và OAuth tiếp tục chịu giới hạn edge, không tính vào ngân sách thực thi tool. Hạn mức không thay thế xác thực hay kiểm tra quyền chạy lệnh.
+
+**Giữ đường phục hồi:** quota thường không khóa revoke/reject/cancel/logout. Connector giữ đường identity, rotation, start permit và receipt kết quả, vẫn chịu edge limit và kiểm tra credential/binding/quyền cũ. Retry rotation có thể dùng credential trước đó thông qua receipt hợp lệ; một outer hook chỉ chấp nhận credential hiện tại sẽ vô tình phá phục hồi khi mất phản hồi.
+
+**Lease:** bản ghi “đang giữ chỗ”, không phải quyền chạy lệnh Minecraft. Xong thì xóa; release lặp không xóa slot của request khác, cũng không hoàn lại lượt rate đã dùng. Lease hết hạn sau 120 giây để phục hồi khi Worker chết. Tiến trình treo lâu hơn TTL rồi chạy tiếp có thể làm số việc thực vượt lease còn hiệu lực; không hứa concurrency tuyệt đối khi tiến trình treo vô hạn. Cửa sổ rate 60 giây có thể tạo burst ở biên.
+
+**SSE:** SDK có thể trả Response trước khi callback tool hoàn tất. Lease được giữ bên trong callback và giải phóng ở finally của callback, không giải phóng chỉ vì handler.fetch đã trả về. Kiểm thử workerd chủ động khóa truy vấn observation để chứng minh callback chậm vẫn giữ slot ở giao thức mới và SSE cũ.
+
+Snapshot bao gồm cả hai bảng mới, nhưng restore quarantine xóa counter/lease cũ để không hồi sinh trạng thái đang chạy. Retention xóa lease hết hạn quá một phút; counter chỉ giữ một hàng cho mỗi phạm vi tài nguyên đã xác thực, không tạo hàng cho từng request.
+
+## 24. Worker vận hành riêng và lịch bảo trì — 2026-10-15
+
+**Vấn đề và stack:** công cụ retention/status thủ công chỉ chạy khi người vận hành nhớ. Worker riêng `sune-operations` dùng Cloudflare Cron định nghĩa mỗi 5 phút. Cấu hình mặc định tắt; bật lên mặc định observe, chưa xóa dữ liệu. Chưa deploy hay kích hoạt lịch Cloudflare.
+
+```mermaid
+flowchart LR
+  Cron[Cloudflare Cron] --> Ops[Worker vận hành riêng]
+  Manifest[Manifest migration đóng gói] --> Ops
+  Secret[Credential operator riêng] --> Ops
+  Ops -->|TLS xác minh / kết nối trực tiếp| Neon[(Neon PostgreSQL)]
+  Neon --> Guard[Đúng database, schema, checksum và quyền]
+  Guard --> Lock[Khóa chống chạy chồng]
+  Lock --> Status[Số liệu tổng hợp]
+  Status --> Retention[Quan sát hoặc dọn theo batch]
+  Retention --> Events[Status / health active hoặc clear]
+```
+
+**Vì sao kết nối khác API:** API tiếp tục dùng Hyperdrive. Scheduler dùng Neon trực tiếp vì khóa session cần cùng một phiên database. Tài liệu [Hyperdrive](https://developers.cloudflare.com/hyperdrive/reference/supported-databases-and-features/) liệt kê advisory locks không hỗ trợ; không giữ khóa session qua pool của Hyperdrive. Lịch chạy dùng [Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/). Không cần máy riêng hay Docker chỉ để chạy scheduler này.
+
+**Tách quyền:** credential operator không dùng lại credential API. Observe dùng profile `sune_backup_reader`; dọn cần `sune_maintenance`. Có thể tạo LOGIN riêng thuộc group NOLOGIN phù hợp. Kiểm tra quyền thực tế, quyền kế thừa và PUBLIC, không chỉ so tên role. API/Agent không có endpoint chạy backup, restore hay maintenance.
+
+Một kiến thức PostgreSQL quan trọng: chủ bảng vẫn có thể ALTER/DROP hoặc tự cấp quyền dù đã tự REVOKE UPDATE/DELETE. Vì vậy operator không được sở hữu database, schema, bảng/sequence ứng dụng; cũng từ chối superuser, CREATE DATABASE/ROLE, BYPASSRLS, REPLICATION và membership vượt profile. Test dựng tình huống tự REVOKE chứng minh chỉ kiểm tra ACL là chưa đủ.
+
+**Dataflow có giới hạn:** xác nhận database, migration/checksum và schema; manifest đóng gói giúp Worker không đọc SQL từ filesystem khi chạy và không áp migration. Khóa trực tiếp chống scheduler chạy chồng; khóa bảo trì ngăn xung đột với CLI. Cả lượt có deadline, mỗi truy vấn dùng thời gian còn lại và kết nối riêng bị đóng khi quá hạn. Bị khóa phải báo busy, không báo đã dọn xong.
+
+Observe không xóa. Explicit apply mới dọn dữ liệu đủ điều kiện theo batch: mặc định 100, tối đa 200 mỗi bảng; reconcile operation có giới hạn riêng. Không xóa audit/phê duyệt hoặc tự chạy lại lệnh có kết quả unknown. Backup database không đồng nghĩa backup world Minecraft.
+
+**Quan sát an toàn:** xuất aggregate status và health active/clear; không log tenant/user ID, token, URL database, nội dung lệnh hay lỗi driver thô. Clear là mẫu healthy của từng lượt, chưa phải sự kiện recovered có lưu trạng thái/dedup. Chưa gửi Discord/email, chưa chọn người nhận hoặc nơi lưu archive/key ngoài máy. Có log event không có nghĩa ai đó đã nhận cảnh báo.
+
+**Giới hạn kiểm chứng:** PostgreSQL riêng kiểm tra race/isolation/recovery/role/scheduler; workerd kiểm tra bundle và OAuth/MCP. Chưa xác nhận TLS scheduler tới Neon production, lịch cloud thật, hai host độc lập/tải dài hoặc DR production. Source hiện 30 bảng/8 migrations; hồ sơ production vẫn 001–004 tới khi rollout riêng. Xem [SCHEDULED_OPERATIONS.md](docs/backend/SCHEDULED_OPERATIONS.md).
+
+**Chốt kiểm chứng 2026-10-16:** 136/136 bài Node/PostgreSQL, 14 bài main workerd có Chrome consent và callback SSE chậm, 3/3 bài scheduled workerd. Một bài Minecraft thật được skip vì đợt này không đổi RCON/connector artifact. Kiểm tra phục hồi bổ sung lease/counter có dữ liệu: bản phục hồi phải rỗng trạng thái admission, trong khi slot ở database nguồn không bị xóa. Chưa deploy hoặc bật lịch thật.

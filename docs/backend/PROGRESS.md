@@ -1,22 +1,25 @@
-# Tiến độ Sune — 2026-10-12
+# Tiến độ Sune — 2026-10-16
 
-**Trước phần vận hành đợt này: khoảng 75% / 100%. Sau phần vận hành đã kiểm chứng: khoảng 85% / 100%.** Đây là ước lượng có trọng số theo mốc cho **private beta**, không phải phần trăm số dòng code, độ bao phủ test hay cam kết production sẵn sàng. Trạng thái chi tiết ở [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+**Trước đợt này: khoảng 85% / 100%. Sau nền hạn mức và scheduler đã kiểm chứng: khoảng 88% / 100%.** Ước lượng có trọng số cho **private beta**, không phải phần trăm code, test coverage hay cam kết production sẵn sàng. Xem [trạng thái triển khai](IMPLEMENTATION_STATUS.md).
 
-Phạm vi: admin đăng nhập, kết nối host có quyền chạy connector, cấp MCP cho Agent đọc và đề nghị broadcast/lưu world, tự duyệt từng yêu cầu, xem kết quả và thu hồi quyền. Billing, Google OAuth, lifecycle/moderation, automation, adapter PikaMC và hỗ trợ mọi loại panel không thuộc mẫu số 100% này.
+Phạm vi: admin đăng nhập, kết nối host có quyền chạy connector, cấp MCP cho Agent đọc và đề nghị broadcast/lưu world, tự duyệt từng yêu cầu, xem kết quả và thu hồi quyền. Billing, Google OAuth, lifecycle/moderation, automation lệnh Minecraft, adapter PikaMC và mọi loại panel không thuộc mẫu số 100%.
 
 | Nhóm | Trọng số | Trạng thái |
 | --- | ---: | --- |
 | Frontend, Discord, phiên và workspace | 15 | Đã deploy/kiểm chứng luồng chính |
 | MCP OAuth, cô lập workspace/instance, thu hồi | 15 | Chỉ đọc đã deploy, Antigravity thật xác nhận |
-| Connector, Minecraft observations, dashboard | 20 | Một host đã kiểm chứng production; nhiều host còn cần thử |
+| Connector, observations, dashboard | 20 | Một host production đã kiểm chứng; nhiều host còn cần thử |
 | Rotation, retry và phục hồi connector | 10 | Source/kiểm thử đạt; chưa rollout |
-| Typed writes và human approval | 15 | Source/kiểm thử Minecraft thật đạt; chưa rollout/consent quyền ghi CLI thật |
-| Công cụ backup/restore, retention và aggregate status | 10 | Source/diễn tập database riêng đạt; chưa áp dụng production |
+| Typed writes và human approval | 15 | Source/Minecraft thật đạt; chưa rollout/write consent CLI thật |
+| Backup/restore, retention và aggregate status | 10 | Source/diễn tập database riêng đạt; chưa áp dụng production |
+| Hạn mức dùng chung và nền scheduler/status an toàn | 3 | Source/PostgreSQL/workerd đạt; scheduler mặc định tắt, chưa chạy cloud |
 | Rollout các phần mới và xác nhận client thật | 7 | Chưa hoàn tất |
-| Nhiều host/tải, hạn mức toàn hệ thống, lịch vận hành/cảnh báo, DR thật và custody backup/key | 8 | Còn cần hoàn thiện/kiểm chứng |
+| Nhiều host/tải, cảnh báo tới người nhận, DR thật và custody backup/key | 5 | Còn cần hoàn thiện/kiểm chứng |
 
-Tổng source đã hoàn thành theo các nhóm trên là 85 điểm. Những nhóm đã deploy mới chỉ bao phủ luồng một host/chỉ đọc; **85% không có nghĩa production đã bật 85% tính năng**. Production hiện vẫn migrations 001–004, Worker/Pages bản chỉ đọc. Source có 005–007; commit/push không tự publish hoặc áp dụng migration.
+Tổng source đã đạt 88 điểm. Ba điểm mới thuộc nhóm vận hành/tải 8 điểm trước đây; năm điểm còn lại chưa hoàn thành. **88% không có nghĩa production đã bật 88% tính năng.** Hồ sơ production gần nhất vẫn 001–004, Worker/Pages chỉ đọc. Source có 005–008; commit/push không tự publish hay áp migration.
 
-Bằng chứng nguồn mới: 102 bài Node/PostgreSQL đạt, gồm 10 bài vận hành; diễn tập từ file archive mã hóa đã lưu và phục hồi cả 28 bảng/7 migrations, cùng schema production cũ 23 bảng/4 migrations. Mốc write trước đó đã kiểm chứng cả hai typed commands trên Minecraft thật; không lấy diễn tập database làm bằng chứng host/network production. Các kết quả Worker được ghi ở implementation status/runbook.
+Mới thêm admission giữa Worker, kiểm thử callback MCP chậm/SSE, bảo vệ revoke/rotation/receipt khi hết quota và scheduler quan sát/dọn có kiểm soát. Chưa provision credential, bật lịch cloud hoặc gửi cảnh báo. Backup/restore trên database riêng hỗ trợ source 30 bảng/8 migrations và schema cũ 23 bảng/4 migrations. Xem [hạn mức](CAPACITY_LIMITS.md), [scheduler](SCHEDULED_OPERATIONS.md) và [runbook](OPERATIONS_RUNBOOK.md) cho phạm vi bằng chứng.
 
-Ước lượng có thể đổi khi phát hiện giới hạn hoặc mở rộng phạm vi. Không lấy “còn 15%” để suy ra số ngày: rollout, nhiều host, tải và phục hồi thật có thể chiếm nhiều thời gian hơn việc thêm code.
+Ước lượng có thể thay đổi. “Còn 12%” không biểu thị số ngày: rollout, nhiều host, tải và phục hồi thật có thể tốn nhiều thời gian hơn thêm code.
+
+Bằng chứng chốt đợt 15–16/10: 136/136 Node/PostgreSQL, 14 main workerd có Chrome consent/SSE (một ca Minecraft thật skip), 3/3 scheduled workerd; bổ sung kiểm tra restore với lease/counter đã có dữ liệu. Không áp migration hoặc publish production.

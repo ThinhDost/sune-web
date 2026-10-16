@@ -6,7 +6,8 @@ import { hash } from '../src/security.js';
 export class OperationsError extends Error {
   constructor(readonly code:string) { super(code); }
 }
-export async function supportedSchema(client:pg.Client, expectedDatabase:string) {
+export type OperationsManifest = Awaited<ReturnType<typeof migrationManifest>>;
+export async function supportedSchema(client:pg.Client, expectedDatabase:string, bundledManifest?:OperationsManifest) {
   const value=await inventory(client);
   if(!expectedDatabase || value.database!==expectedDatabase)throw new OperationsError('DATABASE_TARGET_MISMATCH');
   if(value.publicRoutines || value.publicTypes || value.relations.some(r=>r.schema!=='public'))throw new OperationsError('UNSUPPORTED_APPLICATION_SCHEMA');
@@ -14,7 +15,7 @@ export async function supportedSchema(client:pg.Client, expectedDatabase:string)
     WHERE n.nspname='public' AND c.relkind='r' AND (c.relrowsecurity OR c.relforcerowsecurity
       OR EXISTS(SELECT 1 FROM pg_trigger t WHERE t.tgrelid=c.oid AND NOT t.tgisinternal)) LIMIT 1`)).rowCount;
   if(extraBehavior)throw new OperationsError('UNSUPPORTED_APPLICATION_SCHEMA');
-  const manifest=await migrationManifest();
+  const manifest=bundledManifest ?? await migrationManifest();
   const history=(await client.query<{name:string;checksum:string}>('SELECT name,checksum FROM public.schema_migrations ORDER BY name')).rows;
   try{validateMigrationPrefix(history,manifest);}catch{throw new OperationsError('UNSUPPORTED_MIGRATION_HISTORY');}
   if(!history.length)throw new OperationsError('UNSUPPORTED_MIGRATION_HISTORY');

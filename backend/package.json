@@ -24,7 +24,10 @@
     "connector:build": "node scripts/build-connector.mjs",
     "minecraft:test": "npm run worker:build && node scripts/Test-Minecraft-Connector.mjs",
     "frontend:operations:test": "node --test test/live-operations-ui.test.mjs",
-    "ops": "node dist/scripts/operations-cli.js"
+    "ops": "node dist/scripts/operations-cli.js",
+    "operations:manifest": "npm run build && node scripts/build-operations-manifest.mjs",
+    "operations:worker:build": "wrangler deploy --config wrangler.operations.jsonc --dry-run --outdir .local/operations-worker-bundle",
+    "operations:worker:test": "npm run operations:worker:build && node --test test/operations-worker.test.mjs"
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "1.2.3",

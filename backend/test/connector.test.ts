@@ -106,7 +106,7 @@ test('Rotation upgrades existing identities without losing their credential, seq
     await db.query("INSERT INTO connectors(workspace_id,connection_id,id,deployment_id,binding_version,credential_hash,state,sequence) VALUES($1,$2,$3,$4,1,$5,'active',42)",[wid,cid,kid,deployment,hash(credential)]);
     const before=(await db.query('SELECT * FROM connectors WHERE id=$1',[kid])).rows[0];await migrate(db);
     const after=(await db.query('SELECT * FROM connectors WHERE id=$1',[kid])).rows[0];assert.equal(after.credential_generation,1);assert.equal(after.credential_rotated_at,null);
-    for(const key of Object.keys(before))assert.deepEqual(after[key],before[key]);assert.equal((await db.query('SELECT count(*)::int n FROM schema_migrations')).rows[0].n,7);
+    for(const key of Object.keys(before))assert.deepEqual(after[key],before[key]);assert.equal((await db.query('SELECT count(*)::int n FROM schema_migrations')).rows[0].n,8);
   }finally{await db.end();}
 });
 

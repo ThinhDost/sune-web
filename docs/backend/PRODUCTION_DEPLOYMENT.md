@@ -265,3 +265,14 @@ secret upload or deployment was performed. The public artifact/version above
 remains unchanged. Before rollout, capture and rehearse an authorized current
 snapshot with a matching PostgreSQL major and establish off-machine archive/key
 custody; then explicitly apply 005–007/grants and publish compatible releases.
+
+
+## Capacity and isolated scheduled operations candidate — 2026-10-15
+
+Source only: migration 008 adds two admission tables (30 public tables/eight migrations). Runtime grants and authenticated API/connector/actual MCP callback gates are integrated. Existing 001–004 production is unchanged; 005–008 require deliberate compatible rollout. [Capacity contract](CAPACITY_LIMITS.md).
+
+A separate operations Worker has scheduled-only entry, disabled/observe defaults, a bundled manifest and a dedicated direct-Neon TLS operator secret. It never uses runtime API credentials/Hyperdrive, migrates schemas or exposes restore. Session locks prevent scheduler overlap; cleanup is bounded and explicit, health output aggregate. [Configuration and limitations](SCHEDULED_OPERATIONS.md).
+
+Before release: capture/rehearse a current production snapshot, arrange separate archive/key custody, provision restricted operator LOGIN/group roles, apply 005–008/runtime grants, then publish matching API/Pages/connector. Configure/test the operations Worker separately in observe before considering apply. Actual scheduled Neon TLS, external alert delivery, Antigravity write consent and multi-host/load/DR remain unverified. No production deletion, paid service or billing is enabled.
+
+Candidate validation completed 2026-10-16: 136 Node/PostgreSQL tests passed; 14 main workerd cases including native Chrome consent passed, with one real-Minecraft case skipped; isolated scheduled Worker dry-run and 3 workerd cases passed. The final focused restore check verifies nonempty admission state is cleared only in the restored target. Frontend and its pre-existing playlist modification are unchanged.

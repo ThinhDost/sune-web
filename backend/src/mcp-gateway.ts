@@ -1,3 +1,5 @@
+import { acquireCapacity,CapacityError,type CapacityLease } from './capacity.js';
+import { releaseCapacity } from './capacity-hooks.js';
 import type pg from 'pg';
 import { McpServer, createMcpHandler } from '@modelcontextprotocol/server';
 import { CfWorkerJsonSchemaValidator } from '@modelcontextprotocol/server/validators/cf-worker';
@@ -28,10 +30,13 @@ export async function mcpGateway(request:Request,pool:pg.Pool,config:Config,inst
         inputSchema:tool.name==='read_console_logs'?z.strictObject({limit:z.number().int().min(1).max(100)}):operationRead?z.strictObject({operationId:z.uuid()}):
           tool.name==='save_world'?z.strictObject({requestId:z.uuid()}):tool.name==='send_message'?z.strictObject({requestId:z.uuid(),message:z.string().min(1).max(300),target:z.strictObject({kind:z.literal('broadcast')})}):z.strictObject({}),
         annotations:{readOnlyHint:tool.readOnly,destructiveHint:false,openWorldHint:false}},async(args)=>{
+        let lease:CapacityLease|undefined;
         try {
           // Recheck grant/membership/binding/policy even after tools/list was cached by a client.
           const live=await agentAccess(pool,config,instanceId,props,clientId);
           if(!operationRead && (!live.capabilities.includes(tool.name) || live.rules[tool.group]!== (write?'approval':'allow'))) throw new ApiError(403,'POLICY_BLOCKED','This tool is no longer permitted');
+          // Hold admission through the tool callback, including legacy SSE transport.
+          lease=await acquireCapacity(pool,{kind:'mcp',workspaceId:live.workspace_id,instanceId});
           let value:unknown;
           if(write) {
             const input=args as unknown as {requestId:string;message?:string;target?:{kind:'broadcast'}};
@@ -47,7 +52,7 @@ export async function mcpGateway(request:Request,pool:pg.Pool,config:Config,inst
             value={serverId:live.id,items:rows.map(row=>({id:row.id,sequence:row.sequence,occurredAt:row.occurred_at.toISOString(),type:row.type,text:row.text}))};
           }
           return {content:[{type:'text' as const,text:JSON.stringify(value)}]};
-        }catch(error){return {isError:true,content:[{type:'text' as const,text:JSON.stringify({error:{code:error instanceof ApiError?error.code:'READ_FAILED',message:error instanceof ApiError?error.message:'The read could not be completed'}})}]};}
+        }catch(error){return {isError:true,content:[{type:'text' as const,text:JSON.stringify({error:{code:error instanceof ApiError?error.code:'READ_FAILED',message:error instanceof ApiError?error.message:'The read could not be completed',...(error instanceof CapacityError?{retryable:true,retryAfterSeconds:error.retryAfter}:{})}})}]};}finally{await releaseCapacity(lease);}
       });
     }
     return server;

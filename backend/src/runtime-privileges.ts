@@ -30,4 +30,8 @@ export async function grantRuntimePrivileges(client:pg.Client) {
   await client.query('GRANT SELECT,INSERT ON operations,operation_outbox,operation_events TO sune_runtime');
   await client.query('GRANT UPDATE(state,revision,approver_id,approval_hash,approved_at,result_code,finished_at) ON operations TO sune_runtime');
   await client.query('GRANT UPDATE(state,execution_id,started_at,deadline,finished_at,result_code) ON operation_outbox TO sune_runtime');
+  // Admission state is shared; runtime cannot delete counters or change scope IDs.
+  await client.query('GRANT SELECT,INSERT ON capacity_counters TO sune_runtime');
+  await client.query('GRANT UPDATE(window_start,used) ON capacity_counters TO sune_runtime');
+  await client.query('GRANT SELECT,INSERT,DELETE ON capacity_leases TO sune_runtime');
 }

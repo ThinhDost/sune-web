@@ -31,3 +31,7 @@ Source mới còn có [approved operations](APPROVED_OPERATIONS.md), migration 0
 - [Frontend SaaS review](FRONTEND_SAAS_REVIEW.md): khảo sát mã nguồn ngày 2026-10-08, phần đã cập nhật và điểm tích hợp backend.
 
 Khảo sát ngày 2026-10-05 giữ nguyên frontend. Đợt ngày 2026-10-08 cập nhật frontend theo mô hình SaaS, gồm màn hình MCP Servers và hai cách kết nối host; toàn bộ dữ liệu vẫn mô phỏng. Playlist chưa commit của người dùng được giữ nguyên và loại khỏi commit. Hợp đồng mô tả hành vi tương lai; những URL ví dụ chưa hoạt động. SaaS blueprint cập nhật topology Cloudflare Pages hiện có và mở rộng hợp đồng v1; mỗi phần triển khai được tác nhân chính kiểm chứng, commit và push riêng.
+
+## Source cập nhật 2026-10-15
+
+[Hạn mức dùng chung](CAPACITY_LIMITS.md) và [scheduler riêng](SCHEDULED_OPERATIONS.md) bổ sung 008, tổng 30 bảng/8 migrations. Chưa rollout 005–008; scheduler mặc định tắt/observe, chưa gửi cảnh báo. Tiến độ source private beta khoảng 88%; knowledge mục 23–24 giải thích kiến trúc/dataflow/bảo mật. Phần trên ghi bằng chứng các mốc trước.
