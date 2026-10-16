@@ -56,3 +56,10 @@ Cron cloud đã chạy đúng version d9c8befd nhưng vẫn chạm deadline 20 g
 ## Chẩn đoán lỗi đổi mã OAuth
 
 Thêm hook SDK chỉ bật khi đồng thời OAUTH_DIAGNOSTICS=true và origin đúng https://sune-web-staging.pages.dev. Log chỉ gồm event/code/status/category/reason trong danh sách cố định; bỏ description, detail, URL, body, cookie, token và mọi ID. Production không bật được hook kể cả đặt nhầm flag. Lỗi trả client giữ nguyên nội dung chung; không đổi kiểm tra mã, PKCE, redirect hay thu hồi quyền. Bốn kiểm thử diagnostic đạt, gồm SDK thật trong workerd với mã tổng hợp sai; 22 kiểm thử release config/artifact đạt. Hồi quy Worker/PostgreSQL đạt 13/13 trường hợp chạy; hai trường hợp opt-in Minecraft thật/browser chưa chạy trong lượt này. Chờ publish và trace lần đổi mã thật.
+
+
+## Bằng chứng cloud mới nhất
+
+Ngày 2026-10-16, Cron staging version 157ef6a8-fc42-46e5-9e3e-d3540e0586a9 (source 94c60fb) thực sự chạy outcome=ok, mode=observe, health=ok/alert=clear, phase=complete, 8 migrations. Wall time 20608 ms, CPU 80 ms, runner 18765 ms; một connector active, không connector stale/expired, không operation unknown, retention dry-run/deleted={}. Đây là một invocation thành công, chưa chứng minh độ bền dài hạn hay alert delivery.
+
+API staging version aa323d0d-5e20-44fd-8d2f-0a7a26cfadeb (source db18e75) đã deploy hook OAuth đã lọc. HTTP smoke đạt và tài nguyên thực khớp staging; production vẫn version 730cbcdb-aaf7-411d-90ea-2216fafc8699. Chrome/workerd kiểm riêng form consent thực, Origin, PKCE và referrer đạt 1/1; cộng với 13 Worker/PostgreSQL, 4 diagnostic và 22 release checks đã đạt. Chưa có kết quả Authenticate thật sau bản diagnostic; không tuyên bố sửa xong invalid_grant.

@@ -658,3 +658,8 @@ Cần phân biệt **CPU time** (thời gian Worker tính toán) với **wall ti
 Luồng Agent gồm: đăng ký client → chuyển trình duyệt sang Sune → admin cho phép → Sune trả authorization code → CLI gửi code cùng PKCE verifier để đổi access token → gọi MCP. Nhận code chỉ chứng minh đã qua bước cho phép; chưa chứng minh đổi token hay đọc server thành công.
 
 PKCE buộc mã được đổi bởi đúng phiên CLI đã bắt đầu đăng nhập. Mã sai, đã dùng, sai redirect, không khớp verifier hoặc quyền bị thu hồi đều có thể bị từ chối; không nên tắt các kiểm tra này để làm đăng nhập chạy được. Phản hồi công khai dùng lỗi chung, còn chẩn đoán nội bộ staging ghi một nhóm lỗi cố định từ SDK. Chỉ lấy các trường có trong danh sách cho phép, không log toàn bộ Error/request: URL OAuth có thể chứa code, header chứa cookie/token và detail có định danh người dùng. Hook này bị khóa vào origin staging và mặc định production tắt; logger hỏng cũng không được đổi kết quả giao dịch OAuth.
+
+
+### Đối chiếu bằng chứng chạy thật
+
+Cron staging đã hoàn tất một lượt cloud: khoảng 20,6 giây tổng, 80 ms CPU, health ok; không có hàng nào bị xóa vì retention còn dry-run. Điều này kiểm chứng lý do cần ngân sách staging 30 giây nhưng chưa chứng minh vận hành ổn định lâu dài. Bản API chẩn đoán đã publish và Chrome với dữ liệu thử hoàn tất consent/PKCE; OAuth của Antigravity thật vẫn cần theo dõi lần đổi mã để xác định lỗi. Kiểm thử phần mềm, bằng chứng cloud và xác nhận của người dùng là ba lớp bổ sung cho nhau, không thay thế nhau.

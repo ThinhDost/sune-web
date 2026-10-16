@@ -1,5 +1,7 @@
 # Backend implementation status
 
+Staging 2026-10-16: isolated API/Pages/Neon migrations 001–008 are deployed; Discord login/logout and the local connector are verified. The observe-only cloud scheduler has one healthy invocation. Antigravity staging code-to-token exchange is under diagnosis; production remains read-only 001–004. See [acceptance evidence](STAGING_ACCEPTANCE.md).
+
 Updated 2026-10-16. The implementation is in [`backend/`](../../backend/README.md). Cloudflare Workers + PostgreSQL production is implemented; see [deployment instructions](PRODUCTION_DEPLOYMENT.md). Node/Fastify remains the local runtime; Workers executes the same route definitions through a Fetch adapter. Architecture/blueprint documents include features still unimplemented.
 
 The published [live workspace](LIVE_WORKSPACE.md) uses session/scoped API for setup, server reads, MCP instances and grant/connection revocation, while `?demo=1` preserves the sample experience. Browser mock flow and 56 responsive cases pass. A standalone Node connector artifact passed its own real Minecraft/workerd/MCP test and production HTTPS enrollment/report. The user confirmed a ready instance, real Antigravity consent/status/player reads, denial after grant revocation and matching fresh dashboard data. The main one-host read-only flow passed; see [acceptance limits](READONLY_ACCEPTANCE.md). No billing or administrative command execution was added.
