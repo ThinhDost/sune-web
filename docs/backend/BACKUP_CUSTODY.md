@@ -2,6 +2,25 @@
 
 Cập nhật 2026-10-16. Người dùng chọn tiếp tục staging trước; chưa có nơi lưu ngoài máy. Chưa nâng database production hoặc tự tải dữ liệu/khóa lên dịch vụ khác.
 
+
+## Phương án bắt đầu khi chưa có cloud và USB
+
+Đây là **đề xuất chuẩn bị**, chưa phải hai tài khoản đã được tạo hay dữ liệu đã được gửi đi. Có thể dùng Google Drive cho archive và Bitwarden Free cho bản recovery key dạng Secure Note. Google có dung lượng cloud không thu phí trong mức tài khoản; Bitwarden Free hỗ trợ ghi chú. [Dung lượng Google](https://support.google.com/drive/answer/2375123?hl=en), [Bitwarden Free](https://bitwarden.com/help/password-manager-plans/).
+
+| Thành phần Sune | Nơi dự kiến | Cách lưu |
+| --- | --- | --- |
+| Archive .sune-backup | Google Drive cá nhân | Tải đúng tệp đã mã hóa lên thư mục riêng |
+| Recovery key | Bitwarden cá nhân | Toàn bộ nội dung tệp key trong Secure Note, không phải file attachment |
+
+1. Tự tạo [Tài khoản Google](https://support.google.com/accounts/answer/27441?hl=vi) nếu chưa có. Mở Google Drive, tạo Sune Backups → production; giữ quyền truy cập Hạn chế và [bật Xác minh 2 bước](https://support.google.com/accounts/answer/185839?hl=vi).
+2. Tự tạo [tài khoản Bitwarden](https://bitwarden.com/help/create-bitwarden-account/), chọn **Free individual/Create Free Account**. Đặt master password dài, riêng, không trùng mật khẩu Google. Xác minh email. Đây là tài khoản cá nhân để giữ bản khóa, không phải dịch vụ cần tích hợp vào backend Sune.
+3. Trong Bitwarden, [bật Two-step login](https://bitwarden.com/help/setup-two-step-login/). Ghi mật khẩu chính và [mã phục hồi 2FA](https://bitwarden.com/help/two-step-recovery-code/) ra giấy, cất nơi an toàn ngoài máy. Mã 2FA recovery không thay master password; Bitwarden cá nhân không thể khôi phục hộ master password đã quên. [Giải thích master password](https://bitwarden.com/help/master-password/).
+4. Tạo **New → Secure note** trong vault cá nhân, đặt tên **Sune production — recovery key**. Để ghi chú chờ khóa production; hiện chưa có khóa mới để dán. [Secure Note](https://bitwarden.com/help/managing-items/). Free có thể lưu nội dung key dạng văn bản; file attachment là tính năng khác, không cần dùng cho phương án này.
+5. Chỉ báo đã chuẩn bị Drive và Bitwarden, không gửi email đăng nhập, mật khẩu, mã 2FA hoặc key. Chưa cần cấp quyền tài khoản cho Agent.
+6. Khi công cụ Sune đã tạo archive/key production và diễn tập local, bạn tự tải riêng archive lên Drive và lưu toàn bộ nội dung key vào Secure Note. Sau đó lấy lại từ hai nơi để kiểm chứng phục hồi. Không tải key lên thư mục archive, không dán key vào chat hay tạo link công khai.
+
+Mục tiêu trước mắt là giữ được bản phục hồi khi mất máy Windows hiện tại, với hai nơi được bảo vệ khác nhau. Không tự mua gói, cài extension/app hoặc tạo tài khoản thay người dùng. Production tiếp tục 001–004 trong lúc chuẩn bị; reader backup production và guard kiểm quyền capture là công việc source còn tiếp theo.
+
 ## Bạn cần chuẩn bị gì?
 
 Có hai thứ khác nhau:

@@ -712,3 +712,9 @@ Admin đã xác nhận dashboard vẫn đọc dữ liệu mới/0 người chơi
 Backup có hai thành phần: archive mã hóa là dữ liệu, recovery key là khả năng mở dữ liệu. Giữ cả hai trên cùng máy không giúp phục hồi sau khi mất máy; người đọc được cả archive và key có thể giải mã. Cần một nơi ngoài máy cho archive và nơi được bảo vệ riêng cho key, rồi thực sự lấy lại để thử phục hồi. Ví dụ phù hợp khi đã có thiết bị là cloud cá nhân cho archive và USB cất riêng cho key; xem [hướng dẫn chuẩn bị từng bước](docs/backend/BACKUP_CUSTODY.md#hướng-dẫn-từng-bước-cho-lần-đầu). Chưa tạo/upload backup production hoặc chọn dịch vụ thay người dùng.
 
 Phần source tiếp theo là chuẩn bị reader production riêng và chặn dùng nhầm owner/runtime credential khi capture. Core mã hóa/restore đã có; không cần viết lại một hệ thống backup khác. Helper staging phải tiếp tục từ chối production. Custody bên ngoài máy và cổng duyệt rollout vẫn cần hoàn tất trước khi nâng production.
+
+### Custody không cần USB ở bước đầu
+
+Người dùng hiện chưa có cloud hoặc ổ rời. Phương án được đề xuất là archive mã hóa trên Google Drive và bản nội dung recovery key trong Bitwarden Free Secure Note, dùng mật khẩu chính riêng và 2FA. Đây mới là đề xuất chờ người dùng tự chuẩn bị, chưa là thành phần backend đang vận hành hoặc đã được cấp quyền upload. Secure Note lưu văn bản key JSON; không cần tính năng đính kèm tệp trả phí. [Gói Bitwarden](https://bitwarden.com/help/password-manager-plans/), [Vault items](https://bitwarden.com/help/managing-items/).
+
+Phải phân biệt khóa AES của backup Sune, master password mở vault và mã khôi phục 2FA của vault: mỗi thứ có mục đích khác nhau. Khi lấy lại archive/key để rehearsal, cần dùng đúng bản recovery đã lưu ngoài máy; bản gốc còn trên máy không chứng minh custody đã hoạt động. [Hướng dẫn từ đầu](docs/backend/BACKUP_CUSTODY.md#phương-án-bắt-đầu-khi-chưa-có-cloud-và-usb).
