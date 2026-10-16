@@ -665,3 +665,14 @@ PKCE buộc mã được đổi bởi đúng phiên CLI đã bắt đầu đăng
 Cron staging đã hoàn tất một lượt cloud: khoảng 20,6 giây tổng, 80 ms CPU, health ok; không có hàng nào bị xóa vì retention còn dry-run. Điều này kiểm chứng lý do cần ngân sách staging 30 giây nhưng chưa chứng minh vận hành ổn định lâu dài. Bản API chẩn đoán đã publish và Chrome với dữ liệu thử hoàn tất consent/PKCE; OAuth của Antigravity thật vẫn cần theo dõi lần đổi mã để xác định lỗi. Kiểm thử phần mềm, bằng chứng cloud và xác nhận của người dùng là ba lớp bổ sung cho nhau, không thay thế nhau.
 
 Lượt Authenticate Antigravity mới đã được người dùng xác nhận thành công; CSDL cũng có exchange guard đã dùng. Điều này chứng minh bước đổi mã lấy token của lượt mới. Chưa đủ bằng chứng để kết luận nguyên nhân invalid_grant ở lượt cũ, vì vậy không quy lỗi cho người dùng hoặc tuyên bố một thay đổi chẩn đoán đã sửa cơ chế OAuth. Phải kiểm thêm tool đọc và thu hồi để chốt toàn luồng.
+
+
+### Vì sao đổi khóa connector vẫn giữ đăng nhập Agent?
+
+Sune có ba loại thông tin xác thực với nhiệm vụ khác nhau: phiên Discord cho admin dùng web; machine credential cho connector gửi dữ liệu host; OAuth token cho Agent sử dụng quyền của admin trên một MCP instance. Xoay machine credential chỉ đổi secret và tăng generation. Connector/connection/deployment/binding không đổi, nên quyền Agent hiện có vẫn có thể hợp lệ. Nếu host bị revoke hoặc binding thay đổi, backend phải từ chối ngay dù token chưa hết hạn.
+
+Connector tạo secret ngẫu nhiên mới, lưu pendingRotation vào settings trước khi gọi API. PostgreSQL khóa hàng liên quan và đổi hash trong một transaction, ghi receipt để retry đúng ý định không làm đổi khóa hai lần. Bearer cũ bị chặn ở identity/report; trong cửa sổ phục hồi nó chỉ được gửi lại đúng rotationId, deployment và secret mới đã khai báo. Đây là giới hạn hẹp để xử lý mất response, không phải cho khóa cũ tiếp tục thao tác bình thường.
+
+Canary staging đã chứng minh generation 1→2, khóa cũ trả 401, khóa mới 200, retry giữ generation và chỉ một event mới, report Minecraft vẫn mới với 0 người chơi, các grant trong CSDL không đổi. Xác nhận Agent dùng lại token cũ là một bước riêng, không được suy từ việc connector report thành công.
+
+Settings chứa credential và mật khẩu RCON dưới dạng rõ để tiến trình đọc được; trên Windows cần ACL bảo vệ cả thư mục cha vì ghi file dùng temp rồi rename. Không sao settings sang host khác hoặc xóa journal/lock đang có tiến trình sở hữu. Lượt thử này chỉ dừng đúng process connector staging đã kiểm tra PID/lệnh/thời điểm tạo; Minecraft tiếp tục chạy và quyền ghi giữ tắt.

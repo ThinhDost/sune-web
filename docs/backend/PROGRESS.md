@@ -1,6 +1,6 @@
 # Tiến độ Sune — 2026-10-16
 
-Cập nhật staging 16/10: API/Pages/Neon 001–008 đã deploy tách biệt, Discord login/logout và connector thật đạt; Cron observe có hai lượt cloud khỏe. Người dùng đã xác nhận Antigravity Authenticate thành công; tool read, rotation và revoke staging còn cần chốt. Ước lượng 88% và production 001–004 giữ nguyên; xem [bằng chứng staging](STAGING_ACCEPTANCE.md).
+Cập nhật staging 16/10: API/Pages/Neon 001–008 đã deploy tách biệt, Discord login/logout và connector thật đạt; Cron observe có hai lượt cloud khỏe. Người dùng xác nhận Antigravity Authenticate và đọc online/0 người chơi; rotation staging 1→2 đạt API/report, còn chờ Agent đọc tiếp bằng cùng token và kiểm thử revoke. Ước lượng 88% và production 001–004 giữ nguyên; xem [bằng chứng staging](STAGING_ACCEPTANCE.md).
 
 **Trước đợt này: khoảng 85% / 100%. Sau nền hạn mức và scheduler đã kiểm chứng: khoảng 88% / 100%.** Ước lượng có trọng số cho **private beta**, không phải phần trăm code, test coverage hay cam kết production sẵn sàng. Xem [trạng thái triển khai](IMPLEMENTATION_STATUS.md).
 

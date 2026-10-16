@@ -69,3 +69,12 @@ API staging version aa323d0d-5e20-44fd-8d2f-0a7a26cfadeb (source db18e75) đã d
 Người dùng đã xác nhận Authenticate mới thành công với profile staging sune-staging-readonly-dc1f3a5f sau deploy aa323d0d. Đọc tổng hợp CSDL staging ghi nhận một token exchange guard đã tiêu thụ, một connection ready và observation trong hai phút gần nhất. Không đọc code/token/cookie. Lỗi invalid_grant cũ chưa xác định được nguyên nhân chính xác; bản deploy chỉ thêm chẩn đoán, không nới kiểm tra PKCE/redirect/mã dùng một lần. Đang chờ kết quả tool đọc thật trước khi chốt MCP toàn luồng.
 
 Cron cùng version 157ef6a8 đã có lượt thứ hai outcome ok/health ok, wall time 18184 ms, CPU 65 ms, runner 16570 ms, deleted={}. Hai lượt khỏe chưa chứng minh vận hành dài hạn.
+
+
+## Đọc MCP thật và canary rotation staging
+
+Người dùng xác nhận Antigravity profile sune-staging-readonly-dc1f3a5f đọc server online, 0 người chơi. Luồng Discord/Agent consent → đổi token → MCP → observation Minecraft thật đã có xác nhận, trước rotation.
+
+Canary 2026-10-16T15:51:59Z trên duy nhất connector staging: xác minh PID/lệnh/thời điểm tạo process sở hữu, ACL thư mục, không pending rotation/operation, allowApprovedWrites=false; dừng connector, chạy CLI --recover-lock --rotate --once rồi khởi động lại cùng settings. Generation 1→2, credential đổi; connector/connection/deployment/binding giữ nguyên, sequence tăng, report fresh/connected/0 người chơi. Khóa cũ GET identity=401, khóa mới=200; retry đúng rotationId/deployment/credential mới bằng bearer cũ=200, không thêm event hoặc generation (chỉ một event mới). Ba grant Agent giữ nguyên ID/revision/state/scopes trong CSDL. Sau restart process lock đúng chủ và report mới thế hệ 2 đạt. Không đổi RCON password, không chạy write, không mutate production.
+
+Đang chờ người dùng gọi tool mới bằng cùng phiên Antigravity, không Authenticate lại, để xác nhận token Agent còn dùng sau rotation; sau đó còn kiểm thử thu hồi và dashboard staging. Proof riêng trong backend/.local/releases/staging-rotation-proof.json không chứa credential.
