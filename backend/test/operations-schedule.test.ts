@@ -64,6 +64,24 @@ test('Direct operator configuration requires matching restricted login and verif
     assert.throws(()=>operatorClientConfig(raw,cfg),/OPERATIONS_DATABASE_URL_INVALID/);
   }
 });
+test('Explicit Cloudflare runtime uses SCRAM over verified TLS while native Node retains channel binding',()=>{
+  const cfg=config(),url='postgresql://sune_backup_reader:synthetic-password@ep-synthetic.neon.tech/'+database+'?channel_binding=prefer&sslmode=verify-full';
+  const native=operatorClientConfig(url,cfg),explicitNative=operatorClientConfig(url,cfg,'node'),worker=operatorClientConfig(url,cfg,'cloudflare');
+  assert.equal(native.enableChannelBinding,true);assert.equal(explicitNative.enableChannelBinding,true);assert.equal(worker.enableChannelBinding,false);
+  for(const value of [native,explicitNative,worker]){
+    assert.deepEqual(value.ssl,{rejectUnauthorized:true});
+    assert.equal(new URL(value.connectionString!).search,'');
+    assert.equal(value.connectionTimeoutMillis,5000);
+  }
+  for(const runtime of ['worker','browser','',null,false] as const){
+    assert.throws(()=>operatorClientConfig(url,cfg,runtime as unknown as 'node'),/OPERATIONS_CONFIG_INVALID/);
+  }
+  for(const runtime of ['node','cloudflare'] as const){
+    assert.throws(()=>operatorClientConfig(url.replace('channel_binding=prefer','channel_binding=require'),cfg,runtime),/OPERATIONS_DATABASE_URL_INVALID/);
+    assert.throws(()=>operatorClientConfig(url.replace('sslmode=verify-full','sslmode=disable'),cfg,runtime),/OPERATIONS_DATABASE_URL_INVALID/);
+  }
+});
+
 test('Scheduler rejects wrong database, changed manifest and admin/unsafe effective role without deleting',async()=>{
   const reader=await connect('sune_backup_reader'),owner=await connect('sune_schedule_admin');const events:AggregateEvent[]=[];
   try {

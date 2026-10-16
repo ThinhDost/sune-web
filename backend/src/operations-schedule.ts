@@ -38,7 +38,8 @@ export function readScheduleConfig(env:OperationsScheduleEnv):ScheduleConfig {
   return {enabled,database,role:role as ScheduleConfig['role'],apply,batch,deadlineMs};
 }
 // Only a direct Neon hostname is accepted. No runtime API credential/binding fallback.
-export function operatorClientConfig(raw:string|undefined,config:ScheduleConfig):pg.ClientConfig {
+export function operatorClientConfig(raw:string|undefined,config:ScheduleConfig,runtime:'node'|'cloudflare'='node'):pg.ClientConfig {
+  if(runtime!=='node' && runtime!=='cloudflare')throw new OperationsError('OPERATIONS_CONFIG_INVALID');
   let url:URL,username:string,targetDatabase:string;
   try{url=new URL(raw ?? '');username=decodeURIComponent(url.username);targetDatabase=decodeURIComponent(url.pathname.slice(1));}
   catch{throw new OperationsError('OPERATIONS_DATABASE_URL_INVALID');}
@@ -52,7 +53,9 @@ export function operatorClientConfig(raw:string|undefined,config:ScheduleConfig)
       (key==='channel_binding' && url.searchParams.get(key)!=='prefer'))throw new OperationsError('OPERATIONS_DATABASE_URL_INVALID');
   }
   url.search='';
-  return {connectionString:url.href,ssl:{rejectUnauthorized:true},enableChannelBinding:true,connectionTimeoutMillis:5000,
+  // pg-cloudflare sockets do not expose the peer certificate needed for SCRAM-SHA-256-PLUS.
+  // Workers use SCRAM-SHA-256 over verified TLS; native Node keeps channel binding enabled.
+  return {connectionString:url.href,ssl:{rejectUnauthorized:true},enableChannelBinding:runtime==='node',connectionTimeoutMillis:5000,
     statement_timeout:Math.min(5000,config.deadlineMs),query_timeout:Math.min(6000,config.deadlineMs),
     application_name:'sune-operations-scheduled'};
 }

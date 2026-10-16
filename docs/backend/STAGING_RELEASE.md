@@ -53,3 +53,5 @@ Giữ cổng production đóng đến khi archive thật đã phục hồi thử
 Connector mới cần API có identity/rotation; không phân phối rồi rollback API về004. Rollback code không trả database/KV/credential về thời điểm cũ. Không phục hồi settings/journal cũ sau rotation hoặc tự retry lệnh unknown.
 
 Xem [targets/preflight](RELEASE_TARGETS.md), [scheduler](SCHEDULED_OPERATIONS.md), [trạng thái](IMPLEMENTATION_STATUS.md) và [knowledge](../../knowledge.md). Kết quả cloud thực tế được ghi ở STAGING_ACCEPTANCE.md sau từng mốc; không suy ra hoàn tất từ công cụ hoặc checklist.
+
+Dùng --outdir tuyệt đối khi build/deploy Worker. Kiểm tra entrypoint JavaScript có mặt và hash code/map thực tế; README timestamp của công cụ không thay thế bundle. Scheduler chọn runtime cloudflare tường minh để dùng SCRAM qua TLS xác minh; Node giữ channel binding.

@@ -12,7 +12,7 @@ export default {
     try {
       const config=readScheduleConfig(env);
       if(!config.enabled){emit({event:'sune.operations.scheduled',observedAt,mode:'disabled'});return;}
-      client=new pg.Client(operatorClientConfig(env.OPERATIONS_DATABASE_URL,config));client.on('error',()=>{});
+      client=new pg.Client(operatorClientConfig(env.OPERATIONS_DATABASE_URL,config,'cloudflare'));client.on('error',()=>{});
       const deadline=Date.now()+config.deadlineMs;
       timer=setTimeout(()=>{expired=true;void client!.end().catch(()=>{});},config.deadlineMs);
       await client.connect();

@@ -625,3 +625,17 @@ flowchart LR
 Tham khảo: [target/preflight](docs/backend/RELEASE_TARGETS.md), [Cloudflare secrets](https://developers.cloudflare.com/workers/configuration/secrets/), [Neon roles](https://neon.com/docs/manage/roles).
 
 **Bằng chứng mốc staging:** 136 hồi quy và 51 bài mới đạt; dry-run API/scheduler đạt. Database staging thật có 30 bảng/8 migrations, role runtime/reader riêng; reader đã xác minh Neon TLS/status. Production vẫn 001–004. Publish/Discord/Agent/Cron cloud cần hồ sơ tiếp theo tại [STAGING_ACCEPTANCE.md](docs/backend/STAGING_ACCEPTANCE.md).
+
+## 27. Vì sao phải thử Worker với database thật — 2026-10-16
+
+Build TypeScript và PostgreSQL test trên Node chưa chứng minh driver hoạt động giống nhau trong Cloudflare. Kiểm thử bundle workerd với Neon staging thật phát hiện driver chọn SCRAM-SHA-256-PLUS nhưng adapter pg-cloudflare không có API đọc chứng chỉ để tạo channel binding. Công cụ Node trên máy vẫn kết nối được, nên chỉ chạy unit test sẽ bỏ sót lỗi tích hợp này.
+
+**Hai lớp khác nhau:** TLS mã hóa đường truyền và xác thực chứng chỉ máy chủ. SCRAM xác thực tài khoản database; biến thể PLUS còn gắn lần xác thực với chứng chỉ của kết nối TLS. Không tắt kiểm tra chứng chỉ để chữa lỗi xác thực tài khoản. Worker được chọn runtime tường minh và dùng SCRAM-SHA-256 thường qua TLS; Node giữ channel binding khi server hỗ trợ. URL yêu cầu binding bắt buộc vẫn bị từ chối, không âm thầm hạ yêu cầu đó. Hai runtime đều giữ rejectUnauthorized=true.
+
+**Luồng vận hành:** Cron → Worker riêng → TLS tới Neon trực tiếp → xác minh database/schema/role → khóa chống chồng → status/retention dry-run → log tổng hợp. Lượt workerd với Neon thật sau sửa đã trả observe và health ok, không xóa hàng. Vẫn cần phân biệt workerd local gọi Neon thật với invocation Cron trên cloud.
+
+**Artifact cũng cần kiểm tra đúng đối tượng:** CLI có thể giải đường dẫn tương đối theo nơi đặt cấu hình. Cần dùng output path tuyệt đối, kiểm tra có JavaScript entrypoint thực tế rồi mới hash. Hash một README build thành công không chứng minh code đã được đóng gói đúng. Hồ sơ được sửa để chọn bundle JavaScript/map thực tế; secret/config riêng không nằm trong artifact public.
+
+**Diễn tập phục hồi staging:** archive mã hóa đã lưu được đọc lại, phục hồi đủ 30 bảng vào PostgreSQL local mới, so nội dung rồi quarantine credential/tác vụ. Mốc này không là backup production, không có bản ngoài máy và chưa chứng minh cutover từ xa. Người dùng đã xác nhận Discord staging đăng nhập, đăng xuất và đăng nhập lại thành công.
+
+Tham khảo: [node-postgres SSL/channel binding](https://node-postgres.com/features/ssl), [Cloudflare TCP/startTls](https://developers.cloudflare.com/workers/runtime-apis/tcp-sockets/), [hồ sơ staging](docs/backend/STAGING_ACCEPTANCE.md).

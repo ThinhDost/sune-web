@@ -24,3 +24,13 @@ Publish API/Pages/operations staging và kiểm tra HTTP/Cron thật; người d
 Production migration còn chờ backup thật đã phục hồi thử và bản archive/key ngoài máy. Chưa triển khai alert delivery, backup tự động, remote DR cutover hoặc nhiều host độc lập.
 
 Hồ sơ chi tiết/hash/resource proof riêng ở backend/.local/releases, không chứa raw secret trong tài liệu công khai. Xem [runbook](STAGING_RELEASE.md), [custody](BACKUP_CUSTODY.md) và [tiến độ](PROGRESS.md); private beta vẫn khoảng 88%.
+
+## Publish và chấp nhận staging
+
+- API version f2db27d1-c3a6-481d-83b8-3029c5ca56c7; Pages ae3016be-fa5c-4b5b-b9fb-8de2ab145c4c tại https://sune-web-staging.pages.dev. Source release e42ddc1.
+- GET tài nguyên Cloudflare thật đã khớp origin, service binding, KV và Hyperdrive/database/role staging. Production Worker vẫn 730cbcdb-aaf7-411d-90ea-2216fafc8699.
+- HTTP health/readiness/providers 200, anonymous session 401, Discord start 302 đúng callback/scope và cookie Secure/HttpOnly, preview API 403, audio range 206. Chrome desktop 1440×900 và phone 390×844: Discord CTA hiện, không overflow/pageerror.
+- Người dùng đã xác nhận Discord staging sign-in, logout và sign-in lại thành công.
+- Backup staging thật được capture mã hóa và đọc lại từ tệp đã lưu; restore 30 bảng/9 hàng tại thời điểm chụp, sourceContentVerified=true, quarantined=true. Nguồn chụp trước xác nhận đăng nhập thật; không sao dữ liệu production.
+- Phát hiện/sửa pg-cloudflare thiếu getPeerCertificate khi bật SCRAM-PLUS. Scheduler focused 10/10 đạt; workerd với Neon staging thật đạt observe/health ok, retention dry-run, deleted rỗng. Chưa tính đó là invocation Cron cloud.
+- Worker operations bản đầu đã publish observe; bản sửa tương thích chờ publish và Cron thật. Connector/Agent staging chưa được xác nhận.
