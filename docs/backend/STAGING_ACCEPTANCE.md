@@ -44,3 +44,10 @@ Cron cloud version 2c64286b đã kết nối được Neon nhưng hai lượt ch
 Fullsuite tại 4e82489: 188/188 đạt. Tối ưu COUNT chưa đủ trên cloud; giữ 20s và thêm cache statement_timeout≤min(5s,remaining), invalidation khi SQL settings/transaction có thể đổi; 12/12 focused đạt. Workerd thật 2249 ms, phase complete, health ok, một connector fresh và 0 deleted. Log phase/timing để đọc được nơi nghẽn. Chờ Cron bản mới.
 
 Connector staging đã enroll, generation 1, báo RCON thật 0 người, allowApprovedWrites=false. Minecraft/RCON lắng nghe 127.0.0.1 cổng 25570/25576; không chứng minh hai host độc lập. Người dùng đã xác nhận instance ready. Profile Antigravity CLI 1.3.5 sune-staging-readonly-dc1f3a5f đã thêm không bearer tĩnh; Authenticate sau nút Cho phép đọc đang lỗi gateway 503, chưa ghi nhậnread/grant thành công.
+
+
+## Ngân sách thời gian Cron staging
+
+Cron cloud đã chạy đúng version d9c8befd nhưng vẫn chạm deadline 20 giây tại pha retention: schema 1333 ms, role 4646 ms, lock 412 ms, status 4932 ms, retention 7325 ms; CPU chỉ 61 ms. Số liệu cho thấy thời gian chờ kết nối/query trên đường Cloudflare–Neon chiếm phần lớn. Cấu hình riêng staging chuyển sang tổng tối đa 30 giây đã được parser hỗ trợ, giữ từng SQL tối đa 5 giây, mặc định chung 20 giây và observe/không xóa. Build và 8/8 kiểm thử cấu hình đạt; chờ publish và invocation Cron của version mới.
+
+Ở OAuth Agent staging, người dùng đã nhận mã sau khi cho phép đọc; CSDL xác nhận một quyền active và một consent hoàn tất. Antigravity đổi mã lấy token trả invalid_grant; chưa xác nhận MCP read thành công. Không xem bước tạo mã là kiểm thử toàn luồng đạt.

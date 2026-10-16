@@ -644,3 +644,10 @@ Tham khảo: [node-postgres SSL/channel binding](https://node-postgres.com/featu
 
 
 **Giảm roundtrip mà vẫn giữ deadline:** trên connection riêng, scheduler giữ giá trị statement_timeout đã biết và chỉ gửi lại khi cần giới hạn chặt hơn. Mỗi câu lệnh vẫn kiểm tra thời gian còn lại, có trần 5 giây và timer tổng 20 giây đóng connection. SET/RESET, thay đổi timeout, ranh giới transaction và query không nhận diện làm cache mất hiệu lực. Log có thời gian từng giai đoạn cố định để phân biệt chi phí schema, quyền, khóa, status và retention mà không ghi SQL/tenant/token. Build và 12/12 focused đạt; workerd→Neon sample 2249 ms/observe/health ok. Cần lượt cloud xác nhận riêng.
+
+
+### Ngân sách thời gian và độ trễ giữa Cloudflare–Neon trên staging
+
+Cần phân biệt **CPU time** (thời gian Worker tính toán) với **wall time** (tổng thời gian, gồm chờ mạng và CSDL). Cron staging đo CPU 61 ms nhưng gần 20 giây wall time, hết hạn ở bước đếm retention. Gộp query và tránh SET statement_timeout lặp đã giảm roundtrip nhưng không loại bỏ độ trễ đường mạng. Vì vậy chỉ cấu hình staging được nâng tổng ngân sách từ 20 lên 30 giây để kiểm chứng tiếp; mặc định chung vẫn 20 giây, mỗi SQL tối đa 5 giây và deadline tổng vẫn đóng kết nối khi hết giờ.
+
+Đây là điều chỉnh dựa trên số đo, không mở thời gian vô hạn. Scheduler tiếp tục dùng tài khoản chỉ đọc, không bật xóa retention, không thay production. Chỉ một invocation Cron cloud đúng version chạy thành công mới chứng minh cấu hình phù hợp; kết quả workerd trên máy không thay thế bằng chứng này.

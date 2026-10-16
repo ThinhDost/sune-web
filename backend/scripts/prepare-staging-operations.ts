@@ -145,7 +145,7 @@ export function stagingOperationsConfig(backendRoot:string) {
     compatibility_date:'2026-10-01',compatibility_flags:['nodejs_compat'],build:{cwd:backendRoot,command:'npm run build && node scripts/build-operations-manifest.mjs'},
     workers_dev:false,preview_urls:false,routes:[],triggers:{crons:['*/5 * * * *']},account_id:'320f3c2e55679a048ddf74d8b2b95bd3',
     vars:{OPERATIONS_ENABLED:'true',OPERATIONS_DATABASE:'sune_staging',OPERATIONS_ROLE:stagingOperatorProfile,OPERATIONS_RETENTION_APPLY:'false',
-      OPERATIONS_BATCH:'100',OPERATIONS_DEADLINE_MS:'20000'},observability:{enabled:true}};
+      OPERATIONS_BATCH:'100',OPERATIONS_DEADLINE_MS:'30000'},observability:{enabled:true}};
 }
 export async function saveStagingOperationsArtifacts(root:string,rawUrl:string) {
   const url=operatorUrl(rawUrl),directory=await privateDirectory(root),prior=await existingPrivateFile(join(directory,'staging-operations.env'));

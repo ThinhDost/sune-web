@@ -11,6 +11,7 @@ import pg from 'pg';
 import { LocalPostgres } from '../scripts/local-postgres.js';
 import { migrate } from '../src/migrate.js';
 import { releaseTarget } from '../scripts/release-target.js';
+import { readScheduleConfig,operatorClientConfig } from '../src/operations-schedule.js';
 import { parseStagingOperationsArgs,prepareStagingOperations,saveStagingOperationsEnvironment,saveStagingOperationsArtifacts,stagingOperationsConfig,
   stagingOperatorLogin as login,stagingOperatorProfile as profile } from '../scripts/prepare-staging-operations.js';
 
@@ -138,6 +139,11 @@ test('Generated secret/config artifacts stay private, contain only staging URL a
   const config=JSON.parse(await readFile(join(base,'staging-operations.wrangler.jsonc'),'utf8'));
   assert.equal(config.name,'sune-operations-staging');assert.equal(config.vars.OPERATIONS_ENABLED,'true');assert.equal(config.vars.OPERATIONS_DATABASE,'sune_staging');
   assert.equal(config.vars.OPERATIONS_ROLE,'sune_backup_reader');assert.equal(config.vars.OPERATIONS_RETENTION_APPLY,'false');assert.equal(config.workers_dev,false);
+  assert.equal(config.vars.OPERATIONS_DEADLINE_MS,'30000');
+  const schedule=readScheduleConfig(config.vars);assert.equal(schedule.deadlineMs,30000);assert.equal(schedule.apply,false);
+  assert.equal(readScheduleConfig({}).deadlineMs,20000,'The shared scheduler default remains unchanged');
+  assert.equal(operatorClientConfig(privateUrl(ownedPassword),schedule,'cloudflare').statement_timeout,5000,'Staging total budget does not raise the per-statement ceiling');
+  assert.throws(()=>readScheduleConfig({...config.vars,OPERATIONS_DEADLINE_MS:'30001'}),/OPERATIONS_CONFIG_INVALID/);
   assert.equal(config.build.cwd,directory);assert.equal(config.main,join(directory,'src/operations-worker.ts'));assert.equal(JSON.stringify(config).includes(ownedPassword),false);
   for(const name of ['staging-operations.env','staging-operations-secrets.json','staging-operations.wrangler.jsonc']) {
     const path=join(base,name);
