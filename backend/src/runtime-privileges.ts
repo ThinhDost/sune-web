@@ -1,6 +1,11 @@
 import type pg from 'pg';
 // Run only with a migration/admin connection, never during API startup.
-export async function grantRuntimePrivileges(client:pg.Client) {
+export async function grantRuntimePrivileges(connection:pg.Client,role:string='sune_runtime') {
+  if(!['sune_runtime','sune_runtime_staging'].includes(role))throw new Error('SAFE_RUNTIME_ROLE_REQUIRED');
+  // Keep every existing grant unchanged; substitute only the fixed recipient.
+  // The allowlist makes this SQL identifier independent of user-supplied text.
+  const recipient=role==='sune_runtime_staging'?'"sune_runtime_staging"':'"sune_runtime"';
+  const client={query:(statement:string)=>connection.query(statement.replace(/ TO sune_runtime$/,' TO '+recipient))};
   await client.query('GRANT USAGE ON SCHEMA public TO sune_runtime');
   await client.query('GRANT SELECT ON schema_migrations,users,identities,sessions,oidc_flows,workspaces,memberships,connections,connection_checks,host_credential_refs,servers,policies,observations,console_entries,mcp_instances,workspace_entitlements,idempotency_records TO sune_runtime');
   await client.query('GRANT INSERT ON users,identities,sessions,oidc_flows,workspaces,memberships,workspace_entitlements,idempotency_records,audit_events,connections,connection_checks,servers,policies,mcp_instances TO sune_runtime');

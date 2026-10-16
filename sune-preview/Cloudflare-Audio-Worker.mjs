@@ -1,3 +1,14 @@
+// Release metadata is injected at build time; missing/unknown targets never fall back to production.
+const releaseTarget = __SUNE_RELEASE_TARGET__;
+const allowedTargets = {
+  production: {canonicalOrigin:'https://sune-web.pages.dev',apiService:'sune-api'},
+  staging: {canonicalOrigin:'https://sune-web-staging.pages.dev',apiService:'sune-api-staging'}
+};
+const expectedTarget = Object.hasOwn(allowedTargets,releaseTarget?.environment) ? allowedTargets[releaseTarget.environment] : undefined;
+if (!expectedTarget || releaseTarget.canonicalOrigin !== expectedTarget.canonicalOrigin || releaseTarget.apiService !== expectedTarget.apiService) {
+  throw new Error('SUNE_GATEWAY_TARGET_INVALID');
+}
+const canonicalOrigin = releaseTarget.canonicalOrigin;
 // The release builder supplies lengths for only the bundled music files.
 const trackSizes = __TRACK_SIZES__;
 
@@ -31,7 +42,7 @@ export default {
     if (/^\/(?:auth|api|mcp|oauth)(?:\/|$)/.test(url.pathname) || /^\/\.well-known\/oauth-(?:protected-resource|authorization-server)(?:\/|$)/.test(url.pathname) || ['/healthz','/readyz'].includes(url.pathname)) {
       const headers = { 'Cache-Control':'no-store', 'Referrer-Policy':'no-referrer', 'X-Content-Type-Options':'nosniff', 'X-Frame-Options':'DENY' };
       const failure = (status, code) => Response.json({error:{code,message:'Please use the official Sune website and try again',retryable:status===503}}, {status,headers});
-      if (url.origin !== 'https://sune-web.pages.dev') return failure(403,'ORIGIN_REJECTED');
+      if (url.origin !== canonicalOrigin) return failure(403,'ORIGIN_REJECTED');
       if (!env.SUNE_API) return failure(503,'SERVICE_UNAVAILABLE');
       const upstreamHeaders = new Headers(request.headers);
       upstreamHeaders.delete('x-sune-client-ip');
@@ -45,7 +56,7 @@ export default {
         const callbackHeaders = new Headers(response.headers);
         callbackHeaders.delete('content-type'); callbackHeaders.delete('content-length');
         for (const [name,value] of Object.entries(headers)) callbackHeaders.set(name,value);
-        callbackHeaders.set('Location','https://sune-web.pages.dev/#/signin?auth_error='+code);
+        callbackHeaders.set('Location',canonicalOrigin+'/#/signin?auth_error='+code);
         return new Response(null,{status:303,headers:callbackHeaders});
       }
       return response;

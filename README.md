@@ -45,3 +45,5 @@ Current source additionally implements credential rotation, two typed commands w
 See [architecture and status](docs/backend/README.md), [release instructions](docs/backend/PRODUCTION_DEPLOYMENT.md), [Discord setup](docs/backend/DISCORD_OAUTH_SETUP.md) and [knowledge.md](knowledge.md) for stack/dataflow/cybersecurity explanations. Google and billing are deferred.
 
 Font licenses are included under `sune-preview/assets/fonts/`. No project-wide license is assigned by this repository.
+
+Staging preparation is documented in [the staging runbook](docs/backend/STAGING_RELEASE.md), with [acceptance evidence](docs/backend/STAGING_ACCEPTANCE.md) and [backup custody guidance](docs/backend/BACKUP_CUSTODY.md). Production remains read-only while recovery gates are pending.

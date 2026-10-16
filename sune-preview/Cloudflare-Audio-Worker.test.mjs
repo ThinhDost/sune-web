@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const template=await fs.readFile(new URL('./Cloudflare-Audio-Worker.mjs',import.meta.url),'utf8');
-const code=template.replace('__TRACK_SIZES__',JSON.stringify({'/assets/music/test.mp3':10}));
+const code=template.replace('__SUNE_RELEASE_TARGET__',JSON.stringify({environment:'production',canonicalOrigin:'https://sune-web.pages.dev',apiService:'sune-api'})).replace('__TRACK_SIZES__',JSON.stringify({'/assets/music/test.mp3':10}));
 const worker=(await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'))).default;
 const bytes=new TextEncoder().encode('0123456789');
 let canceled=false;

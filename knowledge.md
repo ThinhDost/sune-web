@@ -591,3 +591,37 @@ Mã nguồn đã qua kiểm thử local chưa chứng minh mọi binding, quyề
 **Vận hành gồm nhiều lớp:** Cron chạy status/retention chưa là backup định kỳ hay cảnh báo đã đến người nhận. Cần nơi giữ archive/key ngoài máy, người nhận, khử trùng lặp cảnh báo và bộ theo dõi nhịp chạy độc lập. RPO là lượng dữ liệu chấp nhận mất theo thời gian; RTO là thời gian muốn phục hồi. Hai giá trị phải được thống nhất rồi kiểm chứng bằng diễn tập.
 
 Hai server local giúp thử scope/recovery nhưng không chứng minh độc lập mạng/hệ điều hành. Mốc nhiều host cần máy thứ hai có quyền chạy connector; PikaMC/SFTP không phải yêu cầu bắt buộc của nền tảng. Phần trăm private beta vẫn 88% cho tới khi các cổng kế hoạch có bằng chứng, không tăng chỉ vì đã viết kế hoạch.
+
+## 26. Môi trường staging và phát hành có kiểm chứng — 2026-10-16
+
+**Mục đích:** staging là nơi kiểm tra toàn bộ đường đi trên cloud trước khi nâng dịch vụ khách đang dùng. Production hiện giữ schema 001–004. Staging dùng database mới rỗng, không clone tài khoản, session, grant hay credential của production.
+
+**Stack giữ nguyên:** TypeScript/Node 24 để dùng chung kiểu dữ liệu, kiểm thử và connector; Cloudflare Workers chạy API; Pages phục vụ giao diện và gateway; Neon PostgreSQL giữ quan hệ/transaction; Hyperdrive quản lý kết nối API; OAuth KV lưu trạng thái của lớp Agent OAuth. Giữ stack hiện có giảm số hệ thống cần học và vận hành. Đổi lại, hai môi trường trong cùng tài khoản cloud/Neon project vẫn dùng chung một phần hạ tầng, hạn mức và quyền quản trị: đây chưa là cách ly khỏi mọi sự cố ở cấp tài khoản.
+
+```mermaid
+flowchart LR
+  Browser[Trình duyệt staging] --> Pages[Pages staging / origin cố định]
+  Pages -->|Service binding riêng| API[Worker API staging]
+  API --> HD[Hyperdrive staging / TLS xác minh]
+  HD --> DB[(sune_staging / role runtime riêng)]
+  API --> KV[OAuth KV staging]
+  Discord[Discord app Sune Staging] -->|Callback staging| Pages
+  Cron[Cron staging] --> Ops[Worker vận hành observe]
+  Ops -->|Neon trực tiếp / reader riêng| DB
+```
+
+**Tách môi trường bằng hợp đồng:** target cố định chứa tên Worker, Pages, origin, database, role và bindings. Thiếu môi trường, tên lạ, preview origin hoặc credential trỏ sai database bị từ chối. Chỉ kiểm tra chuỗi ID chưa chứng minh binding thật đúng: phải đọc lại tài nguyên Cloudflare. Cursor/flow key mới cho staging; không dùng lại khóa production. Discord application riêng giúp tránh nhầm callback/secret và dễ thu hồi riêng.
+
+**Ít quyền:** tài khoản runtime staging chỉ có quyền nghiệp vụ, không sở hữu schema hay database, không tạo role/migrate. Role reader vận hành chỉ quan sát. Mật khẩu lưu riêng trước khi tạo role để tránh sự cố tạo tài khoản rồi mất bản mật khẩu. Tệp mới được hạn chế quyền hệ điều hành trước khi ghi secret; không log connection string hoặc lỗi provider thô. File .env và .local không thuộc artifact/Git.
+
+**Tránh cấu hình cũ:** chuẩn bị hạ tầng có thể mất vài chục giây; người dùng có thể sửa Discord trong thời gian đó. Công cụ cần đọc lại input, đối chiếu hash và đánh dấu chưa sẵn sàng khi input đổi. Cờ deployReady phải gắn với đúng config/secrets đã tạo, không chỉ là một checkbox từng thành công. Hash giúp phát hiện thay đổi, không tự chứng minh mã an toàn hoặc quản lý secret đúng.
+
+**Diễn tập nâng schema:** kiểm thử tạo dữ liệu tổng hợp ở prefix 004, lưu archive mã hóa, phục hồi/cách ly bản riêng rồi nâng nguồn thử lên008. So sánh dữ liệu cũ, quyền runtime, client MCP và rotation. Cách này kiểm tra ranh giới giữa các phiên bản thay vì chỉ thử database rỗng. Không dùng dữ liệu thật của production để thay thế fixture.
+
+**Gateway không tự chọn theo hostname:** gói Pages được đóng với origin và API service đúng môi trường. URL preview không được dùng auth/API production hay staging. Giao diện/asset hiện có được giữ; sửa gateway/đóng gói là thay đổi đường kết nối. Secret vẫn ở Worker, không ở JavaScript tải xuống trình duyệt.
+
+**Backup trước production:** archive mã hóa cần nằm ngoài máy hiện tại và khóa phục hồi được giữ riêng. Hai thư mục trên cùng ổ không bảo vệ khỏi mất máy. Đọc [hướng dẫn custody](docs/backend/BACKUP_CUSTODY.md); chưa có nơi giữ thì tiếp tục staging và giữ cổng production đóng. Không tăng phần trăm hoàn thiện chỉ vì đã tạo thêm môi trường; client thật, phê duyệt thật, cảnh báo và phục hồi vẫn cần bằng chứng.
+
+Tham khảo: [target/preflight](docs/backend/RELEASE_TARGETS.md), [Cloudflare secrets](https://developers.cloudflare.com/workers/configuration/secrets/), [Neon roles](https://neon.com/docs/manage/roles).
+
+**Bằng chứng mốc staging:** 136 hồi quy và 51 bài mới đạt; dry-run API/scheduler đạt. Database staging thật có 30 bảng/8 migrations, role runtime/reader riêng; reader đã xác minh Neon TLS/status. Production vẫn 001–004. Publish/Discord/Agent/Cron cloud cần hồ sơ tiếp theo tại [STAGING_ACCEPTANCE.md](docs/backend/STAGING_ACCEPTANCE.md).
