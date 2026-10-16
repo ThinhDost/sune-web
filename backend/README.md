@@ -1,6 +1,6 @@
 # Sune backend
 
-Staging 2026-10-16: isolated API/Pages/Neon migrations 001–008 are deployed; Discord login/logout and the local connector are verified. The observe-only cloud scheduler has one healthy invocation. Antigravity staging code-to-token exchange is under diagnosis; production remains read-only 001–004. See [acceptance evidence](../docs/backend/STAGING_ACCEPTANCE.md).
+Staging 2026-10-16: isolated API/Pages/Neon migrations 001–008 are deployed; Discord login/logout and the local connector are verified. The observe-only cloud scheduler has one healthy invocation. Fresh Antigravity staging OAuth authentication is confirmed; live tool-read confirmation is pending. Production remains read-only 001–004. See [acceptance evidence](../docs/backend/STAGING_ACCEPTANCE.md).
 
 Updated 2026-10-12. Discord sign-in, lifecycle APIs, Agent OAuth/MCP and the [read-only outbound connector](../docs/backend/CONNECTOR_PROTOCOL.md) are deployed to Cloudflare/Neon. Default dashboard/setup routes use the API; samples require explicit demo mode. The user enrolled the local Minecraft host, activated a ready instance and confirmed real Antigravity authentication/status/player reads with zero players. The user also confirmed grant revocation denies new CLI requests and the dashboard retains fresh matching data. Billing is deferred at the user's request.
 

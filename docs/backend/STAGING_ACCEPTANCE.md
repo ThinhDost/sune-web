@@ -63,3 +63,9 @@ Thêm hook SDK chỉ bật khi đồng thời OAUTH_DIAGNOSTICS=true và origin 
 Ngày 2026-10-16, Cron staging version 157ef6a8-fc42-46e5-9e3e-d3540e0586a9 (source 94c60fb) thực sự chạy outcome=ok, mode=observe, health=ok/alert=clear, phase=complete, 8 migrations. Wall time 20608 ms, CPU 80 ms, runner 18765 ms; một connector active, không connector stale/expired, không operation unknown, retention dry-run/deleted={}. Đây là một invocation thành công, chưa chứng minh độ bền dài hạn hay alert delivery.
 
 API staging version aa323d0d-5e20-44fd-8d2f-0a7a26cfadeb (source db18e75) đã deploy hook OAuth đã lọc. HTTP smoke đạt và tài nguyên thực khớp staging; production vẫn version 730cbcdb-aaf7-411d-90ea-2216fafc8699. Chrome/workerd kiểm riêng form consent thực, Origin, PKCE và referrer đạt 1/1; cộng với 13 Worker/PostgreSQL, 4 diagnostic và 22 release checks đã đạt. Chưa có kết quả Authenticate thật sau bản diagnostic; không tuyên bố sửa xong invalid_grant.
+
+## Xác nhận Authenticate Antigravity thật
+
+Người dùng đã xác nhận Authenticate mới thành công với profile staging sune-staging-readonly-dc1f3a5f sau deploy aa323d0d. Đọc tổng hợp CSDL staging ghi nhận một token exchange guard đã tiêu thụ, một connection ready và observation trong hai phút gần nhất. Không đọc code/token/cookie. Lỗi invalid_grant cũ chưa xác định được nguyên nhân chính xác; bản deploy chỉ thêm chẩn đoán, không nới kiểm tra PKCE/redirect/mã dùng một lần. Đang chờ kết quả tool đọc thật trước khi chốt MCP toàn luồng.
+
+Cron cùng version 157ef6a8 đã có lượt thứ hai outcome ok/health ok, wall time 18184 ms, CPU 65 ms, runner 16570 ms, deleted={}. Hai lượt khỏe chưa chứng minh vận hành dài hạn.

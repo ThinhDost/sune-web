@@ -1,6 +1,6 @@
 # Backend implementation status
 
-Staging 2026-10-16: isolated API/Pages/Neon migrations 001–008 are deployed; Discord login/logout and the local connector are verified. The observe-only cloud scheduler has one healthy invocation. Antigravity staging code-to-token exchange is under diagnosis; production remains read-only 001–004. See [acceptance evidence](STAGING_ACCEPTANCE.md).
+Staging 2026-10-16: isolated API/Pages/Neon migrations 001–008 are deployed; Discord login/logout and the local connector are verified. The observe-only cloud scheduler has one healthy invocation. Fresh Antigravity staging OAuth authentication is confirmed; live tool-read confirmation is pending. Production remains read-only 001–004. See [acceptance evidence](STAGING_ACCEPTANCE.md).
 
 Updated 2026-10-16. The implementation is in [`backend/`](../../backend/README.md). Cloudflare Workers + PostgreSQL production is implemented; see [deployment instructions](PRODUCTION_DEPLOYMENT.md). Node/Fastify remains the local runtime; Workers executes the same route definitions through a Fetch adapter. Architecture/blueprint documents include features still unimplemented.
 

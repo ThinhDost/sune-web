@@ -663,3 +663,5 @@ PKCE buộc mã được đổi bởi đúng phiên CLI đã bắt đầu đăng
 ### Đối chiếu bằng chứng chạy thật
 
 Cron staging đã hoàn tất một lượt cloud: khoảng 20,6 giây tổng, 80 ms CPU, health ok; không có hàng nào bị xóa vì retention còn dry-run. Điều này kiểm chứng lý do cần ngân sách staging 30 giây nhưng chưa chứng minh vận hành ổn định lâu dài. Bản API chẩn đoán đã publish và Chrome với dữ liệu thử hoàn tất consent/PKCE; OAuth của Antigravity thật vẫn cần theo dõi lần đổi mã để xác định lỗi. Kiểm thử phần mềm, bằng chứng cloud và xác nhận của người dùng là ba lớp bổ sung cho nhau, không thay thế nhau.
+
+Lượt Authenticate Antigravity mới đã được người dùng xác nhận thành công; CSDL cũng có exchange guard đã dùng. Điều này chứng minh bước đổi mã lấy token của lượt mới. Chưa đủ bằng chứng để kết luận nguyên nhân invalid_grant ở lượt cũ, vì vậy không quy lỗi cho người dùng hoặc tuyên bố một thay đổi chẩn đoán đã sửa cơ chế OAuth. Phải kiểm thêm tool đọc và thu hồi để chốt toàn luồng.
