@@ -1,5 +1,7 @@
 # Kế hoạch đưa Sune từ source candidate tới private beta — 2026-10-16
 
+Cập nhật thực hiện 16/10: A–B đã được kiểm chứng theo [hồ sơ staging](STAGING_ACCEPTANCE.md). Production vẫn 001–004. C là bước tiếp theo: chuẩn bị reader backup production riêng, guard quyền capture, archive/restore thật và custody/key ngoài máy; chưa có custody và chưa thực hiện thay đổi production.
+
 ## Mục tiêu và trạng thái xuất phát
 
 Mốc source đã xác minh: e7a9328, khoảng 88% phạm vi private beta, 30 bảng/8 migrations; 136 Node/PostgreSQL, 14 main workerd/Chrome và 3 scheduled workerd đạt. Hồ sơ triển khai gần nhất là API/Pages chỉ đọc với migrations 001–004; phải xác minh lại phiên bản đang chạy trước mọi rollout.

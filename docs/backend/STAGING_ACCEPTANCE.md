@@ -93,3 +93,10 @@ Artifact chỉ đọc production c44c48b được tải và đối chiếu đún
 ## Quan sát tài nguyên trong cửa sổ canary
 
 Lần đọc GraphQL lúc kiểm tra mới nhất, cửa sổ từ 2026-10-16T15:00:00Z tới thời điểm truy vấn: Cloudflare báo 723 invocations status success, errors=0. Đây là trạng thái thực thi Worker, không có nghĩa mọi HTTP response là 2xx; các 401 do thu hồi được xử lý có chủ đích vẫn cần kiểm riêng. Chưa phải soak/load test 24 giờ hoặc chứng minh nhiều host. Thống kê lịch sử trong khung chẩn đoán trước đó có 26 exceededResources; chưa có trace đủ để gắn nguyên nhân cho từng request, không coi số 0 gần đây là đã xử lý triệt để mọi giới hạn runtime.
+
+
+## Chốt phạm vi A–B
+
+Người dùng đã xác nhận dashboard staging vẫn hiển thị dữ liệu mới và 0 người chơi sau khi thu hồi quyền Agent. Các mốc A–B đã có bằng chứng trong phạm vi ghi nhận: target/artifact/isolation và source upgrade rehearsal; Discord/connector/Agent đọc thật; rotation cùng phiên Agent; legacy artifact tương thích API mới; revoke chặn tool mới trong khi dashboard tiếp tục đọc; encrypted saved-file restore rehearsal; Cron observe cloud. Đây không phải kiểm chứng write consent/approval qua Agent thật, hai host độc lập, soak 24 giờ hoặc phục hồi production từ ngoài máy.
+
+Preflight production chỉ đọc sau canary: PostgreSQL 18.6, 23 bảng, migrations 001–004, một connector còn hạn; TLS xác minh. Không migrate production, không cấp role backup production và không tạo/upload archive production. Người dùng chưa có nơi giữ archive/key ngoài máy và yêu cầu hướng dẫn; bước tiếp theo là C. Mã nguồn backup core đã có, còn chuẩn bị reader production riêng và bắt buộc kiểm quyền đúng profile trước capture.

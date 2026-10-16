@@ -703,3 +703,12 @@ Mật khẩu RCON ở lại host. Đổi machine credential không đổi grant 
 ### 401 có thể là kết quả kiểm thử thành công
 
 Sau khi admin thu hồi grant, Agent gửi yêu cầu mới và nhận 401 là hành vi mong đợi. Trái lại, Worker crash hoặc quá giới hạn runtime là lỗi vận hành cần điều tra. Không gộp hai loại này khi đọc số liệu. Cloudflare tách invocation status với HTTP status: một Worker chạy xong bình thường vẫn có thể trả 401 để từ chối truy cập. Vì vậy mốc 723 invocations success/errors=0 trong cửa sổ canary không thay được kiểm tra nội dung server/player hoặc test từ chối sau revoke. [Giải thích chính thức về invocation statuses](https://developers.cloudflare.com/workers/observability/metrics-and-analytics/#invocation-statuses).
+
+
+### Hoàn thành staging rồi mới chuẩn bị backup production
+
+Admin đã xác nhận dashboard vẫn đọc dữ liệu mới/0 người chơi trong khi Agent bị 401 sau revoke. Staging đã kiểm chứng các đường xác thực riêng hoạt động đúng, nhưng dữ liệu staging không phải dữ liệu production. Preflight chỉ đọc vẫn thấy production 23 bảng/001–004; chưa nâng schema.
+
+Backup có hai thành phần: archive mã hóa là dữ liệu, recovery key là khả năng mở dữ liệu. Giữ cả hai trên cùng máy không giúp phục hồi sau khi mất máy; người đọc được cả archive và key có thể giải mã. Cần một nơi ngoài máy cho archive và nơi được bảo vệ riêng cho key, rồi thực sự lấy lại để thử phục hồi. Ví dụ phù hợp khi đã có thiết bị là cloud cá nhân cho archive và USB cất riêng cho key; xem [hướng dẫn chuẩn bị từng bước](docs/backend/BACKUP_CUSTODY.md#hướng-dẫn-từng-bước-cho-lần-đầu). Chưa tạo/upload backup production hoặc chọn dịch vụ thay người dùng.
+
+Phần source tiếp theo là chuẩn bị reader production riêng và chặn dùng nhầm owner/runtime credential khi capture. Core mã hóa/restore đã có; không cần viết lại một hệ thống backup khác. Helper staging phải tiếp tục từ chối production. Custody bên ngoài máy và cổng duyệt rollout vẫn cần hoàn tất trước khi nâng production.
