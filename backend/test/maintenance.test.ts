@@ -145,9 +145,23 @@ test('Dry-run never deletes; apply batches expired data, retains replay/idempote
   await client.query("UPDATE operation_outbox SET deadline=clock_timestamp()-interval '1 second' WHERE operation_id=$1",[operationIds.executing]);
   const auditCount=(await client.query('SELECT count(*)::int n FROM audit_events')).rows[0].n;
   await client.query('SET ROLE sune_maintenance');try {
-    const dry=await maintenanceRun(client,database);assert.equal(dry.mode,'dry-run');assert.equal(dry.due.sessions,3);assert.equal(dry.reconciled,0);
+    const trips={observe:0,apply:0};let phase:'observe'|'apply'='observe';
+    const measured=new Proxy(client,{get(target,key){
+      if(key!=='query'){const value=Reflect.get(target,key);return typeof value==='function'?value.bind(target):value;}
+      return (...args:unknown[])=>{trips[phase]++;return (target.query as Function).apply(target,args);};
+    }});
+    const dry=await maintenanceRun(measured,database);assert.equal(dry.mode,'dry-run');assert.equal(dry.due.sessions,3);assert.equal(dry.reconciled,0);
+    assert.equal(dry.due.auth_exchange_guards,1);assert.equal(dry.due.idempotency_records,0);
+    assert.equal(dry.due.agent_grants,1,'An expired grant referenced by operations remains protected');
+    assert.equal(dry.due.operations,3);assert.deepEqual(dry.deleted,{});
+    assert.ok(trips.observe<=16,`Observe must finish with bounded network round trips; received ${trips.observe}`);
     assert.equal((await client.query("SELECT state FROM operations WHERE id=$1",[operationIds.pending])).rows[0].state,'pending');
-    const first=await maintenanceRun(client,database,true,1);assert.equal(first.deleted.sessions,1);assert.equal(first.reconciled,1);
+    assert.equal((await client.query('SELECT count(*)::int n FROM sessions WHERE expires_at<clock_timestamp()-interval \'7 days\'')).rows[0].n,3);
+    phase='apply';
+    const first=await maintenanceRun(measured,database,true,1);assert.equal(first.deleted.sessions,1);assert.equal(first.reconciled,1);
+    assert.equal(first.due.sessions,dry.due.sessions);assert.equal(first.due.auth_exchange_guards,dry.due.auth_exchange_guards);
+    assert.equal(first.due.agent_grants,dry.due.agent_grants);
+    assert.ok(trips.apply>trips.observe,'Apply retains individual eligibility rechecks and bounded mutations');
     const second=await maintenanceRun(client,database,true,100);assert.equal(second.deleted.sessions,2);assert.equal(second.reconciled,2);
     assert.equal((await client.query('SELECT count(*)::int n FROM auth_exchange_guards WHERE key_hash=$1',[protectedGuard])).rows[0].n,1);
     assert.equal((await client.query('SELECT count(*)::int n FROM idempotency_records WHERE key=$1',[recentKey])).rows[0].n,1);

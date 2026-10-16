@@ -34,3 +34,7 @@ Hồ sơ chi tiết/hash/resource proof riêng ở backend/.local/releases, khô
 - Backup staging thật được capture mã hóa và đọc lại từ tệp đã lưu; restore 30 bảng/9 hàng tại thời điểm chụp, sourceContentVerified=true, quarantined=true. Nguồn chụp trước xác nhận đăng nhập thật; không sao dữ liệu production.
 - Phát hiện/sửa pg-cloudflare thiếu getPeerCertificate khi bật SCRAM-PLUS. Scheduler focused 10/10 đạt; workerd với Neon staging thật đạt observe/health ok, retention dry-run, deleted rỗng. Chưa tính đó là invocation Cron cloud.
 - Worker operations bản đầu đã publish observe; bản sửa tương thích chờ publish và Cron thật. Connector/Agent staging chưa được xác nhận.
+
+## Tối ưu observe trước chốt Cron
+
+Cron cloud version 2c64286b đã kết nối được Neon nhưng hai lượt chạm deadline 20 giây. Không tăng deadline: gộp 9 retention COUNT thành 1 query, giữ operationsdue riêng và nguyên nhánh apply/checks. Build và 20/20 focused đạt; workerd→Neon thật đạt observe/health ok, duration 3653 ms, deleted rỗng. Bản tối ưu chờ publish/Cron xác nhận.

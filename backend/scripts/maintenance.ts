@@ -54,15 +54,25 @@ export async function maintenanceRun(client:pg.Client,expectedDatabase:string,ap
         }
       }
     }
-    for(const rule of retentionRules(schema.tables)) {
+    const rules=retentionRules(schema.tables);
+    if(!apply && rules.length) {
+      // Observe all retention rules in one round trip, using the same database timestamp.
+      // Table names and predicates come only from the fixed, schema-filtered rules above.
       await budget();
-      due[rule.table]=Number((await client.query(`SELECT count(*) AS n FROM public.${rule.table} WHERE ${rule.predicate}`,[at])).rows[0].n);
-      if(apply) {
-        // Recheck eligibility after a concurrent update; never remove a refreshed receipt.
+      const rows=(await client.query<{table_name:string;n:string}>(rules.map(rule=>
+        `SELECT '${rule.table}'::text AS table_name,count(*) AS n FROM public.${rule.table} WHERE ${rule.predicate}`).join(' UNION ALL '),[at])).rows;
+      for(const row of rows)due[row.table_name]=Number(row.n);
+    }else {
+      for(const rule of rules) {
         await budget();
-        const result=await client.query(`DELETE FROM public.${rule.table} WHERE ctid IN
-          (SELECT ctid FROM public.${rule.table} WHERE ${rule.predicate} LIMIT $2) AND (${rule.predicate})`,[at,batch]);
-        deleted[rule.table]=result.rowCount ?? 0;
+        due[rule.table]=Number((await client.query(`SELECT count(*) AS n FROM public.${rule.table} WHERE ${rule.predicate}`,[at])).rows[0].n);
+        if(apply) {
+          // Recheck eligibility after a concurrent update; never remove a refreshed receipt.
+          await budget();
+          const result=await client.query(`DELETE FROM public.${rule.table} WHERE ctid IN
+            (SELECT ctid FROM public.${rule.table} WHERE ${rule.predicate} LIMIT $2) AND (${rule.predicate})`,[at,batch]);
+          deleted[rule.table]=result.rowCount ?? 0;
+        }
       }
     }
     await budget();
