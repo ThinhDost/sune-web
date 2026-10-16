@@ -51,3 +51,8 @@ Connector staging đã enroll, generation 1, báo RCON thật 0 người, allowA
 Cron cloud đã chạy đúng version d9c8befd nhưng vẫn chạm deadline 20 giây tại pha retention: schema 1333 ms, role 4646 ms, lock 412 ms, status 4932 ms, retention 7325 ms; CPU chỉ 61 ms. Số liệu cho thấy thời gian chờ kết nối/query trên đường Cloudflare–Neon chiếm phần lớn. Cấu hình riêng staging chuyển sang tổng tối đa 30 giây đã được parser hỗ trợ, giữ từng SQL tối đa 5 giây, mặc định chung 20 giây và observe/không xóa. Build và 8/8 kiểm thử cấu hình đạt; chờ publish và invocation Cron của version mới.
 
 Ở OAuth Agent staging, người dùng đã nhận mã sau khi cho phép đọc; CSDL xác nhận một quyền active và một consent hoàn tất. Antigravity đổi mã lấy token trả invalid_grant; chưa xác nhận MCP read thành công. Không xem bước tạo mã là kiểm thử toàn luồng đạt.
+
+
+## Chẩn đoán lỗi đổi mã OAuth
+
+Thêm hook SDK chỉ bật khi đồng thời OAUTH_DIAGNOSTICS=true và origin đúng https://sune-web-staging.pages.dev. Log chỉ gồm event/code/status/category/reason trong danh sách cố định; bỏ description, detail, URL, body, cookie, token và mọi ID. Production không bật được hook kể cả đặt nhầm flag. Lỗi trả client giữ nguyên nội dung chung; không đổi kiểm tra mã, PKCE, redirect hay thu hồi quyền. Bốn kiểm thử diagnostic đạt, gồm SDK thật trong workerd với mã tổng hợp sai; 22 kiểm thử release config/artifact đạt. Hồi quy Worker/PostgreSQL đạt 13/13 trường hợp chạy; hai trường hợp opt-in Minecraft thật/browser chưa chạy trong lượt này. Chờ publish và trace lần đổi mã thật.

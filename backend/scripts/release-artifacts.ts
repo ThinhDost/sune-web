@@ -66,9 +66,9 @@ export function assertStagingDeployReady(values:Record<string,string|undefined>,
     const configSha256=hash(configText),secretsSha256=hash(secretsText);
     if(files.configSha256!==configSha256||files.secretsSha256!==secretsSha256)refuse('STAGING_DEPLOY_ARTIFACT_CHANGED');
     const config=row(JSON.parse(configText)),vars=row(config.vars),secrets=row(JSON.parse(secretsText));
-    exact(vars,['PUBLIC_ORIGIN','DISCORD_CLIENT_ID','MCP_ENABLED']);exact(secrets,['DISCORD_CLIENT_SECRET','CURSOR_SIGNING_KEY','OIDC_FLOW_KEY']);
+    exact(vars,['PUBLIC_ORIGIN','DISCORD_CLIENT_ID','MCP_ENABLED','OAUTH_DIAGNOSTICS']);exact(secrets,['DISCORD_CLIENT_SECRET','CURSOR_SIGNING_KEY','OIDC_FLOW_KEY']);
     if(config.name!==target.worker||config.workers_dev!==false||config.preview_urls!==false||config.env!==undefined||config.services!==undefined||
-      config.routes!==undefined||vars.PUBLIC_ORIGIN!==target.origin||vars.DISCORD_CLIENT_ID!==values.DISCORD_CLIENT_ID||vars.MCP_ENABLED!=='true')refuse('STAGING_DEPLOY_TARGET_INVALID');
+      config.routes!==undefined||vars.PUBLIC_ORIGIN!==target.origin||vars.DISCORD_CLIENT_ID!==values.DISCORD_CLIENT_ID||vars.MCP_ENABLED!=='true'||vars.OAUTH_DIAGNOSTICS!=='true')refuse('STAGING_DEPLOY_TARGET_INVALID');
     for(const name of ['DISCORD_CLIENT_SECRET','CURSOR_SIGNING_KEY','OIDC_FLOW_KEY'])if(secrets[name]!==values[name])refuse('STAGING_DEPLOY_SECRET_CHANGED');
     const validated=validateReleaseConfig({target,resources:{accountId:config.account_id,hyperdriveId:binding(config,'hyperdrive','HYPERDRIVE'),
       oauthKvId:binding(config,'kv_namespaces','OAUTH_KV'),serviceBindingWorker:target.worker},runtimeDatabaseUrl:values.NEON_RUNTIME_URL,

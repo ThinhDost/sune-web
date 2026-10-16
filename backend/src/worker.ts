@@ -10,13 +10,14 @@ import serializers from '../.local/compiled/serializers.cjs';
 import type { FastifyInstance } from 'fastify';
 import { fetchRouter } from './fetch-router.js';
 import { agentOAuth,oauthInstanceId } from './agent-oauth.js';
+import { oauthDiagnosticSink } from './oauth-diagnostics.js';
 
 type Limiter = { limit(input: { key: string }): Promise<{ success: boolean }> };
 export type WorkerEnv = {
   PUBLIC_ORIGIN: string; DISCORD_CLIENT_ID: string; DISCORD_CLIENT_SECRET: string;
   CURSOR_SIGNING_KEY: string; OIDC_FLOW_KEY: string;
   HYPERDRIVE: { connectionString: string }; AUTH_LIMITER: Limiter; API_LIMITER: Limiter;
-  MCP_ENABLED?: string; OAUTH_KV?: unknown;
+  MCP_ENABLED?: string; OAUTH_KV?: unknown; OAUTH_DIAGNOSTICS?: string;
 };
 const env = bindings as unknown as WorkerEnv;
 const config = readConfig({ NODE_ENV: 'production', PUBLIC_ORIGIN: env.PUBLIC_ORIGIN,
@@ -89,7 +90,8 @@ export default {
         if(instanceId) {
           if(!mcpAvailable)return failure(503,'MCP_NOT_READY','MCP authorization is not enabled');
           const oauthRequest=new Request(request.url,{method:request.method,headers:request.headers,...(payload?{body:new Uint8Array(payload)}:{})});
-          const response=await agentOAuth(oauthRequest,pool,config,{OAUTH_KV:env.OAUTH_KV},ctx as Parameters<typeof agentOAuth>[4]);
+          const response=await agentOAuth(oauthRequest,pool,config,{OAUTH_KV:env.OAUTH_KV},ctx as Parameters<typeof agentOAuth>[4],
+            oauthDiagnosticSink(env.OAUTH_DIAGNOSTICS,env.PUBLIC_ORIGIN,event=>console.warn(JSON.stringify(event))));
           const responseHeaders=new Headers(response.headers);
           for(const [name,value]of Object.entries(securityHeaders))responseHeaders.set(name,value);
           // The consent form needs a non-null browser-generated POST Origin.

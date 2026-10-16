@@ -130,7 +130,9 @@ export function stagingWorkerConfig(base:BaseConfig,infrastructure:StagingInfras
   if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Array.isArray(base.compatibility_flags)||!base.compatibility_flags.includes('nodejs_compat'))refuse('STAGING_WORKER_CONFIG_INVALID');
   return {$schema:join(backendRoot,'node_modules/wrangler/config-schema.json'),name:target.worker,main:join(backendRoot,'src/worker.ts'),
     compatibility_date:date,compatibility_flags:[...base.compatibility_flags],build:{cwd:backendRoot,command:'npm run build && node scripts/build-worker-schemas.mjs'},
-    workers_dev:false,preview_urls:false,vars:{PUBLIC_ORIGIN:target.origin,DISCORD_CLIENT_ID:values.DISCORD_CLIENT_ID!,MCP_ENABLED:'true'},
+    workers_dev:false,preview_urls:false,vars:{PUBLIC_ORIGIN:target.origin,DISCORD_CLIENT_ID:values.DISCORD_CLIENT_ID!,MCP_ENABLED:'true',
+      // This function rejects every non-staging target above.
+      OAUTH_DIAGNOSTICS:target.environment==='staging'&&target.worker==='sune-api-staging'&&target.origin==='https://sune-web-staging.pages.dev'?'true':'false'},
     ratelimits:[{name:'AUTH_LIMITER',namespace_id:'1558011',simple:{limit:10,period:60}},{name:'API_LIMITER',namespace_id:'1558012',simple:{limit:120,period:60}}],
     observability:{enabled:false},account_id:accountId,hyperdrive:[{binding:'HYPERDRIVE',id:id(infrastructure.hyperdriveId)}],kv_namespaces:[{binding:'OAUTH_KV',id:id(infrastructure.oauthKvId)}]};
 }

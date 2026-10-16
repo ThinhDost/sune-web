@@ -9,6 +9,7 @@ import { adminAccess } from './lifecycle.js';
 import { serverAccess } from './reads.js';
 import { agentAccess, type AgentProps } from './agent-access.js';
 import { mcpGateway } from './mcp-gateway.js';
+import { emitOAuthDiagnostic,type OAuthDiagnosticSink } from './oauth-diagnostics.js';
 
 export type OAuthEnv={OAUTH_KV:unknown};
 type ExecutionContext=Parameters<OAuthAuthorizationServer<OAuthEnv>['fetch']>[2];
@@ -44,12 +45,12 @@ async function guarded<T>(pool:pg.Pool,kind:string,path:string,raw:string,run:(c
   });
 }
 
-export async function agentOAuth(request:Request,pool:pg.Pool,config:Config,env:OAuthEnv,ctx:ExecutionContext):Promise<Response> {
+export async function agentOAuth(request:Request,pool:pg.Pool,config:Config,env:OAuthEnv,ctx:ExecutionContext,diagnostics?:OAuthDiagnosticSink):Promise<Response> {
   const path=new URL(request.url).pathname,id=oauthInstanceId(path);if(!id)return failure(404,'not_found');
   const resource=config.origin+'/mcp/'+id,issuer=config.origin+'/oauth/'+id;
   const authorization=new OAuthAuthorizationServer<OAuthEnv>({issuer,resources:[resource],authorizeEndpoint:issuer+'/authorize',tokenEndpoint:issuer+'/token',clientRegistrationEndpoint:issuer+'/register',
     scopesSupported:['mcp:read','mcp:write'],accessTokenTTL:900,refreshTokenTTL:7*86400,clientRegistrationTTL:7*86400,allowTokenExchangeGrant:false,clientIdMetadataDocumentEnabled:false,
-    onError:error=>Response.json({error:error.code,error_description:'The authorization request could not be completed'},{status:error.status,headers:{...error.headers,...secureHeaders}}),
+    onError:error=>{emitOAuthDiagnostic(error,diagnostics);return Response.json({error:error.code,error_description:'The authorization request could not be completed'},{status:error.status,headers:{...error.headers,...secureHeaders}});},
     tokenExchangeCallback:async options=>{
       try{const live=await agentAccess(pool,config,id,options.props as AgentProps,options.clientId);
         if(options.requestedScope.some(scope=>!live.grant_scopes.includes(scope)))throw new ApiError(403,'WRITE_SCOPE_REQUIRED','Authorize the requested scope');}catch(error){

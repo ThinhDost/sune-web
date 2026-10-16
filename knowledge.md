@@ -651,3 +651,10 @@ Tham khảo: [node-postgres SSL/channel binding](https://node-postgres.com/featu
 Cần phân biệt **CPU time** (thời gian Worker tính toán) với **wall time** (tổng thời gian, gồm chờ mạng và CSDL). Cron staging đo CPU 61 ms nhưng gần 20 giây wall time, hết hạn ở bước đếm retention. Gộp query và tránh SET statement_timeout lặp đã giảm roundtrip nhưng không loại bỏ độ trễ đường mạng. Vì vậy chỉ cấu hình staging được nâng tổng ngân sách từ 20 lên 30 giây để kiểm chứng tiếp; mặc định chung vẫn 20 giây, mỗi SQL tối đa 5 giây và deadline tổng vẫn đóng kết nối khi hết giờ.
 
 Đây là điều chỉnh dựa trên số đo, không mở thời gian vô hạn. Scheduler tiếp tục dùng tài khoản chỉ đọc, không bật xóa retention, không thay production. Chỉ một invocation Cron cloud đúng version chạy thành công mới chứng minh cấu hình phù hợp; kết quả workerd trên máy không thay thế bằng chứng này.
+
+
+### Chẩn đoán OAuth mà không ghi bí mật vào log
+
+Luồng Agent gồm: đăng ký client → chuyển trình duyệt sang Sune → admin cho phép → Sune trả authorization code → CLI gửi code cùng PKCE verifier để đổi access token → gọi MCP. Nhận code chỉ chứng minh đã qua bước cho phép; chưa chứng minh đổi token hay đọc server thành công.
+
+PKCE buộc mã được đổi bởi đúng phiên CLI đã bắt đầu đăng nhập. Mã sai, đã dùng, sai redirect, không khớp verifier hoặc quyền bị thu hồi đều có thể bị từ chối; không nên tắt các kiểm tra này để làm đăng nhập chạy được. Phản hồi công khai dùng lỗi chung, còn chẩn đoán nội bộ staging ghi một nhóm lỗi cố định từ SDK. Chỉ lấy các trường có trong danh sách cho phép, không log toàn bộ Error/request: URL OAuth có thể chứa code, header chứa cookie/token và detail có định danh người dùng. Hook này bị khóa vào origin staging và mặc định production tắt; logger hỏng cũng không được đổi kết quả giao dịch OAuth.

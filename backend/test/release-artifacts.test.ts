@@ -75,7 +75,7 @@ function deployment(){
   const root=resolve('backend');
   const config={name:'sune-api-staging',account_id:'1'.repeat(32),main:join(root,'src','worker.ts'),compatibility_date:'2026-10-01',compatibility_flags:['nodejs_compat'],
     build:{cwd:root,command:'npm run build && node scripts/build-worker-schemas.mjs'},workers_dev:false,preview_urls:false,
-    vars:{PUBLIC_ORIGIN:'https://sune-web-staging.pages.dev',DISCORD_CLIENT_ID:values.DISCORD_CLIENT_ID,MCP_ENABLED:'true'},
+    vars:{PUBLIC_ORIGIN:'https://sune-web-staging.pages.dev',DISCORD_CLIENT_ID:values.DISCORD_CLIENT_ID,MCP_ENABLED:'true',OAUTH_DIAGNOSTICS:'true'},
     hyperdrive:[{binding:'HYPERDRIVE',id:'2'.repeat(32)}],kv_namespaces:[{binding:'OAUTH_KV',id:'3'.repeat(32)}]};
   const secrets={DISCORD_CLIENT_SECRET:values.DISCORD_CLIENT_SECRET,CURSOR_SIGNING_KEY:values.CURSOR_SIGNING_KEY,OIDC_FLOW_KEY:values.OIDC_FLOW_KEY};
   const configText=JSON.stringify(config),secretsText=JSON.stringify(secrets);
@@ -99,7 +99,7 @@ test('Deploy gate returns only safe target evidence and rejects stale input, fal
 
 test('Deploy gate refuses production origins/names, extra bindings/variables/secrets and changed secret values',()=>{
   const d=deployment();
-  for(const change of [{name:'sune-api'},{vars:{...d.config.vars,PUBLIC_ORIGIN:'https://sune-web.pages.dev'}},{workers_dev:true},
+  for(const change of [{name:'sune-api'},{vars:{...d.config.vars,PUBLIC_ORIGIN:'https://sune-web.pages.dev'}},{workers_dev:true},{vars:{...d.config.vars,OAUTH_DIAGNOSTICS:'false'}},
     {routes:['example.invalid/*']},{env:{production:{}}},{services:[{binding:'SUNE_API',service:'sune-api'}]},
     {hyperdrive:[...d.config.hyperdrive,{binding:'EXTRA',id:'4'.repeat(32)}]},{vars:{...d.config.vars,PRIVATE_VAR:marker}}]){
     const config=JSON.stringify({...d.config,...change});

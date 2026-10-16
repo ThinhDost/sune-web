@@ -121,6 +121,8 @@ test('Generated staging config has absolute build paths and isolated resources/r
   const values={DISCORD_CLIENT_ID:'1558007339959848971',DISCORD_CLIENT_SECRET:marker,CURSOR_SIGNING_KEY:Buffer.alloc(32,5).toString('base64'),OIDC_FLOW_KEY:Buffer.alloc(32,6).toString('base64')};
   const base={name:'sune-api',account_id:hex('account'),compatibility_date:'2026-10-01',compatibility_flags:['nodejs_compat'],vars:{PUBLIC_ORIGIN:'https://sune-web.pages.dev',PRIVATE_VAR:marker}};
   const config=stagingWorkerConfig(base,infrastructure,values,resolve('backend'));
+  assert.equal(config.vars.OAUTH_DIAGNOSTICS,'true');
+  assert.throws(()=>stagingWorkerConfig(base,{...infrastructure,target:releaseTarget('production')},values,resolve('backend')),/STAGING_WORKER_CONFIG_INVALID/);
   assert.equal(config.name,'sune-api-staging');assert.equal(config.vars.PUBLIC_ORIGIN,'https://sune-web-staging.pages.dev');assert.equal(config.vars.DISCORD_CLIENT_ID,values.DISCORD_CLIENT_ID);
   assert.equal(config.workers_dev,false);assert.equal(config.preview_urls,false);assert.equal(config.hyperdrive[0]!.id,ids.stageHd);assert.equal(config.kv_namespaces[0]!.id,ids.stageKv);
   assert.equal(config.ratelimits.some(limit=>['1558001','1558002'].includes(limit.namespace_id)),false);
