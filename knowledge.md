@@ -574,3 +574,20 @@ Observe không xóa. Explicit apply mới dọn dữ liệu đủ điều kiện
 **Giới hạn kiểm chứng:** PostgreSQL riêng kiểm tra race/isolation/recovery/role/scheduler; workerd kiểm tra bundle và OAuth/MCP. Chưa xác nhận TLS scheduler tới Neon production, lịch cloud thật, hai host độc lập/tải dài hoặc DR production. Source hiện 30 bảng/8 migrations; hồ sơ production vẫn 001–004 tới khi rollout riêng. Xem [SCHEDULED_OPERATIONS.md](docs/backend/SCHEDULED_OPERATIONS.md).
 
 **Chốt kiểm chứng 2026-10-16:** 136/136 bài Node/PostgreSQL, 14 bài main workerd có Chrome consent và callback SSE chậm, 3/3 bài scheduled workerd. Một bài Minecraft thật được skip vì đợt này không đổi RCON/connector artifact. Kiểm tra phục hồi bổ sung lease/counter có dữ liệu: bản phục hồi phải rỗng trạng thái admission, trong khi slot ở database nguồn không bị xóa. Chưa deploy hoặc bật lịch thật.
+
+
+## 25. Vì sao bước tiếp theo là staging và diễn tập phát hành — 2026-10-16
+
+Mã nguồn đã qua kiểm thử local chưa chứng minh mọi binding, quyền Neon, chứng chỉ TLS, callback Discord và client thật khớp nhau trên cloud. Kế hoạch tiếp theo nằm trong [NEXT_RELEASE_PLAN.md](docs/backend/NEXT_RELEASE_PLAN.md). Đây là kế hoạch, chưa là triển khai.
+
+**Staging** là môi trường thử đầy đủ tách production: database, Worker/Pages, OAuth KV, khóa phiên và connector thử có target riêng. Không đổi vài tên rồi tái dùng credential production. Cấu hình Sune hiện còn target production cố định, nên công cụ tách môi trường là công việc mã nguồn đầu tiên. Branch database mới cũng cần xử lý dữ liệu/credential đã copy; “cô lập dữ liệu ghi” không tự biến token cũ thành an toàn.
+
+**Thứ tự khác nhau có hậu quả:** source mới dùng capacity tables/grants. Publish API trước schema/quyền khiến request bị từ chối có chủ đích. Vì vậy diễn tập rồi mới migrate đầy đủ 005–008, kiểm tra grants, publish API và cuối cùng phân phối connector mới. CLI migration hiện áp mọi file còn thiếu; không tự suy ra một flag chọn từng migration.
+
+**Rollback và restore khác nhau:** rollback đổi bản code; nó không quay lại database/KV/credential bên ngoài. Connector mới cần route identity/rotation nên không rollback API về bản004 sau khi nâng connector. Restore từ backup là quy trình phục hồi riêng, có thể mất thay đổi từ sau thời điểm chụp; phải quarantine credential/jobs trước cutover.
+
+**Canary** là thử một host được kiểm soát trước, giữ chỉ đọc rồi mới opt-in hai lệnh có phê duyệt. Tắt gateway MCP không hủy mọi job đã approve; start permit/receipt và host state phải được kiểm tra khi có sự cố. Kết quả unknown là điều chưa biết, không phải bằng chứng được phép gửi lại lệnh.
+
+**Vận hành gồm nhiều lớp:** Cron chạy status/retention chưa là backup định kỳ hay cảnh báo đã đến người nhận. Cần nơi giữ archive/key ngoài máy, người nhận, khử trùng lặp cảnh báo và bộ theo dõi nhịp chạy độc lập. RPO là lượng dữ liệu chấp nhận mất theo thời gian; RTO là thời gian muốn phục hồi. Hai giá trị phải được thống nhất rồi kiểm chứng bằng diễn tập.
+
+Hai server local giúp thử scope/recovery nhưng không chứng minh độc lập mạng/hệ điều hành. Mốc nhiều host cần máy thứ hai có quyền chạy connector; PikaMC/SFTP không phải yêu cầu bắt buộc của nền tảng. Phần trăm private beta vẫn 88% cho tới khi các cổng kế hoạch có bằng chứng, không tăng chỉ vì đã viết kế hoạch.

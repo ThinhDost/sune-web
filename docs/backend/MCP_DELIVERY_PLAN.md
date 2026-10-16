@@ -104,3 +104,7 @@ Thanh toán/subscriptions/webhooks nằm ngoài phạm vi hiện tại. Nếu sa
 - **Trước adapter PikaMC:** bên vận hành cung cấp HTTPS/private route, server binding và credential riêng phù hợp phạm vi; nhánh này không chặn connector MVP.
 
 Tác nhân chính thực hiện từng mốc, cập nhật API contract/implementation status/knowledge, chạy kiểm tra phù hợp và commit/push đúng phạm vi sau mỗi phần hoàn tất. Chỉ deploy khi có yêu cầu tương ứng. Plan này không tự provision tài nguyên, cài Minecraft hoặc đổi host hiện có.
+
+## Kế hoạch phát hành cụ thể sau e7a9328
+
+Thực hiện theo [NEXT_RELEASE_PLAN.md](NEXT_RELEASE_PLAN.md): A staging/preflight → B rehearsal → C backup/operator → D rollout chỉ đọc → E write consent/approval thật → F observe/cảnh báo → G retention/backup/DR → H nhiều host/tải. Cổng kiểm chứng, dữ liệu cần người dùng cung cấp và ranh giới rollback được ghi rõ; phần trăm hiện tại vẫn 88%.

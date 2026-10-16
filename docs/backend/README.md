@@ -35,3 +35,7 @@ Khảo sát ngày 2026-10-05 giữ nguyên frontend. Đợt ngày 2026-10-08 c�
 ## Source cập nhật 2026-10-15
 
 [Hạn mức dùng chung](CAPACITY_LIMITS.md) và [scheduler riêng](SCHEDULED_OPERATIONS.md) bổ sung 008, tổng 30 bảng/8 migrations. Chưa rollout 005–008; scheduler mặc định tắt/observe, chưa gửi cảnh báo. Tiến độ source private beta khoảng 88%; knowledge mục 23–24 giải thích kiến trúc/dataflow/bảo mật. Phần trên ghi bằng chứng các mốc trước.
+
+## Kế hoạch thực hiện tiếp theo
+
+[NEXT_RELEASE_PLAN.md](NEXT_RELEASE_PLAN.md) chốt tám mốc từ công cụ staging/release, rehearsal/backup, rollout 005–008, Antigravity có phê duyệt tới scheduler/cảnh báo/DR/nhiều host. Điểm bắt đầu là tách staging khỏi target production cố định. Đây là kế hoạch, không làm tăng tiến độ hay tự kích hoạt triển khai.
