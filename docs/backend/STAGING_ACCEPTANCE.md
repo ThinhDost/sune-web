@@ -78,3 +78,18 @@ Người dùng xác nhận Antigravity profile sune-staging-readonly-dc1f3a5f đ
 Canary 2026-10-16T15:51:59Z trên duy nhất connector staging: xác minh PID/lệnh/thời điểm tạo process sở hữu, ACL thư mục, không pending rotation/operation, allowApprovedWrites=false; dừng connector, chạy CLI --recover-lock --rotate --once rồi khởi động lại cùng settings. Generation 1→2, credential đổi; connector/connection/deployment/binding giữ nguyên, sequence tăng, report fresh/connected/0 người chơi. Khóa cũ GET identity=401, khóa mới=200; retry đúng rotationId/deployment/credential mới bằng bearer cũ=200, không thêm event hoặc generation (chỉ một event mới). Ba grant Agent giữ nguyên ID/revision/state/scopes trong CSDL. Sau restart process lock đúng chủ và report mới thế hệ 2 đạt. Không đổi RCON password, không chạy write, không mutate production.
 
 Đang chờ người dùng gọi tool mới bằng cùng phiên Antigravity, không Authenticate lại, để xác nhận token Agent còn dùng sau rotation; sau đó còn kiểm thử thu hồi và dashboard staging. Proof riêng trong backend/.local/releases/staging-rotation-proof.json không chứa credential.
+
+
+Người dùng đã gọi tool mới bằng cùng phiên/profile Antigravity sau rotation, không Authenticate/cấp quyền lại, và xác nhận vẫn online/0 người chơi. Như vậy canary rotation đã có bằng chứng Agent thật, bổ sung cho so sánh grant CSDL. Đang chờ kiểm thử thu hồi quyền Agent và dashboard staging.
+
+
+## Thu hồi Agent và tương thích connector cũ
+
+Người dùng yêu cầu tool đọc mới sau khi tự thu hồi trên staging và báo MCP Gateway 401 Unauthorized / invalid_token. Đối chiếu CSDL: 0 quyền active, 3 quyền revoked; connection vẫn ready, credential generation 2 và report fresh/connected/0 người chơi. Phần mô tả refresh trong câu trả lời của Agent chưa được coi là một trace refresh riêng; bằng chứng lần này là yêu cầu đọc mới bị chặn và trạng thái grant trong CSDL. Chưa có xác nhận dashboard từ người dùng.
+
+Artifact chỉ đọc production c44c48b được tải và đối chiếu đúng bytes với Git: 8343 bytes, SHA256 6cd7eba0b2a857d1cbcb9e5d1cfdaf3d2548b7bfc88b81cf9316a151b58b5185. Sau audit, canary dùng cùng settings canonical trên staging, tạm dừng đúng process candidate, phục hồi lock chết bằng CLI hiện hành, chạy artifact cũ --once rồi chạy lại candidate. Legacy report được API mới chấp nhận: sequence tăng đúng một, generation 2 và toàn bộ field settings mới được giữ, deployment/binding không đổi, không thêm rotation event, Minecraft connected/0 người chơi/report mới. Candidate sau restart tiếp tục báo dữ liệu mới; quyền Agent vẫn revoked, host writes vẫn false. Không chạy hai connector đồng thời hoặc khôi phục settings cũ. Proof riêng ở staging-legacy-compatibility-proof.json và staging-revocation-proof.json.
+
+
+## Quan sát tài nguyên trong cửa sổ canary
+
+Lần đọc GraphQL lúc kiểm tra mới nhất, cửa sổ từ 2026-10-16T15:00:00Z tới thời điểm truy vấn: Cloudflare báo 723 invocations status success, errors=0. Đây là trạng thái thực thi Worker, không có nghĩa mọi HTTP response là 2xx; các 401 do thu hồi được xử lý có chủ đích vẫn cần kiểm riêng. Chưa phải soak/load test 24 giờ hoặc chứng minh nhiều host. Thống kê lịch sử trong khung chẩn đoán trước đó có 26 exceededResources; chưa có trace đủ để gắn nguyên nhân cho từng request, không coi số 0 gần đây là đã xử lý triệt để mọi giới hạn runtime.

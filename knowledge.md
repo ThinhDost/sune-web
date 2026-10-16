@@ -676,3 +676,30 @@ Connector tạo secret ngẫu nhiên mới, lưu pendingRotation vào settings t
 Canary staging đã chứng minh generation 1→2, khóa cũ trả 401, khóa mới 200, retry giữ generation và chỉ một event mới, report Minecraft vẫn mới với 0 người chơi, các grant trong CSDL không đổi. Xác nhận Agent dùng lại token cũ là một bước riêng, không được suy từ việc connector report thành công.
 
 Settings chứa credential và mật khẩu RCON dưới dạng rõ để tiến trình đọc được; trên Windows cần ACL bảo vệ cả thư mục cha vì ghi file dùng temp rồi rename. Không sao settings sang host khác hoặc xóa journal/lock đang có tiến trình sở hữu. Lượt thử này chỉ dừng đúng process connector staging đã kiểm tra PID/lệnh/thời điểm tạo; Minecraft tiếp tục chạy và quyền ghi giữ tắt.
+
+
+Người dùng tiếp tục xác nhận Antigravity gọi tool mới thành công bằng cùng phiên sau rotation, không cần đăng nhập lại. Đây là bằng chứng tách biệt giữa machine credential và quyền OAuth của Agent. Kiểm thử thu hồi sẽ kiểm tra chiều ngược lại: dừng quyền Agent nhưng connector và phiên web của admin vẫn hoạt động.
+
+
+### Thu hồi quyền Agent và tương thích khi nâng backend
+
+Lượt thử staging đã chặn yêu cầu đọc mới của Agent bằng 401 sau khi admin thu hồi; cả ba grant thử đều revoked. Connector vẫn ready và gửi report mới vì machine credential không bị thu hồi. Backend kiểm tra grant hiện hành trong PostgreSQL mỗi lần dùng MCP; không chỉ tin token còn hạn hoặc chờ bản cache OAuth thay đổi. Nhờ vậy admin có thể dừng một Agent mà không phải ngắt Minecraft hoặc dừng thu thập dữ liệu cho dashboard.
+
+Artifact connector cũ thật cũng đã chạy một lượt trên API staging mới với cùng settings thế hệ 2 và giữ nguyên các trường mới. Đây là kiểm thử tương thích tiến: triển khai API mới trước rồi nâng từng connector. Kết quả này không chứng minh API cũ hỗ trợ connector mới; không được suy ngược thành quyền rollback API về bản thiếu rotation. Chỉ dừng đúng connector thử, không sao journal/settings hoặc chạy hai process cùng một credential.
+
+```mermaid
+flowchart LR
+  Admin["Admin trên web"] -->|"session cookie + CSRF"|API["API Sune"]
+  Agent["Antigravity"] -->|"OAuth token"|MCP["MCP gateway"]
+  Minecraft["Minecraft / RCON nội bộ"] -->|"kết quả list"|Connector["Connector tại host"]
+  Connector -->|"machine credential + report"|API
+  API -->|"kiểm hash / lưu report"|DB["PostgreSQL"]
+  MCP -->|"kiểm grant / đọc observation"|DB
+```
+
+Mật khẩu RCON ở lại host. Đổi machine credential không đổi grant Agent; thu hồi grant Agent không thu hồi phiên web của admin. Các đường xác thực dùng chung dữ liệu ràng buộc trong PostgreSQL nhưng có phạm vi riêng.
+
+
+### 401 có thể là kết quả kiểm thử thành công
+
+Sau khi admin thu hồi grant, Agent gửi yêu cầu mới và nhận 401 là hành vi mong đợi. Trái lại, Worker crash hoặc quá giới hạn runtime là lỗi vận hành cần điều tra. Không gộp hai loại này khi đọc số liệu. Cloudflare tách invocation status với HTTP status: một Worker chạy xong bình thường vẫn có thể trả 401 để từ chối truy cập. Vì vậy mốc 723 invocations success/errors=0 trong cửa sổ canary không thay được kiểm tra nội dung server/player hoặc test từ chối sau revoke. [Giải thích chính thức về invocation statuses](https://developers.cloudflare.com/workers/observability/metrics-and-analytics/#invocation-statuses).
