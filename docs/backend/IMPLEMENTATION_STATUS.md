@@ -1,5 +1,7 @@
 # Backend implementation status
 
+Cập nhật 17/10: reader production riêng, capture mã hóa và rehearsal file thật đã đạt (23 bảng/53 hàng, schema 001–004). Drive/Bitwarden đã được người dùng chuẩn bị; lưu/lấy lại archive/key và rehearsal hai bản lấy lại đang chờ. Cổng C chưa đóng; 88% giữ nguyên và chưa rollout production. Xem [hồ sơ backup](PRODUCTION_BACKUP_ACCEPTANCE.md) và [bước người dùng thực hiện](PRODUCTION_BACKUP_HANDOFF.md).
+
 Staging 2026-10-16: isolated API/Pages/Neon migrations 001–008 are deployed; Discord login/logout and the local connector are verified. The observe-only cloud scheduler has two healthy invocations. Antigravity staging authentication and real server/player reads are confirmed. Connector rotation 1→2 passed API/report checks and the user confirmed continued Agent reads without reauthentication; revocation rejects fresh Agent calls and the legacy connector also reports correctly to the new API. The user confirmed fresh dashboard data after revocation. Staging A–B is accepted within the recorded scope; production backup reader/custody preparation is next. Production remains read-only 001–004. See [acceptance evidence](STAGING_ACCEPTANCE.md).
 
 Updated 2026-10-16. The implementation is in [`backend/`](../../backend/README.md). Cloudflare Workers + PostgreSQL production is implemented; see [deployment instructions](PRODUCTION_DEPLOYMENT.md). Node/Fastify remains the local runtime; Workers executes the same route definitions through a Fetch adapter. Architecture/blueprint documents include features still unimplemented.

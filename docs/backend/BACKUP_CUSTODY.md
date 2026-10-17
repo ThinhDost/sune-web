@@ -19,7 +19,7 @@ Cập nhật 2026-10-17. Người dùng đã chuẩn bị Drive và Bitwarden; c
 5. Chỉ báo đã chuẩn bị Drive và Bitwarden, không gửi email đăng nhập, mật khẩu, mã 2FA hoặc key. Chưa cần cấp quyền tài khoản cho Agent.
 6. Khi công cụ Sune đã tạo archive/key production và diễn tập local, bạn tự tải riêng archive lên Drive và lưu toàn bộ nội dung key vào Secure Note. Sau đó lấy lại từ hai nơi để kiểm chứng phục hồi. Không tải key lên thư mục archive, không dán key vào chat hay tạo link công khai.
 
-Mục tiêu trước mắt là giữ được bản phục hồi khi mất máy Windows hiện tại, với hai nơi được bảo vệ khác nhau. Không tự mua gói, cài extension/app hoặc tạo tài khoản thay người dùng. Production tiếp tục 001–004 trong lúc chuẩn bị; reader backup production và guard kiểm quyền capture là công việc source còn tiếp theo.
+Mục tiêu trước mắt là giữ được bản phục hồi khi mất máy Windows hiện tại, với hai nơi được bảo vệ khác nhau. Không tự mua gói, cài extension/app hoặc tạo tài khoản thay người dùng. Production tiếp tục 001–004. Reader/guard production đã qua kiểm thử và được dùng chụp/rehearsal thật; xem [bằng chứng](PRODUCTION_BACKUP_ACCEPTANCE.md). Custody ngoài máy vẫn chờ lưu/lấy lại và kiểm chứng.
 
 ## Bạn cần chuẩn bị gì?
 
@@ -54,7 +54,7 @@ Cần chốt thêm thời gian chấp nhận mất dữ liệu (RPO), thời gia
 
 ## Hướng dẫn từng bước cho lần đầu
 
-Hiện đã chốt kiểm thử staging. **Chưa có archive production để tải lên.** Chuẩn bị nơi lưu trước; sau đó mới tạo đúng bản backup production và kiểm chứng phục hồi. Tệp staging đã thử không thay thế backup production.
+Hiện đã chốt kiểm thử staging. **Đã có archive production chụp và phục hồi thử local ngày 17/10.** Người dùng đã chuẩn bị Drive/Bitwarden; làm theo [hướng dẫn đúng tệp](PRODUCTION_BACKUP_HANDOFF.md) để lưu và lấy lại. Các bước từ đầu bên dưới được giữ để tham khảo. Tệp staging đã thử không thay thế backup production.
 
 Nếu bạn sẵn có Google Drive và một USB/ổ rời, có thể dùng cách sau:
 

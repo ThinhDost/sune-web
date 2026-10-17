@@ -751,3 +751,12 @@ flowchart LR
 
 Mã SHA-256 giúp nhận đúng archive, còn GCM xác thực nội dung khi giải mã. Lượt restore bằng file/key gốc chỉ chứng minh backup local. Để chứng minh custody, phải tải archive từ Drive và lấy toàn bộ key JSON từ Bitwarden vào tệp mới, so hash rồi rehearsal bằng hai bản lấy lại này. SQL backup không chứa world Minecraft, RCON/settings/journal, Cloudflare OAuth KV hoặc bindings/secrets; phục hồi local chưa phải cutover production. Xem [runbook](docs/backend/OPERATIONS_RUNBOOK.md) và [custody](docs/backend/BACKUP_CUSTODY.md).
 Build TypeScript đạt. Các focused suite đã đạt: preparation reader 10/10, guard/CLI production 5/5, backup/maintenance 10/10 và operator-role 6/6. Kiểm thử dùng PostgreSQL tạm/synthetic; bằng chứng production thật và custody được ghi riêng sau khi thực hiện.
+
+
+### Bằng chứng backup production thật
+
+Sau source commit 229aa5c, helper đã chuẩn bị reader production đúng quyền; snapshot chụp lúc 2026-10-17T10:50:37.617Z có 23 bảng/4 migrations. Đọc lại archive đã lưu và phục hồi local cùng PostgreSQL major 18 đạt 23 bảng/53 hàng; sourceContentVerified=true và quarantined=true. SHA-256 archive là 1aea38efd2bd142abb64b13209ca0be4093375ecd3bb889bac86c5dd7f5acb5b. Production vẫn 001–004 và API/Pages cũ; chỉ chuẩn bị quyền đọc, không thay dữ liệu ứng dụng hoặc bật maintenance.
+
+Lượt này dùng file/key gốc tại máy, nên custody ngoài máy vẫn chưa đạt. Người dùng sẽ tự lưu archive vào Drive, toàn bộ key JSON vào Bitwarden, rồi lấy lại vào tệp khác để thử tiếp. Hướng dẫn đường dẫn cụ thể tại [PRODUCTION_BACKUP_HANDOFF.md](docs/backend/PRODUCTION_BACKUP_HANDOFF.md); phạm vi bằng chứng và inventory phục hồi tại [PRODUCTION_BACKUP_ACCEPTANCE.md](docs/backend/PRODUCTION_BACKUP_ACCEPTANCE.md).
+
+Preflight thấy connector production thử đã hết hạn, không có grant Agent active. Backup không cấp lại credential; canary production sau này phải enroll theo luồng chính thức. Đây cũng là lý do không suy “database phục hồi được” thành “toàn bộ dịch vụ/Minecraft đã hoạt động lại”.

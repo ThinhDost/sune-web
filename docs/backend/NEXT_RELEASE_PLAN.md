@@ -1,5 +1,7 @@
 # Kế hoạch đưa Sune từ source candidate tới private beta — 2026-10-16
 
+Cập nhật 17/10: reader production riêng, capture mã hóa và rehearsal file thật đã đạt (23 bảng/53 hàng, schema 001–004). Drive/Bitwarden đã được người dùng chuẩn bị; lưu/lấy lại archive/key và rehearsal hai bản lấy lại đang chờ. Cổng C chưa đóng; 88% giữ nguyên và chưa rollout production. Xem [hồ sơ backup](PRODUCTION_BACKUP_ACCEPTANCE.md) và [bước người dùng thực hiện](PRODUCTION_BACKUP_HANDOFF.md).
+
 Cập nhật thực hiện 16/10: A–B đã được kiểm chứng theo [hồ sơ staging](STAGING_ACCEPTANCE.md). Production vẫn 001–004. C là bước tiếp theo: chuẩn bị reader backup production riêng, guard quyền capture, archive/restore thật và custody/key ngoài máy; chưa có custody và chưa thực hiện thay đổi production.
 
 ## Mục tiêu và trạng thái xuất phát

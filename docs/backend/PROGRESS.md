@@ -1,5 +1,7 @@
 # Tiến độ Sune — 2026-10-16
 
+Cập nhật 17/10: reader production riêng, capture mã hóa và rehearsal file thật đã đạt (23 bảng/53 hàng, schema 001–004). Drive/Bitwarden đã được người dùng chuẩn bị; lưu/lấy lại archive/key và rehearsal hai bản lấy lại đang chờ. Cổng C chưa đóng; 88% giữ nguyên và chưa rollout production. Xem [hồ sơ backup](PRODUCTION_BACKUP_ACCEPTANCE.md) và [bước người dùng thực hiện](PRODUCTION_BACKUP_HANDOFF.md).
+
 Cập nhật staging 16/10: API/Pages/Neon 001–008 đã deploy tách biệt, Discord login/logout và connector thật đạt; Cron observe có hai lượt cloud khỏe. Người dùng xác nhận Antigravity Authenticate và đọc online/0 người chơi; rotation staging 1→2 đạt API/report và Agent đọc tiếp bằng cùng phiên, revoke đã chặn tool mới và connector cũ tương thích API mới; dashboard sau revoke cũng được xác nhận mới/0 người chơi. A–B đã chốt trong phạm vi bằng chứng; tiếp theo là reader/backup/custody production ở cổng C. Ước lượng 88% và production 001–004 giữ nguyên; xem [bằng chứng staging](STAGING_ACCEPTANCE.md).
 
 **Trước đợt này: khoảng 85% / 100%. Sau nền hạn mức và scheduler đã kiểm chứng: khoảng 88% / 100%.** Ước lượng có trọng số cho **private beta**, không phải phần trăm code, test coverage hay cam kết production sẵn sàng. Xem [trạng thái triển khai](IMPLEMENTATION_STATUS.md).
