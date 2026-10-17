@@ -718,3 +718,36 @@ Phần source tiếp theo là chuẩn bị reader production riêng và chặn d
 Người dùng hiện chưa có cloud hoặc ổ rời. Phương án được đề xuất là archive mã hóa trên Google Drive và bản nội dung recovery key trong Bitwarden Free Secure Note, dùng mật khẩu chính riêng và 2FA. Đây mới là đề xuất chờ người dùng tự chuẩn bị, chưa là thành phần backend đang vận hành hoặc đã được cấp quyền upload. Secure Note lưu văn bản key JSON; không cần tính năng đính kèm tệp trả phí. [Gói Bitwarden](https://bitwarden.com/help/password-manager-plans/), [Vault items](https://bitwarden.com/help/managing-items/).
 
 Phải phân biệt khóa AES của backup Sune, master password mở vault và mã khôi phục 2FA của vault: mỗi thứ có mục đích khác nhau. Khi lấy lại archive/key để rehearsal, cần dùng đúng bản recovery đã lưu ngoài máy; bản gốc còn trên máy không chứng minh custody đã hoạt động. [Hướng dẫn từ đầu](docs/backend/BACKUP_CUSTODY.md#phương-án-bắt-đầu-khi-chưa-có-cloud-và-usb).
+
+## 28. Backup production bằng tài khoản chỉ đọc — 2026-10-17
+
+Người dùng đã chuẩn bị Google Drive và Bitwarden. Đây là nơi lưu dự kiến; việc tạo tài khoản chưa chứng minh archive/khóa đã được chuyển đi hoặc lấy lại được.
+
+**Vì sao tách tài khoản backup?** API runtime cần ghi session/report, còn tài khoản migration có thể đổi schema. Công cụ chụp dữ liệu chỉ cần đọc. Sune dùng LOGIN riêng sune_ops_production_reader và nhóm NOLOGIN sune_backup_reader. Nhóm giữ quyền USAGE schema, SELECT các bảng và SELECT sequence để đọc trạng thái hiện tại. Không cấp USAGE/UPDATE sequence vì chúng cho phép nextval/setval làm đổi bộ đếm dù không có quyền UPDATE bảng. CONNECT cấp trực tiếp cho LOGIN theo database; cấp CONNECT cho nhóm dùng chung sẽ làm mất cách ly staging–production.
+
+**Dataflow:** quản trị viên chạy helper chuẩn bị quyền một lần → ghi credential riêng có ACL trước khi CREATE ROLE → cấp quyền đọc → kết nối bằng chính reader để kiểm tra danh tính/quyền → backup CLI kiểm tra lại → giao dịch REPEATABLE READ READ ONLY → snapshot giới hạn trong bộ nhớ → AES-256-GCM → archive riêng trên đĩa → đọc lại tệp để phục hồi vào PostgreSQL local mới cùng major → đối chiếu nội dung → quarantine phiên/grant/connector/tác vụ → proof tổng hợp. Không áp migrations vào production trong luồng này.
+
+Guard production yêu cầu cả session_user và current_user là LOGIN dự kiến; tài khoản owner SET ROLE thành reader vẫn bị từ chối. Kiểm tra cả quyền hiệu lực qua kế thừa/PUBLIC, sở hữu đối tượng, membership có ADMIN OPTION, quyền đọc thiếu, quyền ghi/DDL và CONNECT chéo môi trường. Chỉ chấp nhận schema đã kiểm chứng ở prefix 004 hoặc 008 với checksum đúng. Helper staging tiếp tục từ chối production; helper production chỉ cấp reader, không cấp maintenance hoặc bật scheduler.
+
+Lưu credential trước khi tạo role giúp tiếp tục an toàn nếu tiến trình bị ngắt giữa tạo LOGIN và cấp SELECT. Lượt sau phải xác thực được bằng mật khẩu đã lưu; không tự nhận một role có sẵn hoặc đổi mật khẩu khi không biết ai sở hữu. Trên Windows hạn chế ACL của tệp tạm rỗng trước khi ghi secret rồi rename. Credential đọc vẫn có thể thấy dữ liệu nhạy cảm toàn hệ thống, nên không đưa cho trình duyệt hay Agent khách hàng.
+
+**Lỗi vận hành cũng phải kiểm thử:** kiểm thử CLI thực tế phát hiện dependency PostgreSQL local có beforeExit hook ép exit code 0, làm mất mã thất bại. Entrypoint nay giữ event loop sống tới khi main cleanup xong; khi lỗi, đợi ghi xong JSON an toàn ra stderr rồi thoát tường minh với mã 1. Ca dùng owner URL không kèm key phải trả lỗi quyền trước khi đọc key hoặc tạo archive; không được im lặng exit 0.
+
+~~~mermaid
+flowchart LR
+  Reader["Reader production riêng"] -->|"TLS xác minh + chỉ đọc"|DB["Neon production"]
+  DB --> Snapshot["Snapshot trong bộ nhớ"]
+  Snapshot --> Encrypt["AES-256-GCM"]
+  Key["Khóa ngẫu nhiên riêng"] --> Encrypt
+  Encrypt --> Archive["Archive mã hóa"]
+  Archive --> Drive["Google Drive — người dùng tự lưu"]
+  Key --> Vault["Bitwarden Secure Note — người dùng tự lưu"]
+  Drive --> Retrieved["Bản archive tải lại"]
+  Vault --> RecoveryKey["Bản key lấy lại"]
+  Retrieved --> Rehearse["PostgreSQL local cô lập"]
+  RecoveryKey --> Rehearse
+  Rehearse --> Proof["Đối chiếu nội dung + quarantine"]
+~~~
+
+Mã SHA-256 giúp nhận đúng archive, còn GCM xác thực nội dung khi giải mã. Lượt restore bằng file/key gốc chỉ chứng minh backup local. Để chứng minh custody, phải tải archive từ Drive và lấy toàn bộ key JSON từ Bitwarden vào tệp mới, so hash rồi rehearsal bằng hai bản lấy lại này. SQL backup không chứa world Minecraft, RCON/settings/journal, Cloudflare OAuth KV hoặc bindings/secrets; phục hồi local chưa phải cutover production. Xem [runbook](docs/backend/OPERATIONS_RUNBOOK.md) và [custody](docs/backend/BACKUP_CUSTODY.md).
+Build TypeScript đạt. Các focused suite đã đạt: preparation reader 10/10, guard/CLI production 5/5, backup/maintenance 10/10 và operator-role 6/6. Kiểm thử dùng PostgreSQL tạm/synthetic; bằng chứng production thật và custody được ghi riêng sau khi thực hiện.

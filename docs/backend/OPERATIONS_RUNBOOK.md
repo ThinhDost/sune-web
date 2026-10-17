@@ -95,3 +95,18 @@ Verification: 102/102 Node/PostgreSQL tests passed, including 10 new operator ca
 Before rollout: take and rehearse a real current production snapshot with a matching PostgreSQL major; arrange separate encrypted off-machine storage/key custody; apply 005–008 and runtime/operator grants deliberately; deploy compatible Worker/Pages/connector; verify actual Antigravity write consent/approval, rotation and revoke with the user. Then test two independent hosts, load/global limits and a real disaster-recovery cutover. No paid tier or billing is requested.
 
 References: [Node crypto authenticated encryption](https://nodejs.org/docs/latest-v24.x/api/crypto.html#class-decipheriv), [PostgreSQL repeatable-read isolation](https://www.postgresql.org/docs/18/transaction-iso.html), [sequence semantics](https://www.postgresql.org/docs/18/functions-sequence.html).
+
+## Production reader preparation — 2026-10-17
+
+The production capture path now requires the dedicated LOGIN sune_ops_production_reader, inherited NOLOGIN profile sune_backup_reader and the verified 004 or 008 prefix. It rejects owner/runtime connections before key loading or capture, including an owner session using SET ROLE. Effective table reads, schema usage, sequence SELECT without USAGE/UPDATE, ownership, memberships and environment CONNECT isolation are checked.
+
+After building, deliberately run:
+~~~powershell
+node dist/scripts/prepare-production-backup.js --environment production --prepare
+~~~
+
+This bounded preparation uses the private setup administrator only to create/reuse the owned reader and grant reads. It does not migrate, grant maintenance writes, schedule work or deploy. Existing production/staging PUBLIC CONNECT must already be revoked; unsafe ACLs are refused rather than silently repaired. The shared group never receives database CONNECT. A durable private credential is written before CREATE; an interrupted preparation can resume with its saved password without rotation. Unknown existing credentials fail closed.
+
+The credential stays in .local/releases/production-backup-reader.env, with only OPERATOR_PASSWORD and SUNE_OPS_DATABASE_URL. Use a separate private operations environment file adding SUNE_BACKUP_KEY_FILE for capture/rehearsal; never place the setup administrator URL in that file. Original general role-grant examples above describe the broader operations foundation, not the reader-only production preparation.
+
+Build and focused synthetic PostgreSQL/CLI tests must pass before live preparation. Capture remains unverified until the saved archive has been restored. Off-machine custody additionally requires a retrieved archive and separately retrieved key, not the working originals.

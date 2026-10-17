@@ -1,6 +1,6 @@
 # Chuẩn bị nơi giữ backup và khóa phục hồi
 
-Cập nhật 2026-10-16. Người dùng chọn tiếp tục staging trước; chưa có nơi lưu ngoài máy. Chưa nâng database production hoặc tự tải dữ liệu/khóa lên dịch vụ khác.
+Cập nhật 2026-10-17. Người dùng đã chuẩn bị Drive và Bitwarden; chưa xác nhận chuyển/lấy lại archive production và recovery key. Đang thực hiện cổng C: reader riêng, backup và rehearsal trước custody. Chưa nâng database production hoặc tự tải dữ liệu/khóa lên dịch vụ khác.
 
 
 ## Phương án bắt đầu khi chưa có cloud và USB

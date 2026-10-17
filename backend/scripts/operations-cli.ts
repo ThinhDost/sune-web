@@ -12,6 +12,7 @@ import { captureSnapshot,encryptSnapshot,decryptSnapshot,restoreSnapshot,backupC
 import { maintenanceRun,operationsStatus } from './maintenance.js';
 import { grantOperationsPrivileges } from './operations-privileges.js';
 import { OperationsError } from './ops-schema.js';
+import { assertProductionBackupIdentity } from './production-backup-identity.js';
 
 const root=fileURLToPath(new URL('../../',import.meta.url)),localRoot=join(root,'.local'),runFile=promisify(execFile);
 const within=(base:string,path:string)=>{const value=relative(base,path);return value!=='' && !isAbsolute(value) && value!=='..' && !value.startsWith('..\\') && !value.startsWith('../');};
@@ -106,6 +107,7 @@ export async function main(args:string[]) {
   const client=await connection(env.SUNE_OPS_DATABASE_URL,options.database!);
   try {
     if(options.mode==='backup') {
+      if(options.database==='sune_production')await assertProductionBackupIdentity(client,options.database);
       const value=await keyFromEnv(env),snapshot=await captureSnapshot(client,options.database!),bytes=encryptSnapshot(snapshot,value.key);
       const directory=await privateDirectory('backups'),file=join(directory,'application.sune-backup');await save(file,bytes);
       console.log(JSON.stringify({event:'sune.backup.captured',sourceDatabase:snapshot.sourceDatabase,capturedAt:snapshot.capturedAt,archiveFile:relative(root,file),archiveSha256:backupChecksum(bytes),tables:snapshot.tables.length,migrations:snapshot.history.length,encrypted:true,restoreVerified:false}));
@@ -114,6 +116,15 @@ export async function main(args:string[]) {
     else if(options.mode==='roles'){await grantOperationsPrivileges(client,options.database!);console.log(JSON.stringify({event:'sune.operations.roles-granted',runtimeUnchanged:true}));}
   }finally{await client.end();}
 }
-if(process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url)main(process.argv.slice(2)).catch(error=>{
-  console.error(JSON.stringify({error:error instanceof OperationsError?error.code:'OPERATIONS_COMMAND_FAILED',secretDetailsOmitted:true}));process.exitCode=1;
-});
+if(process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {
+  // The embedded Postgres dependency registers a beforeExit hook. Keep the CLI
+  // alive until connection cleanup and the error/result handler have completed.
+  const keepAlive=setInterval(()=>{},1000);
+  main(process.argv.slice(2)).catch(async error=>{
+    const message=JSON.stringify({error:error instanceof OperationsError?error.code:'OPERATIONS_COMMAND_FAILED',secretDetailsOmitted:true})+'\n';
+    // main has already awaited its connection/cluster cleanup. Flush the safe
+    // error before explicit failure: the dependency's beforeExit hook forces 0.
+    await new Promise<void>(done=>process.stderr.write(message,()=>done()));
+    process.exit(1);
+  }).finally(()=>clearInterval(keepAlive));
+}
