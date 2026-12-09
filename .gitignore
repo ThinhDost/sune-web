@@ -2,12 +2,17 @@
 /*
 !/.gitignore
 !/README.md
+!/AGENTS.md
 !/knowledge.md
+!/.agents/
+/.agents/*
+!/.agents/skills/
 !/backend/
 !/sune-preview/
 !/docs/
 /docs/*
 !/docs/backend/
+!/docs/demo/
 /sune-preview/qa-*.cjs
 **/__pycache__/
 **/*.pyc
