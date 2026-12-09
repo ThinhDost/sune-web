@@ -1,6 +1,8 @@
 # Hướng dẫn chạy Demo Trực Tiếp Trong Game Minecraft (Bạn trực tiếp chơi + NPC Quản gia + Sune AI Agent)
 
-Tài liệu này hướng dẫn cách vận hành trọn bộ demo thực tế ngay trên máy cá nhân Windows (`D:\Sune\web_design_inspo`) mà **không cần thuê VPS hay mở port**, nơi **chính bạn mở Minecraft vào chơi trực tiếp** và người xem thấy rõ từng tác động 3D sống động của AI Agent lên thế giới sau khi bạn phê duyệt trên Sune Web:
+> 📘 **Cẩm nang đầy đủ từ A–Z (bao gồm từng nút trên Sune Web, giải đáp về Singleplayer vs Thế giới Cục bộ `127.0.0.1`, cách mang map Singleplayer có sẵn vào chơi & xử lý lỗi):** Xem tại [`docs/demo/USER_AND_INGAME_GUIDE_VI.md`](../demo/USER_AND_INGAME_GUIDE_VI.md).
+
+Tài liệu này hướng dẫn nhanh cách vận hành trọn bộ demo thực tế ngay trên máy cá nhân Windows (`D:\Sune\web_design_inspo`) mà **không cần thuê VPS hay mở port**, nơi **chính bạn mở Minecraft vào chơi trực tiếp** và người xem thấy rõ từng tác động 3D sống động của AI Agent lên thế giới sau khi bạn phê duyệt trên Sune Web:
 
 - **Thế giới Minecraft Java 1.21.11 cục bộ** (`127.0.0.1:25565`, RCON nội bộ `127.0.0.1:25575`, tự tải Java 21 riêng biệt, không chạm PATH hay tường lửa hệ thống).
 - **Nhóm Người chơi ảo + Local World Director (`Mineflayer`)**:
