@@ -16,4 +16,4 @@ if ($ReadOnly) {
   $argsList += '--read-only'
 }
 
-& node $argsList
+& node @argsList

@@ -7,7 +7,7 @@ param(
   [switch]$Once
 )
 $ErrorActionPreference = 'Stop'
-$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
 $backendRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $backendRoot '..'))
@@ -69,4 +69,4 @@ Write-Output 'Remember to enable Approval for Messages & World Saves in Sune Das
 Write-Output 'Press Ctrl+C to stop the connector.'
 Write-Output '============================================================'
 
-& node $nodeArgs
+& node @nodeArgs

@@ -6,7 +6,8 @@ param(
   [int]$RconPort = 25575
 )
 $ErrorActionPreference = 'Stop'
-$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $backendRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $localRoot = [IO.Path]::GetFullPath((Join-Path $backendRoot '.local'))
@@ -53,20 +54,35 @@ if (-not ([IO.File]::ReadAllText($eulaPath) -match '(?m)^eula=true\s*$')) {
   exit 1
 }
 
+function New-RandomHex32 {
+  $bytes = New-Object byte[] 32
+  $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+  try {
+    $rng.GetBytes($bytes)
+  } finally {
+    $rng.Dispose()
+  }
+  return ([System.BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant())
+}
+
 $configPath = Join-Path $demoRoot 'config.private.json'
+$rconPassword = ''
+$directorSecret = ''
 if (Test-Path -LiteralPath $configPath) {
-  $existing = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
-  $rconPassword = [string]$existing.rconPassword
-  $directorSecret = [string]$existing.directorSecret
-} else {
-  $rconPassword = ''
-  $directorSecret = ''
+  $rawCfg = Get-Content -LiteralPath $configPath -Raw
+  if (-not [string]::IsNullOrWhiteSpace($rawCfg)) {
+    $existing = $rawCfg | ConvertFrom-Json
+    if ($existing) {
+      $rconPassword = [string]$existing.rconPassword
+      $directorSecret = [string]$existing.directorSecret
+    }
+  }
 }
 if ([string]::IsNullOrWhiteSpace($rconPassword)) {
-  $rconPassword = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
+  $rconPassword = New-RandomHex32
 }
 if ([string]::IsNullOrWhiteSpace($directorSecret)) {
-  $directorSecret = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
+  $directorSecret = New-RandomHex32
 }
 
 $settingsObj = [ordered]@{
@@ -123,6 +139,7 @@ function Receive-VerifiedFile($url, $destination, $expectedHash, $algorithm) {
   Move-Item -LiteralPath $partial -Destination $destination
 }
 
+$httpHeaders = @{ 'User-Agent' = 'SuneLocalDemo/1.0' }
 $expectedServerSha1 = '64bb6d763bed0a9f1d632ec347938594144943ed'
 $serverJar = Join-Path $demoRoot 'server.jar'
 $testServerJar = Join-Path $testRoot 'server.jar'
@@ -136,12 +153,12 @@ if (-not (Test-Path -LiteralPath $serverJar) -and (Test-Path -LiteralPath $testS
 
 if (-not (Test-Path -LiteralPath $serverJar)) {
   Write-Output 'Downloading official Minecraft 1.21.11 server.jar...'
-  $manifest = Invoke-RestMethod 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json' -TimeoutSec 30
+  $manifest = Invoke-RestMethod -Uri 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json' -Headers $httpHeaders -TimeoutSec 30
   $versionEntry = @($manifest.versions | Where-Object id -eq '1.21.11')[0]
   if (-not $versionEntry -or ([Uri]$versionEntry.url).Host -ne 'piston-meta.mojang.com') {
     throw 'Unrecognized official Minecraft version metadata'
   }
-  $details = Invoke-RestMethod $versionEntry.url -TimeoutSec 30
+  $details = Invoke-RestMethod -Uri $versionEntry.url -Headers $httpHeaders -TimeoutSec 30
   if ($details.javaVersion.majorVersion -ne 21 -or ([Uri]$details.downloads.server.url).Host -ne 'piston-data.mojang.com') {
     throw 'Unexpected Minecraft server download metadata'
   }
@@ -167,14 +184,21 @@ if (-not $javaExe) {
 
 if (-not $javaExe) {
   Write-Output 'Downloading private Temurin Java 21 JRE...'
-  $javaAsset = @(Invoke-RestMethod 'https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture=x64&image_type=jre&os=windows&vendor=eclipse' -TimeoutSec 30)[0]
+  $javaAsset = @(Invoke-RestMethod -Uri 'https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture=x64&image_type=jre&os=windows&vendor=eclipse' -Headers $httpHeaders -TimeoutSec 30)[0]
   if (-not $javaAsset -or ([Uri]$javaAsset.binary.package.link).Host -ne 'github.com') {
     throw 'Unexpected Adoptium Temurin metadata'
   }
   $javaZip = Join-Path $demoRoot 'java21.zip'
   Receive-VerifiedFile $javaAsset.binary.package.link $javaZip $javaAsset.binary.package.checksum 'SHA256'
+  Write-Output 'Extracting private Java 21 runtime...'
   $javaDir = Join-Path $demoRoot 'java21'
-  Expand-Archive -LiteralPath $javaZip -DestinationPath $javaDir -Force
+  $prevProgress = $ProgressPreference
+  $ProgressPreference = 'SilentlyContinue'
+  try {
+    Expand-Archive -LiteralPath $javaZip -DestinationPath $javaDir -Force
+  } finally {
+    $ProgressPreference = $prevProgress
+  }
   $javaExe = Find-Java21Exe $javaDir
   if (-not $javaExe) {
     throw 'Could not locate java.exe inside extracted Java 21 runtime'

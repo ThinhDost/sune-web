@@ -5,7 +5,7 @@ param(
   [switch]$Calm
 )
 $ErrorActionPreference = 'Stop'
-$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
 $backendRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $localRoot = [IO.Path]::GetFullPath((Join-Path $backendRoot '.local'))
@@ -44,4 +44,4 @@ $argsList = @(
 if ($Silent) { $argsList += '--silent' }
 if ($Calm) { $argsList += '--calm' }
 
-& node $argsList
+& node @argsList
