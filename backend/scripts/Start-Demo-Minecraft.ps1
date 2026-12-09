@@ -57,19 +57,25 @@ $configPath = Join-Path $demoRoot 'config.private.json'
 if (Test-Path -LiteralPath $configPath) {
   $existing = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
   $rconPassword = [string]$existing.rconPassword
+  $directorSecret = [string]$existing.directorSecret
 } else {
   $rconPassword = ''
+  $directorSecret = ''
 }
 if ([string]::IsNullOrWhiteSpace($rconPassword)) {
   $rconPassword = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
 }
+if ([string]::IsNullOrWhiteSpace($directorSecret)) {
+  $directorSecret = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
+}
 
 $settingsObj = [ordered]@{
-  rconHost     = '127.0.0.1'
-  rconPort     = $RconPort
-  rconPassword = $rconPassword
-  gamePort     = $GamePort
-  version      = '1.21.11'
+  rconHost       = '127.0.0.1'
+  rconPort       = $RconPort
+  rconPassword   = $rconPassword
+  directorSecret = $directorSecret
+  gamePort       = $GamePort
+  version        = '1.21.11'
 }
 [IO.File]::WriteAllText($configPath, ($settingsObj | ConvertTo-Json), $utf8NoBom)
 
