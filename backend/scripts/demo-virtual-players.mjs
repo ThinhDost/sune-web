@@ -7,8 +7,10 @@ import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_DEMO_DIR,
   appendJsonLine,
+  executeCustomCommandsOnRcon,
   isSafePlayerName,
   loadOrEnsureDemoConfig,
+  markNonceExecuted,
   runLocalRconCommands,
   sendMinecraftTitle,
   stripAccents,
@@ -274,7 +276,8 @@ async function handleSceneStaging(humanName, sceneArg) {
   }
 }
 
-async function executeApprovedWorldAction({ action, target }) {
+async function executeApprovedWorldAction(verified) {
+  const { kind, action, commands, target } = verified;
   await refreshDemoConfig();
   const rcon = getRconOpts();
   const leader = activeBots[0];
@@ -288,6 +291,19 @@ async function executeApprovedWorldAction({ action, target }) {
       ? target
       : (findHumanInBot(leader || {}) || opts.players[0]);
   const atSelector = isSafePlayerName(humanTarget) ? humanTarget : '@a';
+
+  if (kind === 'rcon_command' && Array.isArray(commands) && commands.length) {
+    console.log(`[${stamp()}] ⚙️ [World Director] Sune đã xác nhận phê duyệt! Đang thực thi lệnh Minecraft cho ${humanTarget}: /${commands.join(' ; /')}`);
+    const results = await executeCustomCommandsOnRcon(rcon, commands, humanTarget);
+    for (const r of results) {
+      console.log(`[${stamp()}]    ↳ /${r.command} => ${r.reply || '(OK)'}`);
+    }
+    if (leader?.entity) {
+      lookAtHuman(leader, humanTarget).catch(() => {});
+      try { leader.swingArm('right'); } catch {}
+    }
+    return;
+  }
 
   console.log(`[${stamp()}] ✨ [World Director] Sune đã xác nhận Admin phê duyệt! Đang thực thi hiệu ứng 3D "${action}" quanh ${humanTarget}...`);
 
@@ -313,6 +329,25 @@ async function executeApprovedWorldAction({ action, target }) {
     if (leader && !opts.silent) {
       schedule(() => {
         try { leader.chat(`Tuyệt vời! Bầu trời đã hửng nắng bình minh đúng như ${humanTarget} yêu cầu!`); } catch {}
+      }, 900);
+    }
+    return;
+  }
+
+  if (action === 'night') {
+    await runLocalRconCommands({
+      ...rcon,
+      commands: [
+        'weather clear 1800',
+        'time set 18000',
+        `execute at ${atSelector} run playsound minecraft:block.amethyst_block.chime master @a ~ ~ ~ 1.0 1.0`,
+        `execute at ${atSelector} run particle minecraft:end_rod ~ ~1.6 ~ 2.5 1.2 2.5 0.04 55 force`
+      ]
+    });
+    await sendMinecraftTitle(rcon, '@a', '🌙 MÀN ĐÊM BUÔNG XUỐNG', 'aqua', 'Sune AI đã chuyển sang bầu trời đêm theo lệnh được duyệt', 'gray');
+    if (leader && !opts.silent) {
+      schedule(() => {
+        try { leader.chat(`Đã chuyển sang bầu trời đêm đầy sao theo yêu cầu của ${humanTarget}!`); } catch {}
       }, 900);
     }
     return;
@@ -665,18 +700,19 @@ opts.players.forEach((username, index) => {
       if (index === 0) {
         console.log(`[${stamp()}] 💬 [Chat trong game] ${text}`);
         await refreshDemoConfig();
-        const verified = verifyServerBroadcastTag(text, demoConfig?.directorSecret);
+        const verified = await verifyServerBroadcastTag(text, demoConfig?.directorSecret, opts.demoDir);
         if (verified && !executedNonces.has(verified.nonce)) {
           executedNonces.add(verified.nonce);
+          await markNonceExecuted(opts.demoDir, verified.nonce, 'director').catch(() => {});
           executeApprovedWorldAction(verified).catch((err) => {
-            console.error(`[${stamp()}] ❌ Lỗi thực thi hiệu ứng 3D (${verified.action}): ${err.message}`);
+            console.error(`[${stamp()}] ❌ Lỗi thực thi (${verified.action || 'cmd'}): ${err.message}`);
           });
           return;
         }
       }
 
-      // Phản hồi tự nhiên cho các tin nhắn broadcast thông thường (không gắn thẻ hành động 3D)
-      if (!opts.silent && /^\[(Server|Rcon)\]\s+/i.test(text) && !/\[sune:[a-z]+:/.test(text)) {
+      // Phản hồi tự nhiên cho các tin nhắn broadcast thông thường (không gắn thẻ hành động 3D hoặc lệnh /cmd)
+      if (!opts.silent && /^\[(Server|Rcon)\]\s+(?!\/|\[cmd\])/i.test(text) && !/\[sune:[a-z]+:/.test(text)) {
         stopBotMotion(bot);
         bot.look(bot.entity?.yaw ?? 0, 0.35, false).catch(() => {});
         const now = Date.now();

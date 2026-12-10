@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  const initial=()=>({phase:'loading',userId:null,workspaces:[],workspaceId:null,servers:[],connections:[],instances:[],grants:[],selected:null,detail:null,loaded:false,pending:false,busy:false,sidebar:false,error:null,generation:0,keys:{},connect:{name:'',hostType:'rcon'}});
+  const initial=()=>({phase:'loading',userId:null,workspaces:[],workspaceId:null,servers:[],connections:[],instances:[],grants:[],selected:null,detail:null,loaded:false,pending:false,busy:false,autoApproving:false,autoApproved:{},sidebar:false,error:null,generation:0,keys:{},connect:{name:'',hostType:'rcon'}});
   const model=state=>state.live||(state.live=initial());
   const request=(path,options)=>window.SuneSession.request(path,options);
   const id=value=>encodeURIComponent(value);
@@ -8,6 +8,9 @@
   const current=m=>m.servers.find(item=>item.id===m.selected);
   const workspace=m=>m.workspaces.find(item=>item.id===m.workspaceId);
   const admin=m=>['owner','admin'].includes(workspace(m)?.role);
+  const autoKey=serverId=>serverId?'sune:autoApprove:'+serverId:'';
+  function isAutoApprove(serverId){if(!serverId)return false;try{return localStorage.getItem(autoKey(serverId))==='1';}catch{return false;}}
+  function setAutoApprove(serverId,enabled){if(!serverId)return;try{if(enabled)localStorage.setItem(autoKey(serverId),'1');else localStorage.removeItem(autoKey(serverId));}catch{}}
   const key=(m,path,body,revision)=>m.keys[JSON.stringify([m.userId,path,body,revision])]||(m.keys[JSON.stringify([m.userId,path,body,revision])]=crypto.randomUUID());
   async function mutation(m,path,body={},revision,method='POST'){
     const scope=JSON.stringify([m.userId,path,body,revision]);
@@ -26,6 +29,30 @@
   }
   async function collection(path,signal){
     let cursor=null,items=[];do{const page=await request(path+'?limit=100'+(cursor?'&cursor='+id(cursor):''),{signal});if(!Array.isArray(page.items))throw new Error('API_RESPONSE_INVALID');items.push(...page.items);cursor=page.nextCursor;if(items.length>1000)throw new Error('COLLECTION_LIMIT');}while(cursor);return items;
+  }
+  async function drainAutoApprovals(state,api){
+    const m=model(state),selected=m.selected,wid=m.workspaceId;
+    if(!selected || !wid || !admin(m) || !isAutoApprove(selected) || m.busy || m.autoApproving || m.detail?.serverId!==selected)return;
+    const pendingItems=(m.detail?.operations?.items||[]).filter(item=>item.state==='pending' && Date.parse(item.expiresAt)>Date.now() && !m.autoApproved[item.id+':'+item.revision]);
+    if(!pendingItems.length)return;
+    m.autoApproving=true;let approvedCount=0;
+    try{
+      for(const item of pendingItems){
+        if(!isAutoApprove(selected) || m.selected!==selected || m.workspaceId!==wid)break;
+        const stamp=item.id+':'+item.revision;m.autoApproved[stamp]=true;
+        try{
+          const updated=await mutation(m,base(m)+'/servers/'+id(selected)+'/operations/'+id(item.id)+'/decision',{decision:'approve',payloadHash:item.payloadHash},Number(item.revision));
+          Object.assign(item,updated||{state:'approved'});approvedCount++;
+          api.toast(api.t('Auto-approved: ','⚡ Đã tự động duyệt: ')+item.tool);
+        }catch(err){
+          const code=issue(err);
+          if(!['REVISION_CONFLICT','OPERATION_NOT_PENDING','APPROVAL_INVALIDATED','APPROVAL_MISMATCH'].includes(code))delete m.autoApproved[stamp];
+        }
+      }
+    }finally{
+      m.autoApproving=false;
+      if(approvedCount>0){redraw(api);void load(state,api,true);}
+    }
   }
   async function load(state,api,force=false){
     const m=model(state);if(m.pending)return;
@@ -51,7 +78,7 @@
       }else{m.servers=[];m.connections=[];m.instances=[];m.grants=[];m.detail=null;}
       m.phase='ready';m.loaded=true;
     }catch(error){if(generation===m.generation && error.name!=='AbortError'){m.error=issue(error);m.phase=m.loaded?'ready':'unavailable';}}
-    finally{if(generation===m.generation){m.pending=false;redraw(api);}}
+    finally{if(generation===m.generation){m.pending=false;redraw(api);void drainAutoApprovals(state,api);}}
   }
   const button=(api,label,action,attrs='',cls='secondary')=>`<button class="button ${cls}" data-live-action="${action}" ${attrs}>${label}</button>`;
   function gate(m,api){
@@ -91,9 +118,10 @@
     return `<section class="mcp-instance"><div class="mcp-instance-heading"><div><h2>MCP Server</h2><p>${e(instance.state)}</p></div><span class="badge">${e(instance.state)}</span></div><div class="mcp-endpoint"><label for="live-mcp-url">${t('Sune MCP endpoint','Endpoint MCP Sune')}</label><div><input class="input mono" id="live-mcp-url" value="${e(instance.endpoint)}" readonly>${button(api,t('Copy endpoint','Sao chép endpoint'),'copy-endpoint')}</div><small>${t('Your AI client must request OAuth access for this instance.','AI client cần xin quyền OAuth riêng cho instance này.')}</small></div><div class="product-action-row">${instance.state!=='ready'?button(api,t('Activate','Kích hoạt'),'activate',disabled?'disabled':''):button(api,t('Suspend','Tạm ngưng'),'suspend',disabled?'disabled':'')}${button(api,t('Revoke instance','Thu hồi instance'),'revoke-instance',disabled?'disabled':'')}${instance.state==='ready'?button(api,t('Load client configuration','Lấy cấu hình client'),'profile',disabled?'disabled':''):''}</div>${m.profile?.instanceId===instance.id?`<div class="mcp-client-config"><pre>${e(JSON.stringify(m.profile.configuration,null,2))}</pre>${button(api,t('Copy configuration','Sao chép cấu hình'),'copy-profile')}</div>`:''}</section>`;
   }
   function permissions(m,api){
-    const t=api.t,e=api.escape,policy=m.detail?.policies;
+    const t=api.t,e=api.escape,policy=m.detail?.policies,autoOn=isAutoApprove(m.selected);
     const controls=policy?.rules && admin(m)?`<form class="live-policy-form" data-live-form="policies"><h2>${t('Changes that require approval','Thay đổi cần phê duyệt')}</h2>${[['messages','Send messages','Gửi thông báo'],['commands','Save world','Lưu world']].map(([group,en,vi])=>`<div class="field"><label for="live-policy-${group}">${t(en,vi)}</label><select class="input" id="live-policy-${group}" name="${group}" ${m.busy?'disabled':''}>${[['block','Blocked','Bị chặn'],['approval','Approval required','Cần phê duyệt']].map(([value,en,vi])=>`<option value="${value}" ${policy.rules[group]===value?'selected':''}>${t(en,vi)}</option>`).join('')}</select></div>`).join('')}<button class="button secondary" ${m.busy?'disabled':''}>${t('Save policy','Lưu chính sách')}</button><p>${t('The host must enable approved writes. Your Agent also needs separate OAuth write consent. Changing a policy invalidates earlier approvals.','Host cần bật thao tác có phê duyệt. Agent cũng cần được cấp thêm quyền ghi qua OAuth. Đổi chính sách làm mất hiệu lực phê duyệt cũ.')}</p></form>`:'';
-    return `<section class="live-permissions">${policy?policy.effectiveTools.map(tool=>`<div class="mcp-tool"><code>${e(tool.tool)}</code><span class="badge">${e(tool.supported?tool.mode:tool.reason)}</span></div>`).join(''):`<p>${t('Policy is unavailable.','Chưa có chính sách.')}</p>`}${controls}</section>${operations(m,api)}<section class="live-permissions"><h2>${t('Agent access','Quyền của Agent')}</h2>${m.grants.filter(grant=>m.instances.some(instance=>instance.id===grant.instanceId && instance.serverId===m.selected)).map(grant=>`<div class="mcp-tool"><div><code>${e(grant.clientId)}</code><small>${e(grant.state)} · ${e(new Date(grant.expiresAt).toLocaleString())} · ${e((grant.scopes||['mcp:read']).join(', '))}</small></div>${button(api,t('Revoke','Thu hồi'),'revoke-grant','data-grant="'+e(grant.id)+'" '+(m.busy||!admin(m)||grant.state==='revoked'?'disabled':''))}</div>`).join('')||`<p>${t('No Agent grants to display.','Chưa có quyền Agent để hiển thị.')}</p>`}</section>`;
+    const autoCard=admin(m)&&m.selected?`<div class="live-auto-approve${autoOn?' is-active':''}"><div class="live-auto-approve-body"><div class="live-auto-approve-head"><h2>${t('Auto-Approve Mode (Live Session)','Chế độ Tự động Duyệt (Phiên trực tiếp)')}</h2><span class="badge ${autoOn?'online':''}">${autoOn?t('Active · 2.5s auto-approval','Đang bật · Tự động duyệt 2.5s'):t('Off · Manual review','Đang tắt · Duyệt thủ công')}</span></div><p>${t('Keep this Sune tab open while playing: every request still passes through Sune Cloud with full audit logging, and pending operations for this server are approved automatically without leaving Minecraft.','Giữ tab Sune Web này mở khi đang trong game: mọi lệnh vẫn đi qua Sune Cloud và ghi nhật ký đầy đủ, đồng thời các yêu cầu chờ duyệt của máy chủ này sẽ được duyệt tự động ngay lập tức mà không cần thoát game.')}</p></div><div class="live-auto-approve-actions">${button(api,autoOn?t('Disable Auto-Approve','Tắt Tự động Duyệt'):t('Enable Auto-Approve','Bật Tự động Duyệt'),'toggle-auto-approve',m.busy?'disabled':'',autoOn?'secondary':'primary')}</div></div>`:'';
+    return `<section class="live-permissions">${policy?policy.effectiveTools.map(tool=>`<div class="mcp-tool"><code>${e(tool.tool)}</code><span class="badge">${e(tool.supported?tool.mode:tool.reason)}</span></div>`).join(''):`<p>${t('Policy is unavailable.','Chưa có chính sách.')}</p>`}${controls}${autoCard}</section>${operations(m,api)}<section class="live-permissions"><h2>${t('Agent access','Quyền của Agent')}</h2>${m.grants.filter(grant=>m.instances.some(instance=>instance.id===grant.instanceId && instance.serverId===m.selected)).map(grant=>`<div class="mcp-tool"><div><code>${e(grant.clientId)}</code><small>${e(grant.state)} · ${e(new Date(grant.expiresAt).toLocaleString())} · ${e((grant.scopes||['mcp:read']).join(', '))}</small></div>${button(api,t('Revoke','Thu hồi'),'revoke-grant','data-grant="'+e(grant.id)+'" '+(m.busy||!admin(m)||grant.state==='revoked'?'disabled':''))}</div>`).join('')||`<p>${t('No Agent grants to display.','Chưa có quyền Agent để hiển thị.')}</p>`}</section>`;
   }
   function operations(m,api){
     const t=api.t,e=api.escape;
@@ -120,8 +148,8 @@
     return `<p class="dash-empty">${t('This connector does not support this feature yet.','Connector này chưa hỗ trợ tính năng này.')}</p>`;
   }
   function render(state,api,routes){
-    const m=model(state),t=api.t,e=api.escape,i=api.icon,route=state.route.split('/')[2]||'overview',nav=routes.find(item=>item[0]===route)||routes[0],session=window.SuneSession.view();
-    return `<div class="dashboard-page ${m.sidebar?'dash-mobile-open':''}" data-dash-shell="live"><aside class="dash-sidebar"><a class="dash-brand" href="#/"><span class="dash-mark">${api.mark}</span>sune<span>${t('MCP FOR MINECRAFT','MCP CHO MINECRAFT')}</span></a><div class="dash-workspace"><label for="live-workspace">${t('Workspace','Không gian làm việc')}</label><select class="input" id="live-workspace" data-live-workspace aria-label="${t('Workspace','Không gian làm việc')}" ${m.pending||m.busy?'disabled':''}>${m.workspaces.map(item=>`<option value="${e(item.id)}" ${item.id===m.workspaceId?'selected':''}>${e(item.name)}</option>`).join('')||'<option>—</option>'}</select></div><nav class="dash-navigation" aria-label="${t('Dashboard navigation','Điều hướng quản trị')}">${routes.map(item=>`<a href="#/dashboard/${item[0]}" class="${route===item[0]?'is-active':''}" ${route===item[0]?'aria-current="page"':''}>${i(item[1])}<span>${t(item[2],item[3])}</span></a>`).join('')}</nav><div class="dash-sidebar-bottom"><a href="#/connect">${i('plus',16)}${t('Add a connection','Thêm kết nối')}</a><a class="dash-account" href="#/signin"><span class="dash-avatar">${i('discord',18)}</span><div>${e(session.user?.displayName||t('Sign in','Đăng nhập'))}<small>${t('Discord account','Tài khoản Discord')}</small></div></a><a href="#/">${i('external',15)}${t('View website','Xem website')}</a></div></aside><button class="dash-sidebar-backdrop" data-live-action="menu" aria-label="${t('Close navigation','Đóng điều hướng')}"></button><div class="dash-app"><header class="dash-topbar">${button(api,i(m.sidebar?'x':'menu'),'menu','aria-expanded="'+m.sidebar+'" aria-label="'+t('Navigation','Điều hướng')+'"','ghost dash-menu-button')}<div class="dash-server-select"><span>${i('server')}</span><select data-live-server aria-label="${t('Selected server','Máy chủ đã chọn')}" ${m.busy?'disabled':''}>${m.servers.map(server=>{const revoked=m.connections.find(c=>c.id===server.connectionId)?.state==='revoked';return `<option value="${e(server.id)}" ${server.id===m.selected?'selected':''}>${e(server.name)}${revoked?' ('+t('revoked','đã thu hồi')+')':''}</option>`;}).join('')||'<option>—</option>'}</select>${i('chevron',14)}</div><span class="badge">${freshness(api,m.detail?.snapshot)}</span><div class="dash-topbar-controls">${button(api,i(state.theme==='dark'?'moon':'sun'),'theme','aria-label="'+t('Change theme','Đổi giao diện')+'"','ghost')}${button(api,state.lang.toUpperCase(),'language','aria-label="'+t('Switch language','Đổi ngôn ngữ')+'"','ghost dash-lang')}</div></header><main class="dash-content" id="main-content" tabindex="-1"><div class="dash-view-heading"><div><div class="eyebrow">${e(workspace(m)?.name||'SUNE')} / ${e(current(m)?.name||t('Workspace','Không gian làm việc'))}</div><h1>${t(nav[2],nav[3])}</h1></div><div class="dash-heading-actions">${m.pending && m.loaded?`<span class="dash-refresh-status" role="status">${t('Refreshing…','Đang làm mới…')}</span>`:''}${button(api,t('Refresh','Làm mới'),'refresh',m.pending||m.busy?'disabled':'')}</div></div>${m.error?`<p class="dash-live-alert" role="alert">${errorText(api,m.error)}</p>`:''}${content(m,state,api)}<footer class="dash-demo-foot"><span>◇ Sune</span><span>${t('Your Minecraft workspace','Không gian Minecraft của bạn')}</span></footer></main></div></div>`;
+    const m=model(state),t=api.t,e=api.escape,i=api.icon,route=state.route.split('/')[2]||'overview',nav=routes.find(item=>item[0]===route)||routes[0],session=window.SuneSession.view(),autoOn=admin(m)&&isAutoApprove(m.selected);
+    return `<div class="dashboard-page ${m.sidebar?'dash-mobile-open':''}" data-dash-shell="live"><aside class="dash-sidebar"><a class="dash-brand" href="#/"><span class="dash-mark">${api.mark}</span>sune<span>${t('MCP FOR MINECRAFT','MCP CHO MINECRAFT')}</span></a><div class="dash-workspace"><label for="live-workspace">${t('Workspace','Không gian làm việc')}</label><select class="input" id="live-workspace" data-live-workspace aria-label="${t('Workspace','Không gian làm việc')}" ${m.pending||m.busy?'disabled':''}>${m.workspaces.map(item=>`<option value="${e(item.id)}" ${item.id===m.workspaceId?'selected':''}>${e(item.name)}</option>`).join('')||'<option>—</option>'}</select></div><nav class="dash-navigation" aria-label="${t('Dashboard navigation','Điều hướng quản trị')}">${routes.map(item=>`<a href="#/dashboard/${item[0]}" class="${route===item[0]?'is-active':''}" ${route===item[0]?'aria-current="page"':''}>${i(item[1])}<span>${t(item[2],item[3])}</span></a>`).join('')}</nav><div class="dash-sidebar-bottom"><a href="#/connect">${i('plus',16)}${t('Add a connection','Thêm kết nối')}</a><a class="dash-account" href="#/signin"><span class="dash-avatar">${i('discord',18)}</span><div>${e(session.user?.displayName||t('Sign in','Đăng nhập'))}<small>${t('Discord account','Tài khoản Discord')}</small></div></a><a href="#/">${i('external',15)}${t('View website','Xem website')}</a></div></aside><button class="dash-sidebar-backdrop" data-live-action="menu" aria-label="${t('Close navigation','Đóng điều hướng')}"></button><div class="dash-app"><header class="dash-topbar">${button(api,i(m.sidebar?'x':'menu'),'menu','aria-expanded="'+m.sidebar+'" aria-label="'+t('Navigation','Điều hướng')+'"','ghost dash-menu-button')}<div class="dash-server-select"><span>${i('server')}</span><select data-live-server aria-label="${t('Selected server','Máy chủ đã chọn')}" ${m.busy?'disabled':''}>${m.servers.map(server=>{const revoked=m.connections.find(c=>c.id===server.connectionId)?.state==='revoked';return `<option value="${e(server.id)}" ${server.id===m.selected?'selected':''}>${e(server.name)}${revoked?' ('+t('revoked','đã thu hồi')+')':''}</option>`;}).join('')||'<option>—</option>'}</select>${i('chevron',14)}</div><span class="badge">${freshness(api,m.detail?.snapshot)}</span><div class="dash-topbar-controls">${button(api,i(state.theme==='dark'?'moon':'sun'),'theme','aria-label="'+t('Change theme','Đổi giao diện')+'"','ghost')}${button(api,state.lang.toUpperCase(),'language','aria-label="'+t('Switch language','Đổi ngôn ngữ')+'"','ghost dash-lang')}</div></header><main class="dash-content" id="main-content" tabindex="-1"><div class="dash-view-heading"><div><div class="eyebrow">${e(workspace(m)?.name||'SUNE')} / ${e(current(m)?.name||t('Workspace','Không gian làm việc'))}</div><h1>${t(nav[2],nav[3])}</h1></div><div class="dash-heading-actions">${autoOn?`<span class="badge online dash-auto-badge">${t('Auto-Approve ON','⚡ Tự động duyệt')}</span>`:''}${m.pending && m.loaded?`<span class="dash-refresh-status" role="status">${t('Refreshing…','Đang làm mới…')}</span>`:''}${button(api,t('Refresh','Làm mới'),'refresh',m.pending||m.busy?'disabled':'')}</div></div>${m.error?`<p class="dash-live-alert" role="alert">${errorText(api,m.error)}</p>`:''}${content(m,state,api)}<footer class="dash-demo-foot"><span>◇ Sune</span><span>${t('Your Minecraft workspace','Không gian Minecraft của bạn')}</span></footer></main></div></div>`;
   }
   function renderConnect(state,api){
     const m=model(state),c=m.connect,t=api.t,e=api.escape,gated=gate(m,api),busy=m.busy||m.pending||!admin(m);
@@ -134,7 +162,8 @@
   function bind(root,state,api){
     const m=model(state),route=state.route,shell=route==='/connect'?window.SunePublic.bind(root,state,api):null;let disposed=false,timer;
     if(!m.loaded && !m.pending && m.phase==='loading')void load(state,api);
-    if(m.loaded && route!=='/connect')timer=setTimeout(()=>{if(!disposed && !m.busy)void load(state,api);},10000);
+    const pollMs=admin(m)&&isAutoApprove(m.selected)?2500:10000;
+    if(m.loaded && route!=='/connect')timer=setTimeout(()=>{if(!disposed && !m.busy)void load(state,api);},pollMs);
     const select=serverId=>{if(m.busy || !m.servers.some(server=>server.id===serverId))return;m.controller?.abort();m.generation++;m.pending=false;m.selected=serverId;m.detail=null;m.profile=null;redraw(api);void load(state,api);};
     const change=event=>{
       if(event.target.matches('[data-live-server]'))select(event.target.value);
@@ -158,6 +187,14 @@
         if(action==='revoke-grant'){const grant=m.grants.find(item=>item.id===element.dataset.grant);Object.assign(grant,await safe(mutation(m,base(m)+'/agent-grants/'+id(grant.id)+'/revoke',{},grant.revision)));api.toast(api.t('Agent access revoked.','Đã thu hồi quyền Agent.'));}
         if(action==='revoke-connection'){const server=m.servers.find(item=>item.id===element.dataset.server),route=base(m)+'/connections/'+id(server.connectionId),connection=await safe(request(route));const updated=await safe(mutation(m,route+'/revoke',{},connection.revision));const localConn=m.connections.find(item=>item.id===server.connectionId);if(localConn)Object.assign(localConn,updated);m.profile=null;api.toast(api.t('Host connection revoked.','Đã thu hồi kết nối host.'));}
         if(action==='policies'){const values=new FormData(form);await safe(mutation(m,base(m)+'/servers/'+id(selected)+'/policies',{messages:values.get('messages'),commands:values.get('commands')},m.detail.policies.revision,'PATCH'));api.toast(api.t('Policy saved.','Đã lưu chính sách.'));}
+        if(action==='enable-auto-approve'){
+          const rules=m.detail?.policies?.rules;
+          if(rules && (rules.messages!=='approval' || rules.commands!=='approval')){
+            await safe(mutation(m,base(m)+'/servers/'+id(selected)+'/policies',{messages:'approval',commands:'approval'},m.detail.policies.revision,'PATCH'));
+          }
+          setAutoApprove(selected,true);
+          api.toast(api.t('Auto-Approve enabled for this server.','⚡ Đã bật Tự động Duyệt cho máy chủ này.'));
+        }
         if(['approve-operation','reject-operation'].includes(action))await safe(mutation(m,base(m)+'/servers/'+id(selected)+'/operations/'+id(element.dataset.operation)+'/decision',{decision:action==='approve-operation'?'approve':'reject',payloadHash:element.dataset.payloadHash},Number(element.dataset.revision)));
       }catch(error){if(generation===m.generation)m.error=issue(error);}
       finally{if(generation===m.generation && wid===m.workspaceId){m.busy=false;redraw(api);if(!m.error && !['profile','enroll','draft','check'].includes(action))void load(state,api,true);}}
@@ -170,6 +207,12 @@
       if(action==='language'){api.setLang(state.lang==='en'?'vi':'en');return;}
       if(action==='refresh'){m.phase=m.loaded?'ready':'loading';void load(state,api,true);redraw(api);return;}
       if(action==='select-server'){select(element.dataset.server);api.navigate('/dashboard/overview');return;}
+      if(action==='toggle-auto-approve'){
+        const wid=m.workspaceId,selected=m.selected;if(!selected)return;
+        if(isAutoApprove(selected)){setAutoApprove(selected,false);api.toast(api.t('Auto-Approve disabled — manual review restored.','Đã tắt Tự động Duyệt — quay lại duyệt thủ công.'));redraw(api);return;}
+        api.confirm({title:api.t('Enable Auto-Approve for this server?','Bật Tự động Duyệt cho máy chủ này?'),body:api.t('While this Sune tab stays open, pending requests for this server will still be audited on Sune Cloud and approved automatically. Blocked write policies will also switch to Approval required.','Khi giữ tab Sune Web này mở, các yêu cầu chờ duyệt của máy chủ này vẫn được lưu nhật ký đầy đủ trên Sune Cloud và tự động duyệt ngay lập tức. Nếu chính sách đang để "Bị chặn", hệ thống sẽ tự chuyển sang "Cần phê duyệt".'),onConfirm:()=>{if(wid===m.workspaceId && selected===m.selected)void run('enable-auto-approve',element);}});
+        return;
+      }
       if(action.startsWith('copy-')){
         const item=m.instances.find(value=>value.serverId===m.selected && value.state!=='revoked');const enrollment=m.connect.enrollment;let text=action==='copy-endpoint'?item?.endpoint:action==='copy-profile'?JSON.stringify(m.profile?.configuration,null,2):enrollment && Date.parse(enrollment.expiresAt)>Date.now()?enrollment.code:null;
         const fallback=()=>{const input=root.querySelector(action==='copy-endpoint'?'#live-mcp-url':action==='copy-enrollment'?'#live-enrollment-code':'.mcp-client-config pre');input?.focus();if(input?.select)input.select();else if(input){const range=document.createRange();range.selectNodeContents(input);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);}api.toast(api.t('Select and copy the text manually.','Chọn và sao chép nội dung thủ công.'),'info');};

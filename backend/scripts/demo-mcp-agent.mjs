@@ -9,11 +9,18 @@ import { setTimeout as delay } from 'node:timers/promises';
 import {
   DEFAULT_DEMO_DIR,
   appendJsonLine,
+  buildCommandProposalMessage,
   buildProposalMessage,
   classifyPlayerPrompt,
+  executeCustomCommandsOnRcon,
+  isNonceExecuted,
   isSafePlayerName,
   loadOrEnsureDemoConfig,
-  stripAccents
+  markNonceExecuted,
+  runLocalRconCommands,
+  sendMinecraftTitle,
+  stripAccents,
+  translatePromptWithLlmIfConfigured
 } from './demo-world-shared.mjs';
 
 const DEFAULT_BOT_NAMES = new Set(['linh_builder', 'minh_explorer', 'redstonefox']);
@@ -504,6 +511,89 @@ async function inspectWorld(session) {
   return { status, players, onlineNames, humanPlayers };
 }
 
+async function ensureFallbackExecutionIfNoDirector(demoDir, cfg, built, target) {
+  if (!cfg?.rconPort || !cfg?.rconPassword || !built?.nonce) return;
+  await delay(1400);
+  if (await isNonceExecuted(demoDir, built.nonce)) return;
+
+  await markNonceExecuted(demoDir, built.nonce, 'agent-fallback').catch(() => {});
+  const rcon = {
+    host: '127.0.0.1',
+    port: Number(cfg.rconPort),
+    password: String(cfg.rconPassword)
+  };
+  const atSelector = isSafePlayerName(target) ? target : '@a';
+
+  if (built.kind === 'rcon_command' && Array.isArray(built.commands)) {
+    console.log(`   ⚙️ [RCON Trực tiếp] Đang áp dụng lệnh vào thế giới: /${built.commands.join(' ; /')}`);
+    const results = await executeCustomCommandsOnRcon(rcon, built.commands, target);
+    for (const r of results) {
+      if (r.reply) console.log(`      ↳ /${r.command} → ${r.reply.trim()}`);
+    }
+    return;
+  }
+
+  if (built.action === 'dawn') {
+    await runLocalRconCommands({ ...rcon, commands: ['weather clear 1800', 'time set 1000'] });
+    await sendMinecraftTitle(rcon, '@a', '☀ BÌNH MINH ĐÃ LÊN', 'gold', 'Sune AI thực thi sau khi Admin phê duyệt', 'aqua');
+  } else if (built.action === 'night') {
+    await runLocalRconCommands({ ...rcon, commands: ['weather clear 1800', 'time set 18000'] });
+    await sendMinecraftTitle(rcon, '@a', '🌙 MÀN ĐÊM BUÔNG XUỐNG', 'aqua', 'Sune AI đã chuyển sang bầu trời đêm', 'gray');
+  } else if (built.action === 'storm') {
+    await runLocalRconCommands({
+      ...rcon,
+      commands: ['time set 18000', 'weather thunder 900', `execute at ${atSelector} run summon minecraft:lightning_bolt ~8 ~ ~8`]
+    });
+    await sendMinecraftTitle(rcon, '@a', '⚡ ĐÊM MƯA BÃO KÉO ĐẾN', 'aqua', 'Sune AI đã chuyển thời tiết theo lệnh được duyệt', 'gray');
+  } else if (built.action === 'camp') {
+    await runLocalRconCommands({
+      ...rcon,
+      commands: [
+        `execute at ${atSelector} run setblock ~3 ~ ~2 minecraft:campfire[lit=true]`,
+        `execute at ${atSelector} run setblock ~4 ~ ~2 minecraft:crafting_table`,
+        ...(isSafePlayerName(target)
+          ? [
+              `give ${target} minecraft:diamond_sword 1`,
+              `give ${target} minecraft:golden_apple 4`,
+              `give ${target} minecraft:cooked_beef 16`,
+              `give ${target} minecraft:torch 32`
+            ]
+          : [])
+      ]
+    });
+    await sendMinecraftTitle(rcon, '@a', '✦ TIẾP TẾ & DỰNG TRẠI', 'green', 'Sune AI đã gửi trang bị & lửa trại', 'yellow');
+  } else if (built.action === 'challenge') {
+    await runLocalRconCommands({
+      ...rcon,
+      commands: [
+        'difficulty easy',
+        'time set 13000',
+        `execute at ${atSelector} run summon minecraft:zombie ~5 ~ ~2 {Tags:["sune_event_mob"]}`,
+        `execute at ${atSelector} run summon minecraft:zombie ~-5 ~ ~2 {Tags:["sune_event_mob"]}`,
+        `execute at ${atSelector} run summon minecraft:iron_golem ~-2 ~ ~2 {Tags:["sune_event_ally"],PlayerCreated:1b}`
+      ]
+    });
+    await sendMinecraftTitle(rcon, '@a', '⚔ SỰ KIỆN THỬ THÁCH SUNE', 'red', 'Iron Golem đang hộ vệ bạn!', 'gold');
+  } else if (built.action === 'cleanup') {
+    await runLocalRconCommands({
+      ...rcon,
+      commands: [
+        'tp @e[tag=sune_event_mob] ~ -128 ~',
+        'kill @e[tag=sune_event_mob]',
+        'tp @e[tag=sune_event_ally] ~ -128 ~',
+        'kill @e[tag=sune_event_ally]',
+        'difficulty peaceful',
+        'weather clear 1800',
+        'time set 1000',
+        ...(isSafePlayerName(target)
+          ? [`effect give ${target} minecraft:instant_health 1 2 true`, `give ${target} minecraft:diamond 3`]
+          : [])
+      ]
+    });
+    await sendMinecraftTitle(rcon, '@a', '✔ ĐÃ DỌN SẠCH & HỒI PHỤC', 'green', 'Thưởng 3 Kim cương!', 'aqua');
+  }
+}
+
 async function proposeWorldImpact(session, demoDir, action, explicitTarget = '', customNote = '') {
   const { humanPlayers, onlineNames } = await inspectWorld(session);
   const target = isSafePlayerName(explicitTarget)
@@ -522,7 +612,47 @@ async function proposeWorldImpact(session, demoDir, action, explicitTarget = '',
     message: built.message,
     target: { kind: 'broadcast' }
   });
-  return waitForOperation(session, demoDir, proposal.id, action);
+  const op = await waitForOperation(session, demoDir, proposal.id, action);
+  if (op?.state === 'succeeded') {
+    await ensureFallbackExecutionIfNoDirector(demoDir, cfg, built, target).catch((err) => {
+      console.warn(`   ⚠️ Lỗi thực thi RCON dự phòng: ${err.message}`);
+    });
+  }
+  return op;
+}
+
+async function proposeCustomCommand(session, demoDir, commands, explicitTarget = '', descriptionVi = '') {
+  const { humanPlayers, onlineNames } = await inspectWorld(session);
+  const target = isSafePlayerName(explicitTarget)
+    ? explicitTarget
+    : (humanPlayers[0] || 'all');
+
+  const cfg = await loadOrEnsureDemoConfig(demoDir);
+  const secret = cfg?.directorSecret || 'sune-demo-fallback-secret-key-local-only';
+  const built = await buildCommandProposalMessage({
+    commands,
+    target,
+    secret,
+    descriptionVi,
+    demoDir
+  });
+
+  console.log(`\n🤖 [AI Agent] Đề xuất thực thi lệnh cho ${target === 'all' ? (onlineNames.join(', ') || 'thế giới') : target}:`);
+  console.log(`   💻 Lệnh Minecraft : /${built.commands.join(' ; /')}`);
+  console.log(`   📨 Nội dung gửi lên Sune: "${built.message}"`);
+
+  const proposal = await session.callTool('send_message', {
+    requestId: randomUUID(),
+    message: built.message,
+    target: { kind: 'broadcast' }
+  });
+  const op = await waitForOperation(session, demoDir, proposal.id, descriptionVi || built.commands[0]);
+  if (op?.state === 'succeeded') {
+    await ensureFallbackExecutionIfNoDirector(demoDir, cfg, built, target).catch((err) => {
+      console.warn(`   ⚠️ Lỗi thực thi RCON dự phòng: ${err.message}`);
+    });
+  }
+  return op;
 }
 
 async function proposeWorldSave(session, demoDir) {
@@ -536,13 +666,20 @@ async function proposeWorldSave(session, demoDir) {
 async function handleInGamePrompt(session, demoDir, player, prompt) {
   console.log('\n============================================================');
   console.log(`🎮 [YÊU CẦU TỪ TRONG GAME] <${player}> !ai ${prompt}`);
-  const intent = classifyPlayerPrompt(prompt);
+  let intent = classifyPlayerPrompt(prompt, player);
+  if (intent.kind === 'unmatched') {
+    const llmTranslated = await translatePromptWithLlmIfConfigured(prompt, player);
+    if (llmTranslated) intent = llmTranslated;
+  }
   console.log(`🧠 [AI Agent Phân tích] Ý định: ${intent.descriptionVi}`);
   console.log('============================================================');
 
   if (intent.kind === 'save_world') {
     await inspectWorld(session);
     return proposeWorldSave(session, demoDir);
+  }
+  if (intent.kind === 'rcon_command') {
+    return proposeCustomCommand(session, demoDir, intent.commands, player, intent.descriptionVi);
   }
   return proposeWorldImpact(session, demoDir, intent.action, player, intent.customNote || '');
 }
@@ -726,21 +863,23 @@ async function main() {
 
     while (true) {
       console.log('\n------------------------------------------------------------');
-      console.log('💬 TRONG GAME MINECRAFT: Gõ thẳng "!ai bình minh", "!ai tiếp tế lửa trại", "!ai mở thử thách", "!ai dọn quái hồi máu"');
-      console.log('Chọn hành động cho AI Agent (menu dự phòng ngoài Terminal):');
+      console.log('💬 TRONG GAME MINECRAFT: Gõ "!ai cho tôi quyền op", "!ai chỉnh trời tối", "!ai bật creative", "!ai /give @s diamond 64", v.v.');
+      console.log('⚡ MẸO: Bật "Chế độ Tự động Duyệt" trong mục Quyền truy cập trên Sune Web để chạy lệnh ngay không cần Alt+Tab!');
+      console.log('Chọn hành động nhanh (hoặc gõ thẳng /lệnh_minecraft / câu yêu cầu tiếng Việt vào ô bên dưới):');
       console.log('  [1] Kiểm tra trạng thái thế giới & người chơi (thật + ảo) đang online');
-      console.log('  [2] ☀ Đổi bầu trời sang Bình minh nắng đẹp & Quang mây (chờ Duyệt trên Sune)');
-      console.log('  [3] ✦ Quản gia Linh_Builder chạy tới tặng trang bị & dựng lửa trại (chờ Duyệt)');
-      console.log('  [4] ⚔ Mở Sự kiện Thử thách Sinh tồn + Iron Golem hộ vệ (chờ Duyệt)');
-      console.log('  [5] ✔ Kết thúc Thử thách, dọn quái, hồi máu & thưởng Kim cương (chờ Duyệt)');
-      console.log('  [6] ⚡ Chuyển bầu trời sang Đêm mưa bão sấm sét (chờ Duyệt)');
-      console.log('  [7] 💾 Lưu dữ liệu thế giới save_world + thông báo (chờ Duyệt)');
+      console.log('  [2] ☀ Đổi bầu trời sang Bình minh nắng đẹp & Quang mây');
+      console.log('  [3] ✦ Quản gia Linh_Builder chạy tới tặng trang bị & dựng lửa trại');
+      console.log('  [4] ⚔ Mở Sự kiện Thử thách Sinh tồn + Iron Golem hộ vệ');
+      console.log('  [5] ✔ Kết thúc Thử thách, dọn quái, hồi máu & thưởng Kim cương');
+      console.log('  [6] ⚡ Chuyển bầu trời sang Đêm mưa bão sấm sét');
+      console.log('  [7] 💾 Lưu dữ liệu thế giới save_world + thông báo');
       console.log('  [8] 🛡 Kiểm chứng bị chặn 401 ngay sau khi bấm "Thu hồi (Revoke)" trên Sune');
-      console.log('  [9] 🔄 Cấp lại quyền OAuth mới trên trình duyệt (sau khi test Thu hồi hoặc để quay cảnh OAuth)');
+      console.log('  [9] 🔄 Cấp lại quyền OAuth mới trên trình duyệt');
       console.log('  [0] Thoát');
-      const choice = (await rl.question('Lựa chọn của bạn [1-9, 0]: ')).trim();
+      const choice = (await rl.question('Nhập số [1-9, 0] hoặc gõ /lệnh bất kỳ: ')).trim();
 
       if (choice === '0') break;
+      if (!choice) continue;
       await runExclusive(async () => {
         try {
           if (choice === '1' || choice === '8') {
@@ -779,6 +918,11 @@ async function main() {
             session.updateAuth(fresh);
             await session.initialize();
             await printToolSummary();
+          } else {
+            const { humanPlayers } = await inspectWorld(session);
+            const targetPlayer = humanPlayers[0] || '';
+            const cleanedInput = choice.replace(/^!ai\s+/i, '').trim();
+            await handleInGamePrompt(session, opts.demoDir, targetPlayer, cleanedInput);
           }
         } catch (err) {
           await handleAgentError(err);
