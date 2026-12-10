@@ -20,6 +20,16 @@ Tài liệu này hướng dẫn nhanh cách vận hành trọn bộ demo thực 
 
 ---
 
+## Cách nhanh: chỉ 1 cửa sổ
+
+Thay cho 4 cửa sổ bên dưới, chạy một lệnh (hoặc nhấp đúp `backend\scripts\Start-Demo.bat`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\backend\scripts\Start-Demo-All.ps1 -AcceptEula -EnrollmentCode "<MA>" -Endpoint "<URL_MCP>"
+```
+
+Minecraft, người chơi ảo và connector chạy nền (log ở `backend\.local\demo-logs`), Agent chạy ngay cửa sổ này; Ctrl+C tắt tất cả. Lần đầu chưa có mã/endpoint thì bỏ qua tham số đó; script sẽ hỏi Endpoint sau khi connector chạy. Chưa kiểm thử trên Windows thật.
+
 ## Quy trình khởi chạy (4 cửa sổ PowerShell + Cửa sổ Game Minecraft của bạn)
 
 Chạy tất cả lệnh từ thư mục gốc `D:\Sune\web_design_inspo`:
