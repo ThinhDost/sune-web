@@ -23,7 +23,7 @@ function Start-Child([string]$Name, [string]$Script, [string[]]$ScriptArgs) {
     -RedirectStandardOutput (Join-Path $logDir "$Name.log") `
     -RedirectStandardError (Join-Path $logDir "$Name.err.log")
   Write-Host "[$Name] da chay nen (log: backend\.local\demo-logs\$Name.log)"
-  return $p
+  return ,$p
 }
 
 function Stop-Tree($p) {
