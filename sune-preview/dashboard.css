@@ -35,3 +35,25 @@
 .live-policy-form{margin:28px 0}.live-policy-form .field{margin:16px 0}.live-policy-form label{display:block;margin-bottom:8px}.live-policy-form p{line-height:1.8;margin-top:16px}
 .live-permissions .mcp-tool>div{min-width:0;overflow-wrap:anywhere}.live-permissions .mcp-tool{flex-wrap:wrap}
 .confirmation .dialog-body p{overflow-wrap:anywhere}
+#main-content:focus{outline:none}
+.dash-navigation a{transition:background-color .2s cubic-bezier(.22,1,.36,1),color .18s ease}
+.dash-sidebar-bottom>a+a:not(.dash-account){margin-top:14px}
+.dash-refresh-status{font-size:12px;color:var(--dash-muted);white-space:nowrap}
+.dash-live-alert{padding:14px 18px;margin-bottom:22px;border:1px solid var(--dash-border);border-left:3px solid var(--error,#b4233b);border-radius:10px;background:var(--dash-surface);color:var(--dash-ink);line-height:1.65;overflow-wrap:anywhere}
+.dash-server-grid{display:flex;flex-direction:column;gap:14px;margin-bottom:24px}
+.dash-server-card{display:flex;align-items:center;gap:20px;padding:22px 24px;background:var(--dash-surface);border:1px solid var(--dash-border);border-radius:14px;transition:border-color .18s ease,background-color .18s ease;min-width:0}
+.dash-server-card.is-selected{border-color:var(--dash-action)}
+.dash-server-card.is-revoked{opacity:.78;background:var(--dash-bg)}
+.dash-server-card-body{flex:1;min-width:0}
+.dash-server-card-head{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;margin-bottom:6px}
+.dash-server-card-head h2{overflow-wrap:anywhere}
+.dash-server-badges{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dash-badge-revoked{color:var(--error,#b4233b)}
+.dash-server-meta{font-size:12px;color:var(--dash-muted);overflow-wrap:anywhere}
+.dash-server-card-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end}
+.dash-server-footer-actions{margin-top:4px}
+.mcp-instance .product-action-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.mcp-instance .mcp-preview-notice{margin-top:16px;margin-bottom:6px}
+.mcp-preview-notice>div{flex:1;min-width:0}
+@media(max-width:900px){.dash-server-card{flex-wrap:wrap;padding:18px}.dash-server-card-actions{width:100%;justify-content:flex-start}}
+@media(max-width:520px){.dash-server-card>.dash-server-symbol{display:none}.dash-server-card-actions>.button{flex:1 1 100%}}

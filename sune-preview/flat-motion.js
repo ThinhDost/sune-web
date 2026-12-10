@@ -13,6 +13,8 @@
         if (!enabled()) return;
         context = gsap.context(() => {
           const hero = root.querySelector('.anime-hero');
+          const routeChanged = state.flatLastRoute !== state.route;
+          state.flatLastRoute = state.route;
           if (hero && !state.flatIntroPlayed) {
             state.flatIntroPlayed = true;
             const intro = gsap.timeline({ defaults: { duration: .7, ease: 'power3.out' } });
@@ -20,9 +22,17 @@
               .fromTo(hero.querySelectorAll('.anime-kicker, h1, .anime-hero-description, .anime-hero-actions, .anime-scene-status'),
                 { y: 18, opacity: 0 }, { y: 0, opacity: 1, stagger: .075, clearProps: 'transform,opacity' }, .12)
               .fromTo(hero.querySelector('.anime-mascot'), { opacity: .2 }, { opacity: 1, duration: 1.1, clearProps: 'opacity' }, .15);
-          } else if (!hero) {
-            const main = root.querySelector('main');
-            if (main) gsap.fromTo(main, { y: 12, opacity: .7 }, { y: 0, opacity: 1, duration: .45, ease: 'power2.out', clearProps: 'transform,opacity' });
+          } else if (!hero && routeChanged) {
+            const dashMain = root.querySelector('.dashboard-page main');
+            if (dashMain) {
+              const targets = [...dashMain.children].filter(el => !el.classList.contains('dash-demo-foot'));
+              if (targets.length) {
+                gsap.fromTo(targets, { y: 5, opacity: 0 }, { y: 0, opacity: 1, duration: .2, stagger: .018, ease: 'power2.out', clearProps: 'transform,opacity' });
+              }
+            } else {
+              const main = root.querySelector('main');
+              if (main) gsap.fromTo(main, { y: 8, opacity: 0 }, { y: 0, opacity: 1, duration: .28, ease: 'power2.out', clearProps: 'transform,opacity' });
+            }
           }
           const links = [...root.querySelectorAll('.public-nav-links a[href="#architecture"], .public-nav-links a[href="#console-feature"]')];
           const select = link => {
