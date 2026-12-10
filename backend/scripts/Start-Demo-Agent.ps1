@@ -1,6 +1,7 @@
 param(
   [string]$Endpoint = '',
   [switch]$ReadOnly,
+  [switch]$FreshAuth,
   [string]$ClientName = 'Sune World Steward (AI Agent)'
 )
 $ErrorActionPreference = 'Stop'
@@ -14,6 +15,9 @@ if (-not [string]::IsNullOrWhiteSpace($Endpoint)) {
 }
 if ($ReadOnly) {
   $argsList += '--read-only'
+}
+if ($FreshAuth) {
+  $argsList += '--fresh-auth'
 }
 
 & node @argsList

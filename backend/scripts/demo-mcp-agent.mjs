@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { open, stat } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
 import { spawn } from 'node:child_process';
@@ -17,17 +17,20 @@ import {
 } from './demo-world-shared.mjs';
 
 const DEFAULT_BOT_NAMES = new Set(['linh_builder', 'minh_explorer', 'redstonefox']);
+const RETRYABLE_HTTP = new Set([429, 502, 503, 504]);
 
 function parseArgs(argv) {
   const opts = {
     endpoint: '',
     readOnly: false,
+    freshAuth: false,
     clientName: 'Sune World Steward (AI Agent)',
     demoDir: DEFAULT_DEMO_DIR
   };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--endpoint' && argv[i + 1]) opts.endpoint = argv[++i].trim();
     else if (argv[i] === '--read-only') opts.readOnly = true;
+    else if (argv[i] === '--fresh-auth') opts.freshAuth = true;
     else if (argv[i] === '--client-name' && argv[i + 1]) opts.clientName = argv[++i].trim();
     else if (argv[i] === '--demo-dir' && argv[i + 1]) opts.demoDir = resolve(argv[++i]);
   }
@@ -53,6 +56,61 @@ function openBrowser(url) {
   } catch {}
 }
 
+async function fetchWithRetry(url, init = {}, { retries = 3, baseDelayMs = 1500, label = 'Yêu cầu mạng' } = {}) {
+  let lastError;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(url, init);
+      if (!RETRYABLE_HTTP.has(res.status) || attempt === retries) {
+        return res;
+      }
+      const retryHeader = Number(res.headers.get('retry-after'));
+      const waitMs = Number.isFinite(retryHeader) && retryHeader > 0 && retryHeader <= 15
+        ? retryHeader * 1000
+        : baseDelayMs * (attempt + 1);
+      await res.body?.cancel().catch(() => {});
+      console.log(`   ⏳ ${label} gặp nghẽn kết nối tạm thời (HTTP ${res.status}), tự động thử lại sau ${(waitMs / 1000).toFixed(1)}s (${attempt + 1}/${retries})...`);
+      await delay(waitMs);
+    } catch (err) {
+      lastError = err;
+      if (attempt === retries) throw err;
+      const waitMs = baseDelayMs * (attempt + 1);
+      console.log(`   ⏳ ${label} gián đoạn mạng (${err.message}), thử lại sau ${(waitMs / 1000).toFixed(1)}s (${attempt + 1}/${retries})...`);
+      await delay(waitMs);
+    }
+  }
+  throw lastError || new Error(`${label} thất bại sau nhiều lần thử.`);
+}
+
+async function loadSavedAgentSession(demoDir, endpointUrl, scopes) {
+  try {
+    const file = join(demoDir, 'agent-session.private.json');
+    const saved = JSON.parse(await readFile(file, 'utf8'));
+    if (!saved || saved.endpointUrl !== endpointUrl || saved.requestedScope !== scopes.join(' ') || !saved.accessToken) {
+      return null;
+    }
+    return saved;
+  } catch {
+    return null;
+  }
+}
+
+async function saveAgentSession(demoDir, sessionData) {
+  try {
+    await mkdir(demoDir, { recursive: true });
+    const file = join(demoDir, 'agent-session.private.json');
+    const tmp = `${file}.${process.pid}.tmp`;
+    await writeFile(tmp, JSON.stringify(sessionData, null, 2) + '\n', { encoding: 'utf8', mode: 0o600 });
+    await rename(tmp, file);
+  } catch {}
+}
+
+async function clearSavedAgentSession(demoDir) {
+  try {
+    await unlink(join(demoDir, 'agent-session.private.json'));
+  } catch {}
+}
+
 async function parseMcpResponse(res) {
   const text = await res.text();
   const contentType = res.headers.get('content-type') || '';
@@ -64,9 +122,10 @@ async function parseMcpResponse(res) {
   return JSON.parse(text);
 }
 
-async function authorizeWithPkce(endpointUrl, scopes, clientName) {
+async function authorizeWithPkce(endpointUrl, scopes, clientName, retryRound = 0) {
   const parsed = new URL(endpointUrl);
-  if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && parsed.hostname === '127.0.0.1')) {
+  const isRemoteHttps = parsed.protocol === 'https:';
+  if (!isRemoteHttps && !(parsed.protocol === 'http:' && parsed.hostname === '127.0.0.1')) {
     throw new Error('MCP Endpoint phải sử dụng HTTPS (ví dụ https://sune-web-staging.pages.dev/mcp/<UUID>).');
   }
   const match = /^\/mcp\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(parsed.pathname);
@@ -77,14 +136,14 @@ async function authorizeWithPkce(endpointUrl, scopes, clientName) {
   const instanceId = match[1];
 
   console.log('\n🔍 [1/4] Đang khám phá cấu hình OAuth2 Protected Resource từ Sune...');
-  const prRes = await fetch(`${origin}/.well-known/oauth-protected-resource/mcp/${instanceId}`);
+  const prRes = await fetchWithRetry(`${origin}/.well-known/oauth-protected-resource/mcp/${instanceId}`, {}, { label: 'Khám phá OAuth Resource' });
   if (!prRes.ok) throw new Error(`Không tìm thấy metadata OAuth của MCP instance (HTTP ${prRes.status}). Hãy chắc chắn Instance đã ở trạng thái Ready.`);
   const prMeta = await prRes.json();
   const issuerUrl = prMeta.authorization_servers?.[0];
   if (!issuerUrl) throw new Error('Thiếu authorization_servers trong metadata.');
 
   const issuerPath = new URL(issuerUrl).pathname;
-  const asRes = await fetch(`${origin}/.well-known/oauth-authorization-server${issuerPath}`);
+  const asRes = await fetchWithRetry(`${origin}/.well-known/oauth-authorization-server${issuerPath}`, {}, { label: 'Khám phá Authorization Server' });
   if (!asRes.ok) throw new Error(`Không đọc được cấu hình Authorization Server (HTTP ${asRes.status}).`);
   const asMeta = await asRes.json();
 
@@ -132,17 +191,21 @@ async function authorizeWithPkce(endpointUrl, scopes, clientName) {
 
   try {
     console.log('📝 [2/4] Đang đăng ký phiên client động (Dynamic Client Registration)...');
-    const regRes = await fetch(asMeta.registration_endpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        client_name: clientName,
-        redirect_uris: [redirectUri],
-        token_endpoint_auth_method: 'none',
-        grant_types: ['authorization_code', 'refresh_token'],
-        response_types: ['code']
-      })
-    });
+    const regRes = await fetchWithRetry(
+      asMeta.registration_endpoint,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          client_name: clientName,
+          redirect_uris: [redirectUri],
+          token_endpoint_auth_method: 'none',
+          grant_types: ['authorization_code', 'refresh_token'],
+          response_types: ['code']
+        })
+      },
+      { label: 'Đăng ký OAuth Client' }
+    );
     if (!regRes.ok) throw new Error(`Đăng ký client thất bại (HTTP ${regRes.status}).`);
     const { client_id: clientId } = await regRes.json();
 
@@ -184,24 +247,64 @@ async function authorizeWithPkce(endpointUrl, scopes, clientName) {
       timeoutAc.abort();
     }
 
+    // Chờ 1.5s trên môi trường Cloud để Worker /authorize giải phóng xong kết nối Hyperdrive Postgres (giới hạn 5 kết nối)
+    if (isRemoteHttps) {
+      await delay(1500);
+    }
+
     console.log('🔐 [4/4] Đang trao đổi mã PKCE lấy phiên truy cập MCP trong bộ nhớ...');
-    const tokenRes = await fetch(asMeta.token_endpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        grant_type: 'authorization_code',
-        client_id: clientId,
-        code,
-        redirect_uri: redirectUri,
-        code_verifier: verifier,
-        resource: prMeta.resource
-      })
-    });
+    const tokenBody = new URLSearchParams({
+      grant_type: 'authorization_code',
+      client_id: clientId,
+      code,
+      redirect_uri: redirectUri,
+      code_verifier: verifier,
+      resource: prMeta.resource
+    }).toString();
+
+    let saw503BeforeInvalidGrant = false;
+    let tokenRes;
+    for (let attempt = 0; attempt <= 3; attempt++) {
+      tokenRes = await fetch(asMeta.token_endpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: tokenBody
+      });
+      if (tokenRes.ok) break;
+      if (RETRYABLE_HTTP.has(tokenRes.status) && attempt < 3) {
+        saw503BeforeInvalidGrant = true;
+        await tokenRes.body?.cancel().catch(() => {});
+        const waitMs = 1600 * (attempt + 1);
+        console.log(`   ⏳ Đổi mã OAuth gặp nghẽn kết nối CSDL đám mây tạm thời (HTTP ${tokenRes.status}), tự động thử lại sau ${(waitMs / 1000).toFixed(1)}s...`);
+        await delay(waitMs);
+        continue;
+      }
+      break;
+    }
+
     if (!tokenRes.ok) {
-      throw new Error(`Đổi mã OAuth thất bại (HTTP ${tokenRes.status}).`);
+      let detail = '';
+      try { detail = await tokenRes.text(); } catch {}
+      if (saw503BeforeInvalidGrant && tokenRes.status === 400 && retryRound < 1) {
+        console.log('   🔄 Mã một lần vừa bị hủy do nghẽn kết nối 503 trước đó. Đang tự động cấp lại liên kết xác nhận mới...');
+        await delay(1500);
+        return authorizeWithPkce(endpointUrl, scopes, clientName, retryRound + 1);
+      }
+      throw new Error(`Đổi mã OAuth thất bại (HTTP ${tokenRes.status}${detail ? ': ' + detail.slice(0, 160) : ''}).`);
     }
     const tokens = await tokenRes.json();
-    return { resource: prMeta.resource, accessToken: tokens.access_token, scope: tokens.scope || scopes.join(' ') };
+    const expiresInSec = Number(tokens.expires_in) || 900;
+    return {
+      endpointUrl,
+      requestedScope: scopes.join(' '),
+      resource: prMeta.resource,
+      tokenEndpoint: asMeta.token_endpoint,
+      clientId,
+      accessToken: tokens.access_token,
+      refreshToken: tokens.refresh_token || null,
+      expiresAt: Date.now() + expiresInSec * 1000,
+      scope: tokens.scope || scopes.join(' ')
+    };
   } finally {
     server.closeAllConnections?.();
     server.close();
@@ -209,29 +312,93 @@ async function authorizeWithPkce(endpointUrl, scopes, clientName) {
 }
 
 class SuneMcpSession {
-  constructor(resource, accessToken) {
-    this.resource = resource;
-    this.accessToken = accessToken;
+  constructor(auth, onTokenRefreshed = null) {
+    this.resource = auth.resource;
+    this.accessToken = auth.accessToken;
+    this.refreshToken = auth.refreshToken || null;
+    this.tokenEndpoint = auth.tokenEndpoint || null;
+    this.clientId = auth.clientId || null;
+    this.expiresAt = auth.expiresAt || 0;
+    this.authMeta = auth;
+    this.onTokenRefreshed = onTokenRefreshed;
     this.nextId = 1;
   }
 
-  async rpc(method, params = {}) {
-    const res = await fetch(this.resource, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${this.accessToken}`,
-        'content-type': 'application/json',
-        accept: 'application/json, text/event-stream',
-        'mcp-protocol-version': '2025-11-25'
+  updateAuth(auth) {
+    this.resource = auth.resource;
+    this.accessToken = auth.accessToken;
+    this.refreshToken = auth.refreshToken || null;
+    this.tokenEndpoint = auth.tokenEndpoint || null;
+    this.clientId = auth.clientId || null;
+    this.expiresAt = auth.expiresAt || 0;
+    this.authMeta = auth;
+  }
+
+  async tryRefreshAccessToken() {
+    if (!this.refreshToken || !this.tokenEndpoint || !this.clientId) return false;
+    try {
+      const body = new URLSearchParams({
+        grant_type: 'refresh_token',
+        client_id: this.clientId,
+        refresh_token: this.refreshToken,
+        resource: this.resource
+      }).toString();
+      const res = await fetchWithRetry(
+        this.tokenEndpoint,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body
+        },
+        { retries: 2, baseDelayMs: 1200, label: 'Làm mới phiên OAuth' }
+      );
+      if (!res.ok) return false;
+      const tokens = await res.json();
+      if (!tokens.access_token) return false;
+      this.accessToken = tokens.access_token;
+      if (tokens.refresh_token) this.refreshToken = tokens.refresh_token;
+      this.expiresAt = Date.now() + (Number(tokens.expires_in) || 900) * 1000;
+      this.authMeta = {
+        ...this.authMeta,
+        accessToken: this.accessToken,
+        refreshToken: this.refreshToken,
+        expiresAt: this.expiresAt
+      };
+      if (this.onTokenRefreshed) await this.onTokenRefreshed(this.authMeta);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async rpc(method, params = {}, allowRefreshRetry = true) {
+    if (allowRefreshRetry && this.refreshToken && this.expiresAt && Date.now() >= this.expiresAt - 45000) {
+      await this.tryRefreshAccessToken();
+    }
+
+    const res = await fetchWithRetry(
+      this.resource,
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${this.accessToken}`,
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          'mcp-protocol-version': '2025-11-25'
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: this.nextId++,
+          method,
+          params
+        })
       },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: this.nextId++,
-        method,
-        params
-      })
-    });
+      { retries: 3, baseDelayMs: 1200, label: `MCP ${method}` }
+    );
     if (res.status === 401) {
+      if (allowRefreshRetry && (await this.tryRefreshAccessToken())) {
+        return this.rpc(method, params, false);
+      }
       const err = new Error('401 Unauthorized — Quyền truy cập MCP của Agent đã bị thu hồi hoặc hết hạn!');
       err.status = 401;
       throw err;
@@ -256,7 +423,7 @@ class SuneMcpSession {
     return this.rpc('initialize', {
       protocolVersion: '2025-11-25',
       capabilities: {},
-      clientInfo: { name: 'Sune World Steward', version: '1.1.0' }
+      clientInfo: { name: 'Sune World Steward', version: '1.2.0' }
     });
   }
 
@@ -483,17 +650,45 @@ async function main() {
       endpoint = (await rl.question('Dán MCP Endpoint của bạn (từ mục MCP Servers trên Sune): ')).trim();
     }
     const scopes = opts.readOnly ? ['mcp:read'] : ['mcp:read', 'mcp:write'];
-    const auth = await authorizeWithPkce(endpoint, scopes, opts.clientName);
+    const isRemoteHttps = endpoint.startsWith('https://');
+    const persistCallback = isRemoteHttps ? (updated) => saveAgentSession(opts.demoDir, updated) : null;
 
-    const session = new SuneMcpSession(auth.resource, auth.accessToken);
-    await session.initialize();
-    const availableTools = await session.listTools();
-    console.log(`\n✅ Kết nối MCP sẵn sàng! Phạm vi quyền: ${auth.scope}`);
-    console.log(`🧰 Công cụ Sune cấp cho phiên này: ${availableTools.map((t) => t.name).join(', ')}`);
-    if (!opts.readOnly && !availableTools.some((t) => t.name === 'send_message' || t.name === 'save_world')) {
-      console.log('💡 Lưu ý: Hiện chưa thấy send_message / save_world trong danh sách công cụ.');
-      console.log('   Hãy chắc chắn Connector đang chạy với allowApprovedWrites=true VÀ bạn đã bật chính sách "Cần phê duyệt (Approval)" cho Tin nhắn & Lưu thế giới trong mục Quyền truy cập trên Sune!');
+    let session = null;
+    let activeScope = scopes.join(' ');
+
+    if (isRemoteHttps && !opts.freshAuth) {
+      const saved = await loadSavedAgentSession(opts.demoDir, endpoint, scopes);
+      if (saved) {
+        try {
+          const candidate = new SuneMcpSession(saved, persistCallback);
+          await candidate.initialize();
+          session = candidate;
+          activeScope = saved.scope || activeScope;
+          console.log('\n♻️ Đã khôi phục phiên cấp quyền OAuth còn hiệu lực! (Dùng cờ -FreshAuth hoặc phím [9] nếu muốn mở lại màn hình cấp quyền trên trình duyệt)');
+        } catch {
+          await clearSavedAgentSession(opts.demoDir);
+        }
+      }
     }
+
+    if (!session) {
+      const auth = await authorizeWithPkce(endpoint, scopes, opts.clientName);
+      activeScope = auth.scope;
+      if (isRemoteHttps) await saveAgentSession(opts.demoDir, auth);
+      session = new SuneMcpSession(auth, persistCallback);
+      await session.initialize();
+    }
+
+    const printToolSummary = async () => {
+      const availableTools = await session.listTools();
+      console.log(`\n✅ Kết nối MCP sẵn sàng! Phạm vi quyền: ${activeScope}`);
+      console.log(`🧰 Công cụ Sune cấp cho phiên này: ${availableTools.map((t) => t.name).join(', ')}`);
+      if (!opts.readOnly && !availableTools.some((t) => t.name === 'send_message' || t.name === 'save_world')) {
+        console.log('💡 Lưu ý: Hiện chưa thấy send_message / save_world trong danh sách công cụ.');
+        console.log('   Hãy chắc chắn Connector đang chạy với allowApprovedWrites=true VÀ bạn đã bật chính sách "Cần phê duyệt (Approval)" cho Tin nhắn & Lưu thế giới trong mục Quyền truy cập trên Sune!');
+      }
+    };
+    await printToolSummary();
 
     let queueChain = Promise.resolve();
     const runExclusive = (taskFn) => {
@@ -504,8 +699,10 @@ async function main() {
 
     const handleAgentError = async (err) => {
       if (err.status === 401) {
+        await clearSavedAgentSession(opts.demoDir);
         console.log(`\n⛔ BỊ CHẶN TỨC THÌ: ${err.message}`);
         console.log('   → Bằng chứng bảo mật: Sune MCP Control Layer đã cắt quyền của AI ngay lập tức mà không cần tắt Minecraft Server!');
+        console.log('   💡 Nếu muốn cấp lại quyền mới để tiếp tục chơi, hãy chọn phím [9] ở menu!');
         await emitAgentEvent(opts.demoDir, { type: 'agent_revoked_401' });
       } else {
         console.error(`\n⚠️ Không thực hiện được: ${err.message}`);
@@ -539,8 +736,9 @@ async function main() {
       console.log('  [6] ⚡ Chuyển bầu trời sang Đêm mưa bão sấm sét (chờ Duyệt)');
       console.log('  [7] 💾 Lưu dữ liệu thế giới save_world + thông báo (chờ Duyệt)');
       console.log('  [8] 🛡 Kiểm chứng bị chặn 401 ngay sau khi bấm "Thu hồi (Revoke)" trên Sune');
+      console.log('  [9] 🔄 Cấp lại quyền OAuth mới trên trình duyệt (sau khi test Thu hồi hoặc để quay cảnh OAuth)');
       console.log('  [0] Thoát');
-      const choice = (await rl.question('Lựa chọn của bạn [1-8, 0]: ')).trim();
+      const choice = (await rl.question('Lựa chọn của bạn [1-9, 0]: ')).trim();
 
       if (choice === '0') break;
       await runExclusive(async () => {
@@ -573,6 +771,14 @@ async function main() {
               await proposeWorldSave(session, opts.demoDir);
               console.log('\n🎉 Chu trình thông báo + lưu thế giới có người phê duyệt đã hoàn tất!');
             }
+          } else if (choice === '9') {
+            await clearSavedAgentSession(opts.demoDir);
+            const fresh = await authorizeWithPkce(endpoint, scopes, opts.clientName);
+            activeScope = fresh.scope;
+            if (isRemoteHttps) await saveAgentSession(opts.demoDir, fresh);
+            session.updateAuth(fresh);
+            await session.initialize();
+            await printToolSummary();
           }
         } catch (err) {
           await handleAgentError(err);
