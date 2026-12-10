@@ -118,25 +118,6 @@ Mở `/mcp`, chọn **Authenticate**. Trang Sune hiện tên client và quyền 
 
 ---
 
-## Chạy bản demo trên máy của bạn
-
-Kịch bản demo đầy đủ (server Minecraft cục bộ, người chơi ảo, agent tương tác, chuỗi duyệt/từ chối/thu hồi) nằm trong tài liệu riêng:
-
-- [Chạy demo đầy đủ trên Windows](docs/backend/LOCAL_DEMO_GUIDE.md)
-- [Cẩm nang người dùng và trong game](docs/demo/USER_AND_INGAME_GUIDE_VI.md)
-- [Hướng dẫn cho người quay web trên máy khác](docs/demo/FRIEND_WEB_DEMO_GUIDE_VI.md)
-- [Storyboard video](docs/demo/VIDEO_STORYBOARD_VI.md)
-
-Chỉ cần xem giao diện web (không có backend):
-
-```sh
-python sune-preview/preview-server.py --port 4173 --directory sune-preview
-```
-
-Mở <http://127.0.0.1:4173/>. Trên Windows có thể chạy `.\sune-preview\Start-Preview.ps1`. Bản xem trước cục bộ chỉ phục vụ giao diện và dữ liệu mẫu, không có đăng nhập thật. Xem thêm [tài liệu frontend](sune-preview/README.md).
-
----
-
 ## Cấu trúc dự án
 
 | Thư mục | Nội dung |
