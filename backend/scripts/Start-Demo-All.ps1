@@ -6,9 +6,9 @@ param(
   [switch]$RecoverLock,
   [switch]$NoPlayers
 )
-# Chạy toàn bộ demo trong MỘT cửa sổ PowerShell:
-#   Minecraft + người chơi ảo + connector chạy nền (log ở backend\.local\demo-logs),
-#   Agent chạy ở cửa sổ này. Nhấn Ctrl+C để tắt tất cả.
+# Chay toan bo demo trong MOT cua so PowerShell:
+#   Minecraft + nguoi choi ao + connector chay nen (log o backend\.local\demo-logs),
+#   Agent chay o cua so nay. Nhan Ctrl+C de tat tat ca.
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $logDir = Join-Path $here '..\.local\demo-logs'
@@ -22,7 +22,7 @@ function Start-Child([string]$Name, [string]$Script, [string[]]$ScriptArgs) {
   $p = Start-Process -FilePath $ps -ArgumentList $argList -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput (Join-Path $logDir "$Name.log") `
     -RedirectStandardError (Join-Path $logDir "$Name.err.log")
-  Write-Output "[$Name] đã chạy nền (log: backend\.local\demo-logs\$Name.log)"
+  Write-Output "[$Name] da chay nen (log: backend\.local\demo-logs\$Name.log)"
   return $p
 }
 
@@ -47,36 +47,36 @@ try {
   $mcArgs = @(); if ($AcceptEula) { $mcArgs += '-AcceptEula' }; if ($ResetWorld) { $mcArgs += '-ResetWorld' }
   $mc = Start-Child 'minecraft' 'Start-Demo-Minecraft.ps1' $mcArgs
   $procs += $mc
-  Write-Output 'Đang chờ Minecraft khởi động (lần đầu có thể mất vài phút để tải Java/server)...'
+  Write-Output 'Dang cho Minecraft khoi dong (lan dau co the mat vai phut de tai Java/server)...'
   if (-not (Wait-Port 25565 900 $mc)) {
-    throw 'Minecraft không khởi động được. Xem backend\.local\demo-logs\minecraft.log (đã đồng ý EULA bằng -AcceptEula chưa?)'
+    throw 'Minecraft khong khoi dong duoc. Xem backend\.local\demo-logs\minecraft.log (da dong y EULA bang -AcceptEula chua?)'
   }
   Start-Sleep -Seconds 5
 
-  # 2. Người chơi ảo
+  # 2. Nguoi choi ao
   if (-not $NoPlayers) { $procs += Start-Child 'players' 'Start-Demo-Players.ps1' @() }
 
-  # 3. Connector (cần -EnrollmentCode ở lần đầu)
+  # 3. Connector (can -EnrollmentCode o lan dau)
   $cArgs = @(); if ($EnrollmentCode) { $cArgs += @('-EnrollmentCode', $EnrollmentCode) }; if ($RecoverLock) { $cArgs += '-RecoverLock' }
   $procs += Start-Child 'connector' 'Start-Demo-Connector.ps1' $cArgs
   Start-Sleep -Seconds 5
-  if ($procs[-1].HasExited) { throw 'Connector dừng ngay. Xem backend\.local\demo-logs\connector.log (lần đầu cần -EnrollmentCode).' }
+  if ($procs[-1].HasExited) { throw 'Connector dung ngay. Xem backend\.local\demo-logs\connector.log (lan dau can -EnrollmentCode).' }
 
-  # 4. Agent (cửa sổ hiện tại, tương tác)
+  # 4. Agent (cua so hien tai, tuong tac)
   if (-not $Endpoint) {
     Write-Output ''
-    Write-Output 'Minecraft + người chơi ảo + connector đang chạy.'
-    Write-Output 'Việc còn lại: ở web Sune, kích hoạt MCP rồi dán URL Endpoint để chạy Agent.'
-    $Endpoint = Read-Host 'Dán Endpoint MCP (Enter để bỏ qua Agent và giữ demo chạy)'
+    Write-Output 'Minecraft + nguoi choi ao + connector dang chay.'
+    Write-Output 'Viec con lai: o web Sune, kich hoat MCP roi dan URL Endpoint de chay Agent.'
+    $Endpoint = Read-Host 'Dan Endpoint MCP (Enter de bo qua Agent va giu demo chay)'
   }
   if ($Endpoint) {
     & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'Start-Demo-Agent.ps1') -Endpoint $Endpoint
   } else {
-    Write-Output 'Nhấn Ctrl+C để dừng demo.'
+    Write-Output 'Nhan Ctrl+C de dung demo.'
     while ($true) { Start-Sleep -Seconds 5 }
   }
 } finally {
-  Write-Output 'Đang dừng demo...'
+  Write-Output 'Dang dung demo...'
   [array]::Reverse($procs)
   foreach ($p in $procs) { Stop-Tree $p }
 }
