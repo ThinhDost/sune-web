@@ -209,7 +209,7 @@ zero players on the authorized local host. This is user-reported client evidence
 separate from automated tests; no code/cookie/token store was captured. The user subsequently
 confirmed new CLI requests are denied after grant revocation, while the dashboard
 shows the same server, zero players and fresh data. The supplied screenshot agrees.
-See [acceptance evidence and limits](READONLY_ACCEPTANCE.md).
+See acceptance evidence and limits.
 
 To rerun the Chrome case, set `SUNE_PLAYWRIGHT_MODULE` to an installed Playwright
 ES module file URL, with Chrome installed, then run `npm run worker:test`. Without
@@ -253,7 +253,7 @@ schema before a requested 005/006 rollout; foundation-only backup tooling is ins
 
 ### Source successor: operations foundation, not rolled out — 2026-10-12
 
-[Application backup/restore and operator runbook](OPERATIONS_RUNBOOK.md) now supports
+Application backup/restore and operator runbook now supports
 the current production prefix (23 tables/four migrations) and source prefix
 (28 tables/seven migrations), with authenticated encryption, saved-file rehearsal,
 schema/row/sequence checks and recovery quarantine. Migration 007 adds maintenance

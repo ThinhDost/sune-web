@@ -1,6 +1,6 @@
 # Agent OAuth và MCP gateway — mốc 2
 
-Ngày 2026-10-10. Phần này đã kiểm thử bằng workerd/PostgreSQL riêng và deploy production sau yêu cầu của người dùng. Discord vẫn đăng nhập dashboard. Agent có OAuth riêng và chỉ đọc observations đã lưu; [connector](CONNECTOR_PROTOCOL.md) đã gửi observations Minecraft thật qua HTTPS production. Người dùng xác nhận Antigravity CLI OAuth/status/0 người chơi, thu hồi grant chặn request mới và dashboard vẫn khớp/dữ liệu mới. Xem [kết quả và giới hạn](READONLY_ACCEPTANCE.md). Thu phí tiếp tục ngoài phạm vi.
+Ngày 2026-10-10. Phần này đã kiểm thử bằng workerd/PostgreSQL riêng và deploy production sau yêu cầu của người dùng. Discord vẫn đăng nhập dashboard. Agent có OAuth riêng và chỉ đọc observations đã lưu; [connector](CONNECTOR_PROTOCOL.md) đã gửi observations Minecraft thật qua HTTPS production. Người dùng xác nhận Antigravity CLI OAuth/status/0 người chơi, thu hồi grant chặn request mới và dashboard vẫn khớp/dữ liệu mới. Xem kết quả và giới hạn. Thu phí tiếp tục ngoài phạm vi.
 
 ## Đường đi của một yêu cầu
 
@@ -40,7 +40,7 @@ Tools hiện chỉ `get_server_status`, `get_online_players`, `read_console_logs
 
 ## Kiểm chứng và rollout
 
-67 ca Node/PostgreSQL và 11 ca workerd/PostgreSQL đã qua, dùng runtime role hạn chế và database tạm. Bộ workerd có DCR/PKCE/consent, SDK client 2.3.1, protocol 2026-07-28, legacy 2025-11-25, replay đồng thời, resource isolation, CSRF, revoke, role loss, suspend, binding/policy changes. Gateway tests xác minh OAuth discovery proxy, preview isolation và không buffer SSE. Đây là bằng chứng phần mềm của mốc 2. Mốc sau kiểm chứng Minecraft thật và production client flow riêng, được ghi trong [hồ sơ acceptance](READONLY_ACCEPTANCE.md).
+67 ca Node/PostgreSQL và 11 ca workerd/PostgreSQL đã qua, dùng runtime role hạn chế và database tạm. Bộ workerd có DCR/PKCE/consent, SDK client 2.3.1, protocol 2026-07-28, legacy 2025-11-25, replay đồng thời, resource isolation, CSRF, revoke, role loss, suspend, binding/policy changes. Gateway tests xác minh OAuth discovery proxy, preview isolation và không buffer SSE. Đây là bằng chứng phần mềm của mốc 2. Mốc sau kiểm chứng Minecraft thật và production client flow riêng, được ghi trong hồ sơ acceptance.
 
 Người dùng báo Antigravity CLI **1.3.2**; binary cài trên máy khi kiểm tra báo **1.3.3**. Help xác nhận `agy mcp add --type http sune <MCP_URL>`; [tài liệu CLI chính thức](https://www.antigravity.google/docs/mcp?tab=cli) mô tả `serverUrl` và OAuth. Profile được giữ theo tài liệu; người dùng đã xác nhận consent/call và revoke denial bằng CLI thật sau bản sửa browser OAuth. Không dùng help thiếu OAuth flags làm bằng chứng rằng CLI không hỗ trợ OAuth. Gemini CLI có profile khác; không tự thay bằng `httpUrl` hoặc đưa bearer vào chat.
 

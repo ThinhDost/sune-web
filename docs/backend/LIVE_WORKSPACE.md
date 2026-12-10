@@ -1,6 +1,6 @@
 # Dashboard dùng API thật — 2026-10-10
 
-Đã publish frontend/backend sau yêu cầu triển khai bản MCP chỉ đọc. Migrations 001–004 và OAuth KV đã cấu hình production; người dùng enroll/check/register host thử, xác nhận instance ready rồi Authenticate/đọc trạng thái và 0 người chơi bằng Antigravity CLI thật. Người dùng cũng xác nhận thu hồi grant chặn request Agent mới và dashboard vẫn hiện đúng server/0 người chơi/dữ liệu mới. Luồng chính một host đã đạt; xem [kết quả và giới hạn](READONLY_ACCEPTANCE.md). Xem [bằng chứng rollout](PRODUCTION_DEPLOYMENT.md).
+Đã publish frontend/backend sau yêu cầu triển khai bản MCP chỉ đọc. Migrations 001–004 và OAuth KV đã cấu hình production; người dùng enroll/check/register host thử, xác nhận instance ready rồi Authenticate/đọc trạng thái và 0 người chơi bằng Antigravity CLI thật. Người dùng cũng xác nhận thu hồi grant chặn request Agent mới và dashboard vẫn hiện đúng server/0 người chơi/dữ liệu mới. Luồng chính một host đã đạt; xem kết quả và giới hạn. Xem [bằng chứng rollout](PRODUCTION_DEPLOYMENT.md).
 
 ## Luồng và nguồn dữ liệu
 

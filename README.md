@@ -51,7 +51,7 @@ flowchart LR
 ### Trạng thái hiện tại
 
 - Bản production (`sune-web.pages.dev`) đang ở chế độ **chỉ đọc**. Các thao tác ghi có phê duyệt đã hoàn thiện trong mã nguồn và chạy trên môi trường **staging**.
-- Dự án đang ở giai đoạn private beta, chưa phải sản phẩm production hoàn chỉnh. Thanh toán và đăng nhập Google chưa làm. Xem [tiến độ](docs/backend/PROGRESS.md).
+- Dự án đang ở giai đoạn private beta, chưa phải sản phẩm production hoàn chỉnh. Thanh toán và đăng nhập Google chưa làm.
 - Không có license chung cho dự án. Giấy phép font nằm trong `sune-preview/assets/fonts/`.
 
 ---
@@ -152,4 +152,4 @@ Mở <http://127.0.0.1:4173/>. Trên Windows có thể chạy `.\sune-preview\St
 
 Mã nguồn còn có xoay vòng credential, hai thao tác có kiểu và cần người duyệt, sao lưu/khôi phục có mã hoá, giới hạn dùng chung và bộ lập lịch thao tác. Các phần này chưa triển khai lên production: production vẫn ở migration chỉ đọc 001–004, trong khi mã nguồn có 30 bảng và 8 migration (005–008 chờ rollout).
 
-Đọc thêm: [kiến trúc và trạng thái](docs/backend/README.md), [triển khai](docs/backend/PRODUCTION_DEPLOYMENT.md), [cài Discord OAuth](docs/backend/DISCORD_OAUTH_SETUP.md), [staging](docs/backend/STAGING_RELEASE.md), [sao lưu](docs/backend/BACKUP_CUSTODY.md) và [knowledge.md](knowledge.md) (công nghệ, luồng dữ liệu, bảo mật).
+Đọc thêm: [mục lục tài liệu backend](docs/backend/README.md), [kiến trúc](docs/backend/ARCHITECTURE.md), [triển khai](docs/backend/PRODUCTION_DEPLOYMENT.md), [cài Discord OAuth](docs/backend/DISCORD_OAUTH_SETUP.md) và [staging](docs/backend/STAGING_RELEASE.md).

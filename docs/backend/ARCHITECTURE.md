@@ -1,6 +1,6 @@
 # Kiến trúc backend/MCP đề xuất
 
-Trạng thái: domain proposal v0.3, cập nhật hướng triển khai 2026-10-09. Sune là SaaS cung cấp MCP Server cho các host Minecraft. Frontend hiện trên Cloudflare Pages; đã có backend nền Node/PostgreSQL local. Người dùng chọn **Workers + PostgreSQL** cho production; [WORKERS_POSTGRES_PLAN.md](WORKERS_POSTGRES_PLAN.md) là quyết định runtime/database hiện hành. Tài liệu này giữ cơ chế domain/policy/operation và nền [API_CONTRACT.md](API_CONTRACT.md); các tính năng tương lai phải đối chiếu [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). PikaMC là upstream host đã có, chưa coi là hạ tầng SaaS.
+Trạng thái: domain proposal v0.3, cập nhật hướng triển khai 2026-10-09. Sune là SaaS cung cấp MCP Server cho các host Minecraft. Frontend hiện trên Cloudflare Pages; đã có backend nền Node/PostgreSQL local. Người dùng chọn **Workers + PostgreSQL** cho production; WORKERS_POSTGRES_PLAN.md là quyết định runtime/database hiện hành. Tài liệu này giữ cơ chế domain/policy/operation và nền [API_CONTRACT.md](API_CONTRACT.md); các tính năng tương lai phải đối chiếu IMPLEMENTATION_STATUS.md. PikaMC là upstream host đã có, chưa coi là hạ tầng SaaS.
 
 ## Quyết định đề xuất
 
@@ -8,7 +8,7 @@ Giữ modular monolith TypeScript và PostgreSQL; target HTTP/MCP chạy trên C
 
 PostgreSQL giữ cấu hình, policy, approval, operation, idempotency và audit; dùng transactional outbox cùng bảng jobs có lease cho worker. Chưa cần Redis hoặc microservices. Adapter gần Minecraft là boundary riêng vì nó cần quyền host và mạng khác với web application. Bắt đầu bằng read-only adapter cho một máy chủ thật do người dùng chọn; adapter giả lập chỉ chạy trong test/development, luôn có provenance riêng.
 
-Với MCP PikaMC đã có, Sune làm MCP client outbound qua mapping canonical và HTTPS/private route. MCP inbound `/mcp/{instanceId}` là dịch vụ Sune cung cấp cho khách hàng, mỗi resource bind một server/workspace, gateway dùng chung. Giữ frontend trên Cloudflare Pages và bổ sung routing tới Worker API trong advanced-mode audio Worker khi tích hợp. Không cần Node/VPS SaaS riêng hoặc Docker cho target này. Quyền cài dịch vụ ở PikaMC chỉ cần xác minh khi chuẩn bị secure connector/tunnel phía host. Metadata Antigravity báo cáo `ping` và raw RCON `minecraft_command`; xem [đánh giá upstream](PIKAMC_MCP_REVIEW.md).
+Với MCP PikaMC đã có, Sune làm MCP client outbound qua mapping canonical và HTTPS/private route. MCP inbound `/mcp/{instanceId}` là dịch vụ Sune cung cấp cho khách hàng, mỗi resource bind một server/workspace, gateway dùng chung. Giữ frontend trên Cloudflare Pages và bổ sung routing tới Worker API trong advanced-mode audio Worker khi tích hợp. Không cần Node/VPS SaaS riêng hoặc Docker cho target này. Quyền cài dịch vụ ở PikaMC chỉ cần xác minh khi chuẩn bị secure connector/tunnel phía host. Metadata Antigravity báo cáo `ping` và raw RCON `minecraft_command`; xem đánh giá upstream.
 
 ```mermaid
 flowchart LR
@@ -100,4 +100,4 @@ Tool write trả operation `awaiting_approval`/status, không hứa command đã
 
 Mỗi phần hoàn thành contract predecessor trước khi viết phần phụ thuộc; một tác nhân chính quản lý manifest/lockfile/schema. Tác nhân chính trực tiếp review diff và stage tệp cụ thể theo AGENTS.md hiện hành; không dùng sub-agent. Từng phần hoàn tất kiểm chứng được commit/push riêng, giữ các thay đổi sẵn có ngoài commit. Runtime không thuộc các đợt khảo sát/thiết kế này. Lộ trình SaaS blueprint đưa read-only MCP vào sớm; bảng này giữ dependency domain chung.
 
-Đầu vào đã có: Minecraft/MCP upstream trên PikaMC, catalog báo cáo hai tool, frontend Cloudflare Pages và lựa chọn Workers + PostgreSQL. Đầu vào còn cần trước read-only live: transport/revision thực, output samples/binding, quyền đọc đã xác minh, HTTPS/private route và credential provisioning. Cần tài khoản/project managed PostgreSQL, identity/authorization provider và domain/routing trước public hosting. Có thể xây Worker adapter/domain tests local trong lúc chuẩn bị tài nguyên; xem [kế hoạch hiện hành](WORKERS_POSTGRES_PLAN.md).
+Đầu vào đã có: Minecraft/MCP upstream trên PikaMC, catalog báo cáo hai tool, frontend Cloudflare Pages và lựa chọn Workers + PostgreSQL. Đầu vào còn cần trước read-only live: transport/revision thực, output samples/binding, quyền đọc đã xác minh, HTTPS/private route và credential provisioning. Cần tài khoản/project managed PostgreSQL, identity/authorization provider và domain/routing trước public hosting. Có thể xây Worker adapter/domain tests local trong lúc chuẩn bị tài nguyên; xem kế hoạch hiện hành.

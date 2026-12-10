@@ -1,6 +1,6 @@
 # Staging Sune — 2026-10-16
 
-Mốc A–B của [kế hoạch](NEXT_RELEASE_PLAN.md). Staging dùng database mới rỗng; production tiếp tục bản chỉ đọc 001–004.
+Mốc A–B của kế hoạch. Staging dùng database mới rỗng; production tiếp tục bản chỉ đọc 001–004.
 
 | Thành phần | Staging |
 | --- | --- |
@@ -48,10 +48,10 @@ Gateway đóng origin/API theo môi trường và chặn preview/cross-environme
 
 ## Production và phục hồi
 
-Giữ cổng production đóng đến khi archive thật đã phục hồi thử và archive/key có bản ngoài máy được bảo vệ riêng. [Chuẩn bị nơi giữ backup](BACKUP_CUSTODY.md).
+Giữ cổng production đóng đến khi archive thật đã phục hồi thử và archive/key có bản ngoài máy được bảo vệ riêng. Chuẩn bị nơi giữ backup.
 
 Connector mới cần API có identity/rotation; không phân phối rồi rollback API về004. Rollback code không trả database/KV/credential về thời điểm cũ. Không phục hồi settings/journal cũ sau rotation hoặc tự retry lệnh unknown.
 
-Xem [targets/preflight](RELEASE_TARGETS.md), [scheduler](SCHEDULED_OPERATIONS.md), [trạng thái](IMPLEMENTATION_STATUS.md) và [knowledge](../../knowledge.md). Kết quả cloud thực tế được ghi ở STAGING_ACCEPTANCE.md sau từng mốc; không suy ra hoàn tất từ công cụ hoặc checklist.
+Xem [targets/preflight](RELEASE_TARGETS.md), [scheduler](SCHEDULED_OPERATIONS.md), trạng thái và knowledge. Kết quả cloud thực tế được ghi ở STAGING_ACCEPTANCE.md sau từng mốc; không suy ra hoàn tất từ công cụ hoặc checklist.
 
 Dùng --outdir tuyệt đối khi build/deploy Worker. Kiểm tra entrypoint JavaScript có mặt và hash code/map thực tế; README timestamp của công cụ không thay thế bundle. Scheduler chọn runtime cloudflare tường minh để dùng SCRAM qua TLS xác minh; Node giữ channel binding.
