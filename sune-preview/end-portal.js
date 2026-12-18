@@ -12,7 +12,7 @@
   }).join('');
 
   window.SuneEndPortal = {
-    assets: { portalFrameTexture: null, portalSurfaceTexture: null, particleTexture: null, portalNoiseTexture: null },
+    assets: { portalArtwork: 'assets/sune/portal/End_Portal_29.webp', portalFrameTexture: null, portalSurfaceTexture: null, particleTexture: null, portalNoiseTexture: null },
     render(state, api, destination) {
       const t = api.t;
       return `<div class="end-divider" aria-hidden="true">${grid()}<div class="end-divider-origin"></div></div>
@@ -26,7 +26,7 @@
               </div>
               <h2 id="end-title" aria-label="Sune">${[...'Sune'].map((letter, index) => `<span class="end-letter" data-letter="${index}" aria-hidden="true">${letter}</span>`).join('')}</h2>
               <div class="end-fragments" aria-hidden="true">${fragments()}</div>
-              <div class="end-gate-position" aria-hidden="true"><div class="end-gate"><div class="end-portal-core"><canvas class="end-core-stars"></canvas><div class="end-surface-texture"></div></div>${blocks()}</div></div>
+              <div class="end-gate-position" aria-hidden="true"><div class="end-gate"><div class="end-portal-core"><canvas class="end-core-stars"></canvas><div class="end-surface-texture"></div></div><img class="end-portal-art" src="${this.assets.portalArtwork}" width="669" height="669" alt="" decoding="async">${blocks()}</div></div>
               <canvas class="end-tunnel" aria-hidden="true"></canvas>
               <div class="end-noise" aria-hidden="true"></div>
               <div class="end-journey-footer"><span class="end-scroll-cue">${api.icon('chevron',18)}${t('Scroll to ignite the End Portal','Cuộn để thắp sáng End Portal')}</span><a class="end-skip" href="#sune-after-portal">${t('Enter Command Deck','Bước vào Command Deck')}</a></div>
@@ -64,6 +64,12 @@
       frameBlocks.forEach(block => texture(block, assets.portalFrameTexture));
       texture(section.querySelector('.end-surface-texture'), assets.portalSurfaceTexture);
       texture(section.querySelector('.end-noise'), assets.portalNoiseTexture);
+      const portalArt = gate.querySelector('.end-portal-art');
+      const artworkLoaded = () => { gate.classList.toggle('end-has-artwork', portalArt.naturalWidth > 0); };
+      const artworkFailed = () => gate.classList.remove('end-has-artwork');
+      portalArt.addEventListener('load', artworkLoaded); portalArt.addEventListener('error', artworkFailed);
+      if (portalArt.getAttribute('src') !== assets.portalArtwork) portalArt.src = assets.portalArtwork || '';
+      if (portalArt.complete) artworkLoaded();
 
       function updateEyes(litCount) {
         const clamped = Math.max(0, Math.min(12, litCount));
@@ -265,6 +271,7 @@
         disposed = true; context?.revert(); resize.disconnect(); cancelAnimationFrame(refreshFrame); clearTimeout(resizeTimer);
         destination.inert = false; scene.inert = false;
         if (sprite) sprite.onload = null;
+        portalArt.removeEventListener('load', artworkLoaded); portalArt.removeEventListener('error', artworkFailed);
         skip.removeEventListener('click', go);
         window.removeEventListener('sune:motionchange', build); window.removeEventListener('pageshow', restore);
         window.removeEventListener('resize', resized, true);
