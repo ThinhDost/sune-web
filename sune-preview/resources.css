@@ -16,7 +16,7 @@
 .resource-docs-sidebar > p { margin-top: 26px; font: 10px/18px var(--mono); color: var(--muted); }
 .resource-docs-article { min-width: 0; max-width: 880px; }
 .resource-docs-article .resource-heading h1 { font-size: clamp(42px, 4.4vw, 62px); }
-.resource-notice { display: flex; gap: 14px; align-items: flex-start; padding: 17px 20px; border-left: 2px solid var(--action); background: color-mix(in srgb, var(--ice) 40%, transparent); margin-bottom: 41px; }
+.resource-notice { display: flex; gap: 14px; align-items: flex-start; padding: 16px 20px; border: 1px solid color-mix(in srgb, var(--action) 38%, var(--border)); border-radius: 10px; background: color-mix(in srgb, var(--ice) 45%, transparent); margin-bottom: 36px; }
 .resource-notice svg { color: var(--action); margin-top: 3px; }
 .resource-notice p { font-size: 13px; line-height: 1.75; color: var(--muted); }
 .resource-section { border-top: 1px solid var(--border); padding-top: 31px; margin-top: 42px; }

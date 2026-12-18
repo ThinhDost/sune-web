@@ -1,25 +1,28 @@
-/* Sune scroll rails: native dragging, wheel, touch and keyboard behavior. */
+/* Sune scroll rails themed seamlessly for Washi light and Obsidian dark modes. */
 @media (forced-colors: none) {
   :root {
-    --scroll-track: var(--bg);
-    --scroll-thumb: var(--action);
-    --scroll-thumb-hover: var(--ink);
+    --scroll-track: #ECEAE3;
+    --scroll-thumb: #9EB0BE;
+    --scroll-thumb-hover: #0E7490;
     scrollbar-gutter: stable;
+  }
+  html[data-theme="dark"] {
+    --scroll-track: #0A131F;
+    --scroll-thumb: #2A4359;
+    --scroll-thumb-hover: #7AE7FF;
   }
 
   * {
     scrollbar-color: var(--scroll-thumb) var(--scroll-track);
-    scrollbar-width: auto;
+    scrollbar-width: thin;
   }
 
-  /* Keep the shaped rail where supported; standard colors cover other engines.
-     Non-auto scrollbar-color would override these pseudo-elements in Chromium. */
   @supports selector(::-webkit-scrollbar) {
     * { scrollbar-color: auto; }
 
     ::-webkit-scrollbar {
-      width: 14px;
-      height: 14px;
+      width: 10px;
+      height: 10px;
       background: var(--scroll-track);
     }
 
@@ -30,16 +33,13 @@
     ::-webkit-scrollbar-thumb {
       min-height: 48px;
       min-width: 48px;
-      border: 3px solid var(--scroll-track);
-      border-radius: 999px;
+      border: 2px solid var(--scroll-track);
+      border-radius: 6px;
       background: var(--scroll-thumb);
       background-clip: padding-box;
     }
 
-    ::-webkit-scrollbar-thumb:hover {
-      background-color: var(--scroll-thumb-hover);
-    }
-
+    ::-webkit-scrollbar-thumb:hover,
     ::-webkit-scrollbar-thumb:active {
       background-color: var(--scroll-thumb-hover);
     }

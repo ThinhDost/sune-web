@@ -12,42 +12,53 @@
   audio.preload = 'none';
   audio.volume = number(read('sune-music-volume', .2), .2, 1);
   audio.muted = read('sune-music-muted', 'false') === 'true';
-  const icon = name => window.SuneIcons.render(name, 22);
+  const icon = name => window.SuneIcons.render(name, 20);
+
+  // Crisp 16x16 pixel-art Minecraft Jukebox block SVG with top disc slot and cyan music note badge.
+  const jukeboxSvg = `<svg class="music-jukebox-svg" viewBox="0 0 16 16" width="34" height="34" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="0" y="0" width="16" height="16" fill="#4A2A18"/>
+    <rect x="1" y="1" width="14" height="14" fill="#6F4126"/>
+    <rect x="1" y="1" width="14" height="4" fill="#8A5434"/>
+    <rect x="2" y="2" width="12" height="2" fill="#5E351E"/>
+    <rect x="4" y="2" width="8" height="2" fill="#0B1622"/>
+    <rect x="5" y="2" width="6" height="1" fill="#7AE7FF"/>
+    <rect x="2" y="6" width="12" height="1" fill="#5A331C"/>
+    <rect x="2" y="8" width="12" height="5" fill="#7E4C2E"/>
+    <rect x="4" y="9" width="8" height="3" fill="#4A2A18"/>
+    <rect x="5" y="10" width="2" height="1" fill="#4ADE80"/>
+    <rect x="9" y="10" width="2" height="1" fill="#7AE7FF"/>
+    <rect x="1" y="14" width="14" height="1" fill="#3D2112"/>
+  </svg>`;
+
   const root = document.createElement('div');
   root.id = 'sune-music';
   root.className = 'sune-music';
   root.innerHTML = `<section class="music-panel" id="music-panel" aria-labelledby="music-heading" hidden>
-    <header class="music-header"><div><span class="music-eyebrow">SUNE RADIO</span><h2 id="music-heading"></h2></div><button type="button" class="music-icon-button" data-music-close>${icon('close')}</button></header>
-    <div class="music-now"><span class="music-art" aria-hidden="true">${icon('music')}</span><div><span class="music-now-label"></span><h3 class="music-title"></h3></div><span class="music-track-count"></span></div>
+    <header class="music-header"><div><span class="music-eyebrow">SUNE JUKEBOX</span><h2 id="music-heading"></h2></div><button type="button" class="music-icon-button" data-music-close>${icon('close')}</button></header>
+    <div class="music-now"><span class="music-art" aria-hidden="true">${jukeboxSvg}</span><div><span class="music-now-label"></span><h3 class="music-title"></h3></div><span class="music-track-count"></span></div>
     <p class="music-status" role="status" aria-live="polite"></p>
     <label class="music-sr-only" for="music-seek"></label><input type="range" id="music-seek" min="0" max="1000" value="0" disabled>
-    <div class="music-times" aria-hidden="true"><span data-music-time>0:00</span><span data-music-duration>—:—</span></div>
+    <div class="music-times" aria-hidden="true"><span data-music-time>0:00</span><span data-music-duration>--:--</span></div>
     <div class="music-transport"><button type="button" class="music-icon-button" data-music-prev>${icon('prev')}</button><button type="button" class="music-play" data-music-play>${icon('play')}</button><button type="button" class="music-icon-button" data-music-next>${icon('next')}</button></div>
     <div class="music-volume"><button type="button" class="music-icon-button" data-music-mute>${icon('volume')}</button><label class="music-sr-only" for="music-volume"></label><input type="range" id="music-volume" min="0" max="100" step="1"><output for="music-volume"></output></div>
     <div class="music-list-heading"><h3></h3><span class="music-loop-note"></span></div><ol class="music-track-list"></ol>
-  </section><button type="button" class="music-launcher music-launcher-bmo" data-music-open aria-controls="music-panel" aria-expanded="false"><img class="music-launcher-bmo-art" src="assets/companions/bmo-dancing.gif" alt="" width="500" height="500" decoding="async" aria-hidden="true"><span class="music-launcher-copy"></span><span class="music-equalizer" aria-hidden="true"><i></i><i></i><i></i></span></button>`;
+  </section><button type="button" class="music-launcher music-launcher-jukebox" data-music-open aria-controls="music-panel" aria-expanded="false"><span class="music-jukebox-wrap" aria-hidden="true">${jukeboxSvg}<span class="music-note-spark">♪</span></span><span class="music-launcher-meta"><span class="music-launcher-eyebrow">JUKEBOX</span><span class="music-launcher-copy"></span></span><span class="music-equalizer" aria-hidden="true"><i></i><i></i><i></i></span></button>`;
   document.body.append(audio, root);
   document.body.classList.add('has-music');
   const $ = selector => root.querySelector(selector);
   const launcher = $('[data-music-open]'), panel = $('.music-panel'), seek = $('#music-seek'), volume = $('#music-volume');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const launcherArt = launcher.querySelector('.music-launcher-bmo-art');
-  const launcherStill = document.createElement('canvas');
-  launcherStill.className = 'music-launcher-bmo-still'; launcherStill.hidden = true;
-  launcherStill.width = launcherStill.height = 500; launcherStill.setAttribute('aria-hidden', 'true');
-  launcher.append(launcherStill);
-  function syncLauncherMotion() {
-    const freeze = reduced.matches || !!window.SunePreview?.state.livingMotion?.paused;
-    if (freeze && launcherArt.naturalWidth) {
-      launcherStill.getContext('2d').drawImage(launcherArt, 0, 0, 500, 500);
-      launcherStill.hidden = false; launcherArt.hidden = true;
-    } else { launcherStill.hidden = true; launcherArt.hidden = false; }
-  }
-  launcherArt.addEventListener('load', syncLauncherMotion);
   let morph;
   const motionAllowed = () => window.gsap && !reduced.matches && !window.SunePreview?.state.livingMotion?.paused;
   const t = (en, vi) => document.documentElement.lang === 'vi' ? vi : en;
-  const time = value => Number.isFinite(value) ? `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}` : '—:—';
+  const time = value => Number.isFinite(value) ? `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}` : '--:--';
+
+  function syncPlacement() {
+    const inDashboard = Boolean(document.querySelector('#app .dashboard-page'));
+    root.classList.toggle('is-dashboard-dock', inDashboard);
+    document.body.classList.toggle('has-dashboard-jukebox', inDashboard);
+  }
+
   tracks.forEach((track, index) => {
     const row = document.createElement('li'), button = document.createElement('button');
     button.type = 'button'; button.dataset.musicTrack = index;
@@ -56,25 +67,28 @@
     const mark = document.createElement('span'); mark.className = 'music-track-mark'; mark.innerHTML = icon('play');
     button.append(position, title, mark); row.append(button); $('.music-track-list').append(row);
   });
+
   function progress() {
     const duration = loaded === selected && Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
     seek.disabled = !duration;
     if (document.activeElement !== seek) seek.value = duration ? String(Math.round(audio.currentTime / duration * 1000)) : '0';
-    seek.setAttribute('aria-valuetext', `${time(audio.currentTime || 0)} / ${duration ? time(duration) : '—:—'}`);
+    seek.setAttribute('aria-valuetext', `${time(audio.currentTime || 0)} / ${duration ? time(duration) : '--:--'}`);
     $('[data-music-time]').textContent = time(audio.currentTime || 0);
-    $('[data-music-duration]').textContent = duration ? time(duration) : '—:—';
+    $('[data-music-duration]').textContent = duration ? time(duration) : '--:--';
   }
+
   function update() {
+    syncPlacement();
     const playing = !audio.paused && !audio.ended;
     root.classList.toggle('is-playing', playing);
     root.classList.toggle('is-loading', loading);
-    $('#music-heading').textContent = t('A little music for your world.', 'Một chút nhạc cho thế giới của bạn.');
+    $('#music-heading').textContent = t('Minecraft Jukebox', 'Hộp nhạc Minecraft');
     $('.music-title').textContent = tracks[selected].title;
     $('.music-track-count').textContent = `${String(selected + 1).padStart(2, '0')} / ${String(tracks.length).padStart(2, '0')}`;
-    $('.music-now-label').textContent = playing ? t('NOW PLAYING', 'ĐANG PHÁT') : t('SELECTED TRACK', 'BÀI ĐÃ CHỌN');
-    $('.music-list-heading h3').textContent = t('Your playlist', 'Playlist của bạn');
-    $('.music-loop-note').textContent = t('Loops through all tracks', 'Lặp lại toàn bộ danh sách');
-    const status = error === 'blocked' ? t('Press play to allow audio in this browser.', 'Bấm phát để cho phép âm thanh trong trình duyệt.') : error ? t('This track could not load. Retry play or choose another track.', 'Không tải được bài này. Bấm phát để thử lại hoặc chọn bài khác.') : loading ? t('Loading your track…', 'Đang tải bài hát…') : playing ? (audio.muted || !audio.volume ? t('Playing · sound muted', 'Đang phát · đã tắt tiếng') : t('Playing across the site', 'Tiếp tục phát khi chuyển trang')) : loaded < 0 ? t('Press play when you’re ready.', 'Bấm phát khi bạn sẵn sàng.') : t('Paused · pick up where you left off', 'Đã tạm dừng · tiếp tục lúc bạn muốn');
+    $('.music-now-label').textContent = playing ? t('NOW PLAYING', 'ĐANG PHÁT') : t('DISC READY', 'ĐĨA NHẠC SẴN SÀNG');
+    $('.music-list-heading h3').textContent = t('Music discs', 'Danh sách đĩa nhạc');
+    $('.music-loop-note').textContent = t('Loops through all discs', 'Lặp lại toàn bộ đĩa');
+    const status = error === 'blocked' ? t('Press play to allow audio in this browser.', 'Bấm phát để cho phép âm thanh trong trình duyệt.') : error ? t('This disc could not load. Retry play or choose another disc.', 'Không tải được bài này. Bấm phát để thử lại hoặc chọn đĩa khác.') : loading ? t('Loading music disc…', 'Đang tải đĩa nhạc…') : playing ? (audio.muted || !audio.volume ? t('Playing · sound muted', 'Đang phát · đã tắt tiếng') : t('Playing across all pages', 'Tiếp tục phát khi chuyển trang')) : loaded < 0 ? t('Insert a disc and press play.', 'Chọn đĩa nhạc và bấm phát.') : t('Paused · ready to resume', 'Đã tạm dừng · sẵn sàng phát tiếp');
     if ($('.music-status').textContent !== status) $('.music-status').textContent = status;
     $('.music-status').classList.toggle('has-error', Boolean(error));
     $('[data-music-play]').innerHTML = icon(playing || requested ? 'pause' : 'play');
@@ -82,7 +96,7 @@
     $('[data-music-play]').setAttribute('aria-busy', String(loading));
     $('[data-music-prev]').setAttribute('aria-label', t('Previous track', 'Bài trước'));
     $('[data-music-next]').setAttribute('aria-label', t('Next track', 'Bài tiếp theo'));
-    $('[data-music-close]').setAttribute('aria-label', t('Close music player', 'Đóng trình phát nhạc'));
+    $('[data-music-close]').setAttribute('aria-label', t('Close jukebox', 'Đóng hộp nhạc'));
     const silent = audio.muted || audio.volume === 0;
     $('[data-music-mute]').innerHTML = icon(silent ? 'mute' : 'volume');
     $('[data-music-mute]').setAttribute('aria-label', silent ? t('Unmute music', 'Bật tiếng nhạc') : t('Mute music', 'Tắt tiếng nhạc'));
@@ -91,8 +105,8 @@
     $('.music-volume output').textContent = `${Math.round(audio.volume * 100)}%`;
     $('label[for="music-volume"]').textContent = t('Music volume', 'Âm lượng nhạc');
     $('label[for="music-seek"]').textContent = t('Playback position', 'Vị trí phát');
-    $('.music-launcher-copy').textContent = playing ? tracks[selected].title : t('Music', 'Nhạc');
-    launcher.setAttribute('aria-label', `${opened ? t('Close', 'Đóng') : t('Open', 'Mở')} ${t('music player', 'trình phát nhạc')}${playing ? ' · ' + tracks[selected].title : ''}`);
+    $('.music-launcher-copy').textContent = playing ? tracks[selected].title : t('Jukebox', 'Hộp nhạc');
+    launcher.setAttribute('aria-label', `${opened ? t('Close', 'Đóng') : t('Open', 'Mở')} ${t('Minecraft Jukebox', 'Hộp nhạc Minecraft')}${playing ? ' · ' + tracks[selected].title : ''}`);
     root.querySelectorAll('[data-music-track]').forEach(button => {
       const index = Number(button.dataset.musicTrack), current = index === selected;
       button.classList.toggle('is-selected', current);
@@ -102,6 +116,7 @@
     });
     progress();
   }
+
   function show(open, restoreFocus = false) {
     if (open === opened && !morph) return;
     const wasHidden = panel.hidden;
@@ -116,24 +131,24 @@
       panel.hidden = !opened;
       if (window.gsap) gsap.set(panel, { clearProps: 'transform,opacity,visibility' });
     };
-    if (!motionAllowed() || !open && wasHidden) {
+    if (!motionAllowed() || (!open && wasHidden)) {
       finish();
       if (open) $('[data-music-play]').focus({ preventScroll: true });
       return;
     }
     panel.hidden = false;
-    // The popup moves above the dancer; its surface never grows over the trigger.
-    // Killing an interrupted tween preserves its current pose for a smooth reversal.
-    if (wasHidden) gsap.set(panel, { autoAlpha: 0, y: 8, scale: .98, transformOrigin: 'right bottom' });
+    const origin = root.classList.contains('is-dashboard-dock') && innerWidth >= 768 ? 'left bottom' : 'right bottom';
+    if (wasHidden) gsap.set(panel, { autoAlpha: 0, y: 8, scale: .98, transformOrigin: origin });
     morph = gsap.to(panel, { autoAlpha: open ? 1 : 0, y: open ? 0 : 8, scale: open ? 1 : .98,
-      duration: open ? .32 : .2, ease: open ? 'power3.out' : 'power2.in', onComplete: finish });
+      duration: open ? .26 : .18, ease: open ? 'power3.out' : 'power2.in', onComplete: finish });
     if (open) $('[data-music-play]').focus({ preventScroll: true });
   }
 
-  const settleMorph = () => { if (morph) { morph.progress(1); } };
-  reduced.addEventListener('change', () => { if (reduced.matches) settleMorph(); syncLauncherMotion(); });
-  window.addEventListener('sune:motionchange', () => { if (!motionAllowed()) settleMorph(); syncLauncherMotion(); });
-  window.addEventListener('resize', settleMorph);
+  const settleMorph = () => { if (morph) morph.progress(1); };
+  reduced.addEventListener('change', () => { if (reduced.matches) settleMorph(); });
+  window.addEventListener('sune:motionchange', () => { if (!motionAllowed()) settleMorph(); });
+  window.addEventListener('resize', () => { settleMorph(); syncPlacement(); });
+
   async function play() {
     const version = ++requestVersion;
     requested = true; loading = true;
@@ -149,6 +164,7 @@
       update();
     }
   }
+
   function pause() { ++requestVersion; requested = false; loading = false; audio.pause(); update(); }
   function select(index, start) {
     pause(); selected = (index + tracks.length) % tracks.length;
@@ -156,6 +172,7 @@
     audio.removeAttribute('src'); audio.load();
     update(); if (start) play();
   }
+
   launcher.addEventListener('click', () => show(!opened));
   $('[data-music-close]').addEventListener('click', () => show(false, true));
   $('[data-music-play]').addEventListener('click', () => requested || !audio.paused ? pause() : play());
@@ -185,5 +202,4 @@
   root.addEventListener('keydown', event => { if (event.key === 'Escape' && opened) { event.preventDefault(); event.stopPropagation(); show(false, true); } });
   window.addEventListener('sune:render', () => { show(false); update(); });
   update();
-  syncLauncherMotion();
 })();

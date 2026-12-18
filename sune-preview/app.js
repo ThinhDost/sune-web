@@ -2,7 +2,7 @@
   'use strict';
   const storage = {
     get(key, fallback) { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } },
-    set(key,value) { try { localStorage.setItem(key,value); } catch { /* Preview also works without storage. */ } }
+    set(key,value) { try { localStorage.setItem(key,value); } catch { /* Works without local storage. */ } }
   };
   const players = [
     {name:'Frostbyte',role:'Admin',session:'2h 14m',ping:28},
@@ -16,23 +16,60 @@
     data:{ servers:[
       {id:'boreal',name:'Boreal Survival',online:true,status:'online',players,maxPlayers:50,tps:19.9,memoryUsed:4.2,memoryTotal:8,cpu:34,ping:42,uptime:'4d 12h',version:'Paper 1.21.4',world:'boreal',restart:'4 days ago'},
       {id:'frostbound',name:'Frostbound Creative',online:true,status:'online',players:[{name:'Snowbird',role:'Member',session:'24m',ping:32}],maxPlayers:20,tps:20,memoryUsed:2.1,memoryTotal:4,cpu:18,ping:36,uptime:'1d 8h',version:'Paper 1.21.4',world:'frostbound',restart:'1 day ago'},
-      {id:'archive',name:'Archive Test',online:false,status:'offline',players:[],maxPlayers:10,tps:0,memoryUsed:0,memoryTotal:4,cpu:0,ping:0,uptime:'—',version:'Paper 1.21.4',world:'archive',restart:'—'}
+      {id:'archive',name:'Archive Test',online:false,status:'offline',players:[],maxPlayers:10,tps:0,memoryUsed:0,memoryTotal:4,cpu:0,ping:0,uptime:'-',version:'Paper 1.21.4',world:'archive',restart:'-'}
     ]}
   };
   const icon = (name, size = 20) => window.SuneIcons.render(name, size);
   const mark = '<img class="brand-mark sune-logo" src="assets/brand/logo01-small.png" alt="" width="192" height="192" decoding="async" aria-hidden="true">';
   const escape = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+
+  // Crisp 8x8 pixel-art Minecraft character head SVG generator (fox skin for fox names, distinct explorer palettes otherwise).
+  function mcAvatar(name, small = false) {
+    const raw = String(name || 'Player');
+    const lower = raw.toLowerCase();
+    const cls = `mc-head-avatar${small ? ' is-small' : ''}`;
+    if (lower.includes('fox') || lower.includes('kitsune') || lower.includes('sune')) {
+      return `<span class="${cls}" aria-hidden="true"><svg viewBox="0 0 8 8" shape-rendering="crispEdges">
+        <rect width="8" height="8" fill="#D96B27"/>
+        <rect x="0" y="0" width="2" height="2" fill="#8C3B14"/><rect x="6" y="0" width="2" height="2" fill="#8C3B14"/>
+        <rect x="0" y="5" width="8" height="3" fill="#F5F4F0"/>
+        <rect x="2" y="5" width="4" height="3" fill="#E8843C"/>
+        <rect x="1" y="3" width="1" height="1" fill="#F5F4F0"/><rect x="2" y="3" width="1" height="1" fill="#13202D"/>
+        <rect x="5" y="3" width="1" height="1" fill="#13202D"/><rect x="6" y="3" width="1" height="1" fill="#F5F4F0"/>
+        <rect x="3" y="5" width="2" height="1" fill="#13202D"/>
+      </svg></span>`;
+    }
+    const presets = [
+      { skin:'#E5B89B', hair:'#1F3B57', eye:'#0E7490', accent:'#7AE7FF' },
+      { skin:'#D8A482', hair:'#3D2856', eye:'#7C3AED', accent:'#C4B5FD' },
+      { skin:'#ECC5A8', hair:'#1E4D3B', eye:'#15803D', accent:'#4ADE80' },
+      { skin:'#C8916D', hair:'#2C3E50', eye:'#B83623', accent:'#F5C369' }
+    ];
+    let hash = 0;
+    for (let idx = 0; idx < raw.length; idx++) hash = (hash * 31 + raw.charCodeAt(idx)) >>> 0;
+    const p = presets[hash % presets.length];
+    return `<span class="${cls}" aria-hidden="true"><svg viewBox="0 0 8 8" shape-rendering="crispEdges">
+      <rect width="8" height="8" fill="${p.skin}"/>
+      <rect x="0" y="0" width="8" height="2" fill="${p.hair}"/>
+      <rect x="0" y="2" width="1" height="2" fill="${p.hair}"/><rect x="7" y="2" width="1" height="2" fill="${p.hair}"/>
+      <rect x="1" y="1" width="6" height="1" fill="${p.accent}" opacity="0.55"/>
+      <rect x="1" y="4" width="1" height="1" fill="#FFFFFF"/><rect x="2" y="4" width="1" height="1" fill="${p.eye}"/>
+      <rect x="5" y="4" width="1" height="1" fill="${p.eye}"/><rect x="6" y="4" width="1" height="1" fill="#FFFFFF"/>
+      <rect x="3" y="6" width="2" height="1" fill="#8C5A44"/>
+    </svg></span>`;
+  }
+
   const system = matchMedia('(prefers-color-scheme: dark)');
   let cleanup, hasRendered = false, cancelViewportRestore;
   function applyTheme(){
     const dark = state.theme === 'dark' || (state.theme === 'system' && system.matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     document.documentElement.lang = state.lang;
-    document.querySelector('meta[name="theme-color"]').content = dark ? '#0C1925' : '#F3F7FB';
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#0A131F' : '#F5F4F0';
     document.querySelector('.skip-link').textContent = state.lang === 'vi' ? 'Đến nội dung chính' : 'Skip to content';
   }
   const api = {
-    t:(en,vi) => state.lang === 'vi' ? vi : en, icon, mark, escape,
+    t:(en,vi) => state.lang === 'vi' ? vi : en, icon, mark, escape, mcAvatar,
     demoMode:()=>new URLSearchParams(location.hash.split('?')[1]||'').get('demo')==='1',
     server:() => state.data.servers.find(server => server.id === state.selectedServerId) || state.data.servers[0],
     navigate(path){ if(!path.startsWith('/')) path='/'+path;if(api.demoMode() && !path.includes('?') && (path.startsWith('/dashboard/') || path==='/connect'))path+='?demo=1';if(location.hash === '#'+path) render(); else location.hash = path; },
@@ -129,7 +166,6 @@
         window.ScrollTrigger?.update();
       }finally{style.scrollBehavior=behavior;}
     };
-    // Capture before teardown; restore after all pin spacers have been rebuilt.
     restore();cancelViewportRestore=stop;
     events.forEach(event=>window.addEventListener(event,stop,{capture:true,passive:true}));
     Promise.resolve(document.fonts?.ready).then(()=>{if(!cancelled)frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>{restore();stop();});});});
@@ -153,8 +189,8 @@
     const provider=bundle?(readyPages.has(bundle.key)?window[bundle.key]:null):state.route==='/'?window.SuneMarketing:{render:(s,a)=>window.SunePublic.notFound(s,a),bind:(r,s,a)=>window.SunePublic.bind(r,s,a)};
     if(!provider && bundle){
       const loadingRoute=state.route;
-      root.innerHTML=`<main id="main-content" class="wrap product-loading" tabindex="-1"><div class="eyebrow">SUNE / ${api.t('LOADING','ĐANG TẢI')}</div><h1>${api.t('Opening your preview…','Đang mở bản xem trước…')}</h1><p role="status">${api.t('Loading this page’s tools.','Đang tải công cụ của trang này.')}</p><div class="product-action-row"><a class="button secondary" href="#/">${api.t('Back to home','Về trang chủ')}</a></div></main>`;
-      document.title='Sune — '+api.t('Opening preview','Đang mở bản xem trước');
+      root.innerHTML=`<main id="main-content" class="wrap product-loading" tabindex="-1"><div class="eyebrow">SUNE / ${api.t('LOADING','ĐANG TẢI')}</div><h1>${api.t('Opening your workspace…','Đang mở không gian làm việc…')}</h1><p role="status">${api.t('Loading this page’s tools.','Đang tải công cụ của trang này.')}</p><div class="product-action-row"><a class="button secondary" href="#/">${api.t('Back to home','Về trang chủ')}</a></div></main>`;
+      document.title='Sune · '+api.t('Opening workspace','Đang mở không gian');
       const main=root.querySelector('main');if(scroll)window.scrollTo({top:0,behavior:'instant'});if(hasRendered&&previousRoute!==state.route)main.focus({preventScroll:true});hasRendered=true;
       Promise.all(bundle.files.map(loadAsset)).then(()=>{
         if(!window[bundle.key])throw new Error('Page module missing');
@@ -162,7 +198,7 @@
         if(routeFromHash()===loadingRoute)render(false);
       }).catch(()=>{
         if(routeFromHash()!==loadingRoute)return;
-        root.innerHTML=`<main id="main-content" class="wrap product-loading" tabindex="-1"><div class="eyebrow">SUNE / ${api.t('LOAD ERROR','LỖI TẢI TRANG')}</div><h1>${api.t('This page could not load.','Chưa thể tải trang này.')}</h1><p role="alert">${api.t('Check the local preview server, then retry. Your demo data is still here.','Kiểm tra server preview local rồi thử lại. Dữ liệu demo của bạn vẫn còn.')}</p><div class="product-action-row"><button class="button primary" data-page-retry>${api.t('Retry','Thử lại')}</button><a class="button secondary" href="#/">${api.t('Back to home','Về trang chủ')}</a></div></main>`;
+        root.innerHTML=`<main id="main-content" class="wrap product-loading" tabindex="-1"><div class="eyebrow">SUNE / ${api.t('LOAD ERROR','LỖI TẢI TRANG')}</div><h1>${api.t('This page could not load.','Chưa thể tải trang này.')}</h1><p role="alert">${api.t('Check your connection or preview server, then retry.','Kiểm tra kết nối hoặc máy chủ preview rồi thử lại.')}</p><div class="product-action-row"><button class="button primary" data-page-retry>${api.t('Retry','Thử lại')}</button><a class="button secondary" href="#/">${api.t('Back to home','Về trang chủ')}</a></div></main>`;
         root.querySelector('[data-page-retry]').onclick=()=>render(false);root.querySelector('main').focus({preventScroll:true});
       });return;
     }
@@ -188,8 +224,12 @@
       const curWsLabel=curPage.querySelector('.dash-workspace label'),nextWsLabel=nextPage.querySelector('.dash-workspace label');
       if(curWsLabel && nextWsLabel && curWsLabel.textContent!==nextWsLabel.textContent)curWsLabel.textContent=nextWsLabel.textContent;
       syncSelect(curPage.querySelector('[data-live-workspace]'),nextPage.querySelector('[data-live-workspace]'));
+      const curGroupLabels=[...curPage.querySelectorAll('.dash-nav-group-label')],nextGroupLabels=[...nextPage.querySelectorAll('.dash-nav-group-label')];
+      if(curGroupLabels.length===nextGroupLabels.length){
+        curGroupLabels.forEach((lbl,idx)=>{ if(lbl.textContent!==nextGroupLabels[idx].textContent)lbl.textContent=nextGroupLabels[idx].textContent; });
+      }
       const curLinks=[...curPage.querySelectorAll('.dash-navigation a')],nextLinks=[...nextPage.querySelectorAll('.dash-navigation a')];
-      if(curLinks.length===nextLinks.length){
+      if(curLinks.length===nextLinks.length && curGroupLabels.length===nextGroupLabels.length){
         curLinks.forEach((link,idx)=>{
           const nextLink=nextLinks[idx];
           if(link.getAttribute('href')!==nextLink.getAttribute('href'))link.setAttribute('href',nextLink.getAttribute('href'));
@@ -228,9 +268,8 @@
     root.querySelectorAll('[data-lang]').forEach(el=>el.addEventListener('click',()=>api.setLang(el.dataset.lang)));
     root.querySelectorAll('[data-theme-cycle]').forEach(el=>el.addEventListener('click',()=>{const modes=['light','dark','system'];api.setTheme(modes[(modes.indexOf(state.theme)+1)%3]);}));
     const title=dashboardRoutes.includes(state.route)?api.t(api.demoMode()?'Demo workspace':'Workspace',api.demoMode()?'Không gian mẫu':'Không gian làm việc'):state.route==='/connect'?api.t('Connect your server','Kết nối máy chủ'):resourceRoutes.includes(state.route)&&state.route.startsWith('/docs')?api.t('Documentation','Tài liệu'):state.route==='/pricing'?api.t('Pricing','Chi phí'):state.route==='/integrations'?api.t('Connections','Kết nối'):state.route==='/about'?api.t('About Sune','Về Sune'):state.route==='/'?api.t('Your world. In good hands.','Thế giới của bạn. Sune chăm sóc.'):accountRoutes.includes(state.route)?api.t('Account','Tài khoản'):api.t('Page not found','Không tìm thấy trang');
-    document.title='Sune — '+title;
+    document.title='Sune · '+title;
     const main=root.querySelector('#main-content');main?.setAttribute('tabindex','-1');
-    // Let native restoration recover a reload in the landing portal journey.
     if(scroll && (hasRendered || state.route !== '/'))window.scrollTo({top:0,behavior:'instant'});
     if(hasRendered && previousRoute!==state.route)main?.focus({preventScroll:true});
     else if(focusSelector)root.querySelectorAll(focusSelector)[Math.max(0,focusIndex)]?.focus({preventScroll:true});

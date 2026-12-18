@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#F3F7FB">
-  <meta name="description" content="Sune — a SaaS platform providing scoped MCP servers for Minecraft hosts. Connect your host, authorize AI tools and stay in control. Interactive product preview.">
-  <title>Sune — Your world. In good hands.</title>
+  <meta name="theme-color" content="#F5F4F0">
+  <meta name="description" content="Sune provides scoped MCP servers for Minecraft hosts. Connect your server via Discord OAuth and outbound RCON, authorize AI tools, and approve actions from one command deck.">
+  <title>Sune · Your world. In good hands.</title>
   <script>
-    // Discover the landing artwork before the route scripts finish downloading.
+    // Preload hero artwork before route scripts finish downloading on landing.
     if (!location.hash.startsWith('#/') || location.hash.split('?')[0] === '#/') {
       const heroPreload = document.createElement('link');
       heroPreload.rel = 'preload'; heroPreload.as = 'image';
@@ -17,7 +17,7 @@
     }
   </script>
   <link rel="preload" href="assets/fonts/mplusrounded1c-400-latin-vietnamese.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/mplusrounded1c-800-latin-vietnamese.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/mplusrounded1c-700-latin-vietnamese.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" type="image/png" href="assets/brand/logo01-icon.png">
   <link rel="stylesheet" href="assets/fonts/fonts.css">
   <link rel="stylesheet" href="styles.css">
@@ -34,7 +34,6 @@
   <link rel="stylesheet" href="scroll-motion.css">
   <link rel="stylesheet" href="flat-ui.css">
   <link rel="stylesheet" href="end-portal.css">
-  <link rel="stylesheet" href="scroll-story.css">
   <link rel="stylesheet" href="typography.css">
 </head>
 <body>
@@ -49,8 +48,6 @@
   <script defer src="flat-motion.js"></script>
   <script defer src="end-portal.js"></script>
   <script defer src="scroll-console.js"></script>
-  <script defer src="bmo-sphere.js"></script>
-  <script defer src="bmo-guide.js"></script>
   <script defer src="living-motion.js"></script>
   <script defer src="living-workflow.js"></script>
   <script defer src="status-trend.js"></script>

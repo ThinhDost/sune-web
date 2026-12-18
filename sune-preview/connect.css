@@ -19,9 +19,9 @@
 .connect-step-description{font-size:14px;line-height:1.7;color:var(--muted);margin-top:13px}
 .connect-step-content{margin-top:32px}
 .connect-hosts{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:12px;min-width:0}
-.connect-host{display:flex;align-items:flex-start;gap:15px;padding:21px 24px;border:1px solid var(--border);border-radius:9px;background:var(--surface);cursor:pointer;transition:border-color .16s,background .16s}
-.connect-host.is-selected{border-color:var(--action);background:color-mix(in srgb,var(--ice) 30%,var(--surface))}
-.connect-host input{width:16px;height:16px;flex-shrink:0;accent-color:var(--action);margin:3px 0 0}
+.connect-host{display:flex;align-items:flex-start;gap:15px;padding:18px 22px;min-height:64px;border:1px solid var(--border);border-radius:10px;background:var(--surface);cursor:pointer;transition:border-color .16s,background .16s}
+.connect-host.is-selected{border-color:var(--action);background:color-mix(in srgb,var(--ice) 42%,var(--surface))}
+.connect-host input{width:20px;height:20px;flex-shrink:0;accent-color:var(--action);margin:2px 0 0}
 .connect-host-icon{color:var(--action);margin-top:2px}
 .connect-host strong{font-size:14px;font-weight:500;display:block}
 .connect-host small{color:var(--muted);font-size:12px;line-height:1.7;display:block;margin-top:5px}
