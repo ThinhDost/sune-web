@@ -1,70 +1,340 @@
 (function () {
   'use strict';
+
+  const WAYPOINTS = [
+    { selector: '#hero-top', short: 'Y:64', dim: 'DIM: OVERWORLD', coords: 'X:0 Y:64 Z:0', dark: true },
+    { selector: '#end-journey', short: 'END', dim: 'DIM: THE END', coords: 'X:402 Y:38 Z:-816', dark: true },
+    { selector: '#console-feature', short: 'Y:48', dim: 'DIM: COMMAND DECK', coords: 'X:402 Y:48 Z:-816', dark: false },
+    { selector: '#architecture', short: 'Y:24', dim: 'DIM: REDSTONE NET', coords: 'X:402 Y:24 Z:-816', dark: false },
+    { selector: '#setup', short: 'Y:64', dim: 'DIM: CONNECT GATE', coords: 'X:0 Y:64 Z:128', dark: false }
+  ];
+
   window.SuneScrollConsole = {
-    bind(root, state, api) {
+    bind(root, state, api, options = {}) {
       const section = root.querySelector('#console-feature');
-      if (!section) return () => {};
-      const terminal = section.querySelector('.terminal-window');
-      const showcase = section.querySelector('.console-showcase') || terminal;
-      const rows = [...section.querySelectorAll('[data-console-line]')];
-      const texts = rows.map(row => row.querySelector('.console-original').textContent);
-      const outputs = rows.map(row => row.querySelector('.console-typed'));
-      const status = section.querySelector('[data-console-progress]');
+      const rail = root.querySelector('[data-f3-rail]');
       const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-      const mobile = matchMedia('(max-width: 600px)');
-      let context, timeline, disposed = false, configuration;
-      const cursor = { line: 0 };
-      function paint() {
-        rows.forEach((row, index) => {
-          const fraction = Math.max(0, Math.min(1, cursor.line - index));
-          const count = Math.min(texts[index].length, Math.floor(fraction / .88 * texts[index].length));
-          outputs[index].textContent = texts[index].slice(0, count);
-          row.style.opacity = fraction > 0 ? '1' : '0';
-          row.classList.toggle('is-typing', fraction > 0 && fraction < .88);
+      const compact = matchMedia('(max-width: 900px)');
+      let disposed = false;
+
+      // ---------- 1. Dimension F3 Waypoint HUD ----------
+      const shortLabel = rail?.querySelector('[data-f3-short]');
+      const dimLabel = rail?.querySelector('[data-f3-dim]');
+      const coordsLabel = rail?.querySelector('[data-f3-coords]');
+      const waypointButtons = rail ? [...rail.querySelectorAll('[data-f3-target]')] : [];
+      let activeWaypointIndex = 0;
+
+      function applyWaypoint(index) {
+        if (!rail) return;
+        const clamped = Math.max(0, Math.min(WAYPOINTS.length - 1, index));
+        activeWaypointIndex = clamped;
+        const wp = WAYPOINTS[clamped];
+        if (shortLabel) shortLabel.textContent = wp.short;
+        if (dimLabel) dimLabel.textContent = wp.dim;
+        if (coordsLabel) coordsLabel.textContent = wp.coords;
+        rail.classList.toggle('is-over-dark', wp.dark);
+        waypointButtons.forEach((btn, idx) => {
+          const active = idx === clamped;
+          btn.classList.toggle('is-active', active);
+          if (active) btn.setAttribute('aria-current', 'location');
+          else btn.removeAttribute('aria-current');
         });
-        status.textContent = `${Math.min(rows.length, Math.floor(cursor.line))} / ${rows.length} ${api.t('lines', 'dòng')}`;
       }
-      function fallback() {
-        terminal.classList.remove('console-scroll-ready');
-        rows.forEach(row => { row.style.removeProperty('opacity'); row.classList.remove('is-typing'); });
-        outputs.forEach(output => { output.textContent = ''; });
-        status.textContent = api.t('Sample transcript', 'Nhật ký mẫu');
-      }
-      function build() {
-        const fits = terminal.offsetHeight < innerHeight - 150;
-        const next = [reduced.matches, !!state.livingMotion?.paused, mobile.matches, fits].join(':');
-        if (disposed || configuration === next) return;
-        configuration = next;
-        context?.revert(); timeline = null; fallback();
-        if (!window.gsap || !window.ScrollTrigger || reduced.matches || state.livingMotion?.paused || !fits) {
-          window.ScrollTrigger?.refresh(); return;
+
+      function detectWaypoint() {
+        if (!rail || disposed) return;
+        const probeY = innerHeight * 0.36;
+        // If End Portal is actively pinned on screen, keep THE END active.
+        const portalTrigger = window.ScrollTrigger?.getById('sune-end-journey');
+        if (portalTrigger && portalTrigger.isActive && portalTrigger.progress < 0.96) {
+          applyWaypoint(1);
+          return;
         }
-        terminal.classList.add('console-scroll-ready'); cursor.line = 0; paint();
+        let chosen = 0;
+        WAYPOINTS.forEach((wp, idx) => {
+          const el = root.querySelector(wp.selector);
+          if (!el) return;
+          const rect = el.getBoundingClientRect();
+          if (rect.top <= probeY) chosen = idx;
+        });
+        applyWaypoint(chosen);
+      }
+
+      function jumpTo(selector) {
+        if (disposed) return;
+        const behavior = reduced.matches ? 'instant' : 'smooth';
+        if (selector === '#hero-top') {
+          window.scrollTo({ top: 0, behavior });
+          return;
+        }
+        const portalTrigger = window.ScrollTrigger?.getById('sune-end-journey');
+        if (portalTrigger && ['#console-feature', '#architecture', '#setup'].includes(selector) && window.scrollY < portalTrigger.end) {
+          window.scrollTo({ top: portalTrigger.end + 4, behavior: 'instant' });
+          window.ScrollTrigger?.update();
+        }
+        const consoleTrigger = window.ScrollTrigger?.getById('sune-console-type');
+        if (consoleTrigger && ['#architecture', '#setup'].includes(selector) && window.scrollY < consoleTrigger.end) {
+          window.scrollTo({ top: consoleTrigger.end + 4, behavior: 'instant' });
+          window.ScrollTrigger?.update();
+        }
+        const target = root.querySelector(selector);
+        if (target) {
+          const top = Math.max(0, window.scrollY + target.getBoundingClientRect().top - 78);
+          window.scrollTo({ top, behavior: 'instant' });
+          window.ScrollTrigger?.update();
+          detectWaypoint();
+        }
+      }
+
+      const onRailClick = (event) => {
+        const btn = event.target.closest('[data-f3-target]');
+        if (!btn) return;
+        jumpTo(btn.dataset.f3Target);
+      };
+      rail?.addEventListener('click', onRailClick);
+
+      let waypointRaf = 0;
+      const onScrollWaypoint = () => {
+        if (waypointRaf || disposed) return;
+        waypointRaf = requestAnimationFrame(() => {
+          waypointRaf = 0;
+          detectWaypoint();
+        });
+      };
+      window.addEventListener('scroll', onScrollWaypoint, { passive: true });
+      window.addEventListener('resize', onScrollWaypoint, { passive: true });
+      detectWaypoint();
+
+      // ---------- 2. Scroll-Scrubbed Living Command Stage ----------
+      const pinBox = section?.querySelector('[data-chronicle-pin]');
+      const panel = section?.querySelector('[data-console-panel]');
+      const rows = panel ? [...panel.querySelectorAll('[data-console-line]')] : [];
+      const texts = rows.map(row => row.querySelector('.console-original')?.textContent || '');
+      const outputs = rows.map(row => row.querySelector('.console-typed'));
+      const statusPill = section?.querySelector('[data-console-progress]');
+      const meterBar = section?.querySelector('[data-console-bar]');
+      const theater = section?.querySelector('[data-theater-stage]');
+      const theaterTime = section?.querySelector('[data-theater-time]');
+      const theaterMascot = section?.querySelector('[data-theater-mascot]');
+      const theaterCaption = section?.querySelector('[data-theater-caption]');
+      const theaterStamp = section?.querySelector('[data-theater-stamp]');
+      const theaterBadge = section?.querySelector('[data-theater-badge]');
+      const theaterStatus = section?.querySelector('[data-theater-status]');
+      const beatSteps = section ? [...section.querySelectorAll('[data-beat-step]')] : [];
+      const approveBtn = section?.querySelector('[data-deck-approve]');
+      const resetBtn = section?.querySelector('[data-deck-reset]');
+
+      const hasConsole = !!(section && pinBox && panel && rows.length);
+      let context = null;
+      let timeline = null;
+      let manualTween = null;
+      let configuration = '';
+      let manualOverride = null; // null = scroll driven, 'approved' | 'reset'
+      const cursor = { progress: options.initialApproved ? 1 : 0.64 };
+
+      function applyTheaterBeat(beat, fromManual) {
+        if (!theater) return;
+        const beatStr = String(beat);
+        if (theater.dataset.beat !== beatStr) theater.dataset.beat = beatStr;
+        const stamped = beat >= 3;
+        theaterStamp?.classList.toggle('is-stamped', stamped);
+        if (theaterTime) {
+          theaterTime.textContent = beat === 1
+            ? 'TIME: 11800 · DUSK'
+            : beat === 2
+              ? 'TIME: 12100 · GATE HOLD'
+              : 'TIME: 13000 · NIGHT';
+        }
+        if (theaterMascot) {
+          const desired = beat === 2
+            ? 'assets/mascots/fubuki-sad-thumb.webp'
+            : 'assets/mascots/fubuki-hero-v2-thumb.webp';
+          if (theaterMascot.getAttribute('src') !== desired) theaterMascot.setAttribute('src', desired);
+        }
+        if (theaterCaption) {
+          theaterCaption.textContent = beat === 1
+            ? api.t('Reading live TPS and active explorers in Boreal Survival before any command runs.', 'Đang đọc TPS và danh sách người chơi trực tuyến tại Boreal Survival trước khi chạy lệnh.')
+            : beat === 2
+              ? api.t('AI proposed /time set night. Scroll further or press Approve to stamp your Hanko seal.', 'AI đề xuất /time set night. Cuộn tiếp hoặc bấm Phê duyệt để đóng dấu triện xác nhận.')
+              : api.t('Approved and executed. Boreal sky is now starry night, and every tool call is in the audit log.', 'Đã duyệt và thực thi. Bầu trời Boreal đã chuyển sang đêm sao, toàn bộ lệnh đã được ghi nhật ký.');
+        }
+        if (theaterBadge) {
+          theaterBadge.textContent = stamped ? api.t('STAMPED', 'ĐÃ DUYỆT') : api.t('WAITING', 'CHỜ DUYỆT');
+        }
+        if (theaterStatus) {
+          theaterStatus.textContent = stamped
+            ? api.t('Executed in Boreal Survival · Set time to 13000.', 'Đã thực thi trong Boreal Survival · Chuyển giờ sang 13000.')
+            : '';
+        }
+        beatSteps.forEach((stepEl, idx) => {
+          const stepNum = idx + 1;
+          stepEl.classList.toggle('is-done', stepNum < beat);
+          stepEl.classList.toggle('is-active', stepNum === beat);
+        });
+        if (approveBtn) approveBtn.hidden = stamped;
+        if (resetBtn) resetBtn.hidden = !stamped && !fromManual;
+      }
+
+      function paintProgress(p) {
+        if (!hasConsole) return;
+        const clamped = Math.max(0, Math.min(1, p));
+        const total = rows.length;
+        const lineFloat = clamped * total;
+
+        rows.forEach((row, index) => {
+          const fraction = Math.max(0, Math.min(1, lineFloat - index));
+          const fullText = texts[index];
+          const count = fraction >= 0.92
+            ? fullText.length
+            : Math.min(fullText.length, Math.floor((fraction / 0.92) * fullText.length));
+          if (outputs[index]) outputs[index].textContent = fullText.slice(0, count);
+          const visible = fraction > 0.01;
+          row.style.opacity = visible ? '1' : '0.14';
+          row.classList.toggle('is-visible', visible);
+          row.classList.toggle('is-typing', fraction > 0.01 && fraction < 0.92);
+        });
+
+        const completedLines = Math.min(total, Math.ceil(lineFloat - 0.08));
+        if (statusPill) statusPill.textContent = `${Math.max(0, completedLines)} / ${total} ${api.t('lines', 'dòng')}`;
+        if (meterBar) meterBar.style.transform = `scaleX(${Math.max(0.03, clamped)})`;
+
+        const beat = clamped < 0.34 ? 1 : clamped < 0.69 ? 2 : 3;
+        applyTheaterBeat(beat, manualOverride === 'approved');
+      }
+
+      function applyStaticFallback(approved) {
+        if (!hasConsole) return;
+        panel.classList.remove('console-scroll-ready');
+        const visibleCount = approved ? rows.length : 6;
+        rows.forEach((row, idx) => {
+          const shown = idx < visibleCount;
+          row.style.opacity = shown ? '1' : '0.28';
+          row.classList.toggle('is-visible', shown);
+          row.classList.remove('is-typing');
+          if (outputs[idx]) outputs[idx].textContent = '';
+        });
+        if (statusPill) statusPill.textContent = `${visibleCount} / ${rows.length} ${api.t('lines', 'dòng')}`;
+        if (meterBar) meterBar.style.transform = `scaleX(${visibleCount / rows.length})`;
+        applyTheaterBeat(approved ? 3 : 2, approved);
+      }
+
+      function build() {
+        if (!hasConsole || disposed) return;
+        const isConsoleTab = pinBox.dataset.activeTab === 'console';
+        const desktop = !compact.matches;
+        const motionAllowed = !!(window.gsap && window.ScrollTrigger && !reduced.matches && !state.livingMotion?.paused && desktop && isConsoleTab);
+        const fits = pinBox.offsetHeight > 0 && pinBox.offsetHeight <= innerHeight - 92;
+        const nextConfig = [motionAllowed, fits, isConsoleTab].join(':');
+        if (configuration === nextConfig) return;
+        configuration = nextConfig;
+
+        manualTween?.kill(); manualTween = null;
+        context?.revert(); context = null; timeline = null;
+
+        if (!motionAllowed) {
+          applyStaticFallback(manualOverride === 'approved' || !!options.initialApproved);
+          window.ScrollTrigger?.refresh();
+          return;
+        }
+
+        panel.classList.add('console-scroll-ready');
+        cursor.progress = manualOverride === 'approved' ? 1 : 0.08;
+        paintProgress(cursor.progress);
+
         context = gsap.context(() => {
           timeline = gsap.to(cursor, {
-            line: rows.length, duration: rows.length, ease: 'none', onUpdate: paint,
+            progress: 1,
+            duration: 1,
+            ease: 'none',
+            onUpdate: () => {
+              if (manualOverride === 'approved') {
+                paintProgress(1);
+                return;
+              }
+              paintProgress(Math.max(0.06, cursor.progress));
+            },
             scrollTrigger: {
-              id: 'sune-console-type', trigger: showcase, start: 'top 104px', refreshPriority: 1,
-              end: () => `+=${innerHeight * (mobile.matches ? 1.7 : 1.5)}`,
-              pin: showcase,
-              scrub: .35, anticipatePin: 1, invalidateOnRefresh: true,
-              onRefresh: self => { self.animation?.progress(self.progress); paint(); },
-              onLeave: self => { self.animation.progress(1); paint(); },
-              onLeaveBack: self => { self.animation.progress(0); paint(); }
+              id: 'sune-console-type',
+              trigger: pinBox,
+              start: fits ? 'top 86px' : 'top 76%',
+              end: fits ? () => `+=${Math.round(innerHeight * 1.45)}` : 'bottom 42%',
+              pin: fits ? pinBox : false,
+              scrub: 0.45,
+              refreshPriority: 1,
+              anticipatePin: 1,
+              invalidateOnRefresh: true,
+              onUpdate: (self) => {
+                if (manualOverride === 'approved' && self.progress >= 0.72) manualOverride = null;
+              },
+              onRefresh: (self) => {
+                const p = manualOverride === 'approved' ? 1 : Math.max(0.06, self.progress);
+                cursor.progress = p;
+                paintProgress(p);
+              },
+              onLeave: () => { cursor.progress = 1; paintProgress(1); },
+              onLeaveBack: () => {
+                if (manualOverride !== 'approved') {
+                  cursor.progress = 0.06;
+                  paintProgress(0.06);
+                }
+              }
             }
           });
         }, section);
-        ScrollTrigger.refresh(); timeline.progress(timeline.scrollTrigger.progress); paint();
+
+        window.ScrollTrigger.refresh();
+        const initialP = manualOverride === 'approved' ? 1 : Math.max(0.06, timeline.scrollTrigger?.progress || 0.06);
+        cursor.progress = initialP;
+        paintProgress(initialP);
       }
+
+      function setApproved(approved) {
+        if (!hasConsole || disposed) return;
+        manualOverride = approved ? 'approved' : null;
+        const motionActive = panel.classList.contains('console-scroll-ready') && window.gsap && !reduced.matches;
+        if (!motionActive) {
+          applyStaticFallback(approved);
+          return;
+        }
+        manualTween?.kill();
+        const target = approved ? 1 : 0.42;
+        manualTween = gsap.to(cursor, {
+          progress: target,
+          duration: 0.55,
+          ease: 'power2.out',
+          onUpdate: () => paintProgress(cursor.progress)
+        });
+      }
+
+      const onPortalVisibility = () => {
+        if (disposed) return;
+        detectWaypoint();
+      };
+
       window.addEventListener('sune:motionchange', build);
+      window.addEventListener('sune:portalvisibility', onPortalVisibility);
       window.addEventListener('resize', build);
-      reduced.addEventListener('change', build); mobile.addEventListener('change', build);
+      reduced.addEventListener('change', build);
+      compact.addEventListener('change', build);
       build();
-      return () => {
-        disposed = true; context?.revert(); fallback();
-        window.removeEventListener('sune:motionchange', build);
-        window.removeEventListener('resize', build);
-        reduced.removeEventListener('change', build); mobile.removeEventListener('change', build);
+
+      return {
+        setApproved,
+        jumpTo,
+        cleanup() {
+          disposed = true;
+          cancelAnimationFrame(waypointRaf);
+          manualTween?.kill();
+          context?.revert();
+          rail?.removeEventListener('click', onRailClick);
+          window.removeEventListener('scroll', onScrollWaypoint);
+          window.removeEventListener('resize', onScrollWaypoint);
+          window.removeEventListener('sune:motionchange', build);
+          window.removeEventListener('sune:portalvisibility', onPortalVisibility);
+          window.removeEventListener('resize', build);
+          reduced.removeEventListener('change', build);
+          compact.removeEventListener('change', build);
+        }
       };
     }
   };
