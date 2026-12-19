@@ -14,39 +14,34 @@
   audio.muted = read('sune-music-muted', 'false') === 'true';
   const icon = name => window.SuneIcons.render(name, 20);
 
-  // Crisp 16x16 pixel-art Minecraft Jukebox block SVG with top disc slot and cyan music note badge.
-  const jukeboxSvg = `<svg class="music-jukebox-svg" viewBox="0 0 16 16" width="34" height="34" shape-rendering="crispEdges" aria-hidden="true">
-    <rect x="0" y="0" width="16" height="16" fill="#4A2A18"/>
-    <rect x="1" y="1" width="14" height="14" fill="#6F4126"/>
-    <rect x="1" y="1" width="14" height="4" fill="#8A5434"/>
-    <rect x="2" y="2" width="12" height="2" fill="#5E351E"/>
-    <rect x="4" y="2" width="8" height="2" fill="#0B1622"/>
-    <rect x="5" y="2" width="6" height="1" fill="#7AE7FF"/>
-    <rect x="2" y="6" width="12" height="1" fill="#5A331C"/>
-    <rect x="2" y="8" width="12" height="5" fill="#7E4C2E"/>
-    <rect x="4" y="9" width="8" height="3" fill="#4A2A18"/>
-    <rect x="5" y="10" width="2" height="1" fill="#4ADE80"/>
-    <rect x="9" y="10" width="2" height="1" fill="#7AE7FF"/>
-    <rect x="1" y="14" width="14" height="1" fill="#3D2112"/>
-  </svg>`;
+  // Real transparent in-game Minecraft Jukebox and Music Disc textures.
+  const jukeboxSrc = 'assets/minecraft/jukebox.webp';
+  const discSprites = [
+    'assets/minecraft/disc-tears.webp',
+    'assets/minecraft/disc-cat.webp',
+    'assets/minecraft/disc-red.webp',
+    'assets/minecraft/disc-mall.webp'
+  ];
+  const discFor = index => discSprites[index % discSprites.length];
 
   const root = document.createElement('div');
   root.id = 'sune-music';
   root.className = 'sune-music';
   root.innerHTML = `<section class="music-panel" id="music-panel" aria-labelledby="music-heading" hidden>
     <header class="music-header"><div><span class="music-eyebrow">SUNE JUKEBOX</span><h2 id="music-heading"></h2></div><button type="button" class="music-icon-button" data-music-close>${icon('close')}</button></header>
-    <div class="music-now"><span class="music-art" aria-hidden="true">${jukeboxSvg}</span><div><span class="music-now-label"></span><h3 class="music-title"></h3></div><span class="music-track-count"></span></div>
+    <div class="music-now"><span class="music-art" aria-hidden="true"><img class="music-disc-art" src="${discFor(selected)}" width="40" height="40" alt="" decoding="async"></span><div><span class="music-now-label"></span><h3 class="music-title"></h3></div><span class="music-track-count"></span></div>
     <p class="music-status" role="status" aria-live="polite"></p>
     <label class="music-sr-only" for="music-seek"></label><input type="range" id="music-seek" min="0" max="1000" value="0" disabled>
     <div class="music-times" aria-hidden="true"><span data-music-time>0:00</span><span data-music-duration>--:--</span></div>
     <div class="music-transport"><button type="button" class="music-icon-button" data-music-prev>${icon('prev')}</button><button type="button" class="music-play" data-music-play>${icon('play')}</button><button type="button" class="music-icon-button" data-music-next>${icon('next')}</button></div>
     <div class="music-volume"><button type="button" class="music-icon-button" data-music-mute>${icon('volume')}</button><label class="music-sr-only" for="music-volume"></label><input type="range" id="music-volume" min="0" max="100" step="1"><output for="music-volume"></output></div>
     <div class="music-list-heading"><h3></h3><span class="music-loop-note"></span></div><ol class="music-track-list"></ol>
-  </section><button type="button" class="music-launcher music-launcher-jukebox" data-music-open aria-controls="music-panel" aria-expanded="false"><span class="music-jukebox-wrap" aria-hidden="true">${jukeboxSvg}<span class="music-note-spark">♪</span></span><span class="music-launcher-meta"><span class="music-launcher-eyebrow">JUKEBOX</span><span class="music-launcher-copy"></span></span><span class="music-equalizer" aria-hidden="true"><i></i><i></i><i></i></span></button>`;
+  </section><button type="button" class="music-launcher music-launcher-jukebox" data-music-open aria-controls="music-panel" aria-expanded="false"><span class="music-jukebox-wrap" aria-hidden="true"><img class="music-jukebox-img" src="${jukeboxSrc}" width="300" height="300" alt="" decoding="async"><span class="music-note-spark">♪</span></span><span class="music-launcher-meta"><span class="music-launcher-eyebrow">JUKEBOX</span><span class="music-launcher-copy"></span></span><span class="music-equalizer" aria-hidden="true"><i></i><i></i><i></i></span></button>`;
   document.body.append(audio, root);
   document.body.classList.add('has-music');
   const $ = selector => root.querySelector(selector);
   const launcher = $('[data-music-open]'), panel = $('.music-panel'), seek = $('#music-seek'), volume = $('#music-volume');
+  const discArt = $('.music-disc-art');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let morph;
   const motionAllowed = () => window.gsap && !reduced.matches && !window.SunePreview?.state.livingMotion?.paused;
@@ -62,10 +57,16 @@
   tracks.forEach((track, index) => {
     const row = document.createElement('li'), button = document.createElement('button');
     button.type = 'button'; button.dataset.musicTrack = index;
-    const position = document.createElement('span'); position.className = 'music-track-number'; position.textContent = String(index + 1).padStart(2, '0');
+    const disc = document.createElement('img');
+    disc.className = 'music-track-disc';
+    disc.src = discFor(index);
+    disc.width = disc.height = 22;
+    disc.alt = '';
+    disc.decoding = 'async';
+    disc.setAttribute('aria-hidden', 'true');
     const title = document.createElement('span'); title.className = 'music-track-name'; title.textContent = track.title;
     const mark = document.createElement('span'); mark.className = 'music-track-mark'; mark.innerHTML = icon('play');
-    button.append(position, title, mark); row.append(button); $('.music-track-list').append(row);
+    button.append(disc, title, mark); row.append(button); $('.music-track-list').append(row);
   });
 
   function progress() {
@@ -84,6 +85,7 @@
     root.classList.toggle('is-loading', loading);
     $('#music-heading').textContent = t('Minecraft Jukebox', 'Hộp nhạc Minecraft');
     $('.music-title').textContent = tracks[selected].title;
+    if (discArt && discArt.getAttribute('src') !== discFor(selected)) discArt.src = discFor(selected);
     $('.music-track-count').textContent = `${String(selected + 1).padStart(2, '0')} / ${String(tracks.length).padStart(2, '0')}`;
     $('.music-now-label').textContent = playing ? t('NOW PLAYING', 'ĐANG PHÁT') : t('DISC READY', 'ĐĨA NHẠC SẴN SÀNG');
     $('.music-list-heading h3').textContent = t('Music discs', 'Danh sách đĩa nhạc');
