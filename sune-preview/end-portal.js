@@ -176,8 +176,8 @@
             scrub: 0.18, anticipatePin: 1, invalidateOnRefresh: true,
             onRefresh: self => { measure(); self.animation?.progress(resizeProgress ?? self.progress); sync(); },
             onToggle: self => section.classList.toggle('end-is-near', self.isActive),
-            onLeave: self => { self.getTween()?.kill(); self.animation.progress(1); sync(); },
-            onLeaveBack: self => { self.getTween()?.kill(); self.animation.progress(0); sync(); }
+            onLeave: self => { self.getTween()?.progress(1); self.animation.progress(1); sync(); },
+            onLeaveBack: self => { self.getTween()?.progress(1); self.animation.progress(0); sync(); }
           }});
 
           bend(section.querySelectorAll('.end-stage-grid path'), timeline, 0, .15);

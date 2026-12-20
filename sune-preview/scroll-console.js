@@ -297,13 +297,13 @@
                   paintProgress(p);
                 },
                 onLeave: (self) => {
-                  self.getTween()?.kill();
+                  self.getTween()?.progress(1);
                   self.animation?.progress(1);
                   paintProgress(1);
                 },
                 onLeaveBack: (self) => {
                   if (manualOverride !== 'approved') {
-                    self.getTween()?.kill();
+                    self.getTween()?.progress(1);
                     self.animation?.progress(0);
                     paintProgress(0.06);
                   }
