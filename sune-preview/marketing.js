@@ -394,10 +394,7 @@
                   <div class="redstone-wire-base"></div>
                   <div class="redstone-wire-fill" data-redstone-wire></div>
                   <div class="redstone-pips">
-                    <span class="redstone-pip is-powered" data-redstone-pip="0"></span>
-                    <span class="redstone-pip is-powered" data-redstone-pip="1"></span>
-                    <span class="redstone-pip is-powered" data-redstone-pip="2"></span>
-                    <span class="redstone-pip is-powered" data-redstone-pip="3"></span>
+                    ${[0,1,2,3].map(idx=>`<span class="redstone-pip is-powered" data-redstone-pip="${idx}"><img class="redstone-repeater-img is-off" src="assets/minecraft/redstone-repeater-off.webp" alt="" width="128" height="84" decoding="async"><img class="redstone-repeater-img is-on" src="assets/minecraft/redstone-repeater-on.webp" alt="" width="128" height="84" decoding="async"></span>`).join('')}
                   </div>
                 </div>
                 <div class="redstone-grid">

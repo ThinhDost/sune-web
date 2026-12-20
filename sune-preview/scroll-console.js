@@ -336,7 +336,7 @@
       function paintRedstone(power) {
         if (!redstone) return;
         const p = clamp01(power);
-        if (redstoneWire) redstoneWire.style.transform = `scaleX(${Math.max(0.02, p)})`;
+        if (redstoneWire) redstoneWire.style.setProperty('--redstone-p', p.toFixed(4));
         REDSTONE_STOPS.forEach((threshold, idx) => {
           const lit = p >= threshold;
           redstonePips[idx]?.classList.toggle('is-powered', lit);
