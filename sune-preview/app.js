@@ -253,6 +253,8 @@
       syncSelect(curPage.querySelector('[data-live-server]'),nextPage.querySelector('[data-live-server]'));
       const curBadge=curPage.querySelector('.dash-topbar>.badge'),nextBadge=nextPage.querySelector('.dash-topbar>.badge');
       if(curBadge && nextBadge){if(curBadge.className!==nextBadge.className)curBadge.className=nextBadge.className;if(curBadge.textContent!==nextBadge.textContent)curBadge.textContent=nextBadge.textContent;}
+      const curTele=curPage.querySelector('[data-live-telemetry]'),nextTele=nextPage.querySelector('[data-live-telemetry]');
+      if(curTele && nextTele && curTele.innerHTML!==nextTele.innerHTML)curTele.innerHTML=nextTele.innerHTML;
       const curControls=curPage.querySelector('.dash-topbar-controls'),nextControls=nextPage.querySelector('.dash-topbar-controls');
       if(curControls && nextControls && curControls.innerHTML!==nextControls.innerHTML)curControls.innerHTML=nextControls.innerHTML;
       curMain.innerHTML=nextMain.innerHTML;

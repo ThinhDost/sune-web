@@ -82,3 +82,194 @@
   .dash-heading-actions>.button{width:100%;min-height:46px;font-size:14px;padding:10px 16px}
   .live-auto-approve{flex-direction:column;align-items:flex-start;padding:16px}.live-auto-approve-actions{width:100%}.live-auto-approve-actions>.button{width:100%}
 }
+
+/* ==========================================================================
+   PHASE 4: RESTRAINED TACTICAL GAME HUD POLISH (USABILITY-FIRST)
+   ========================================================================== */
+
+/* Slim F3-precision telemetry strip inside .dash-topbar */
+.dash-hud-telemetry{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  padding:5px 11px;
+  border-radius:4px;
+  border:1px solid var(--dash-border);
+  background:var(--dash-bg);
+  font:600 11px/1.3 var(--mono);
+  color:var(--dash-muted);
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+.dash-hud-telemetry strong{
+  font-family:var(--numbers);
+  font-weight:700;
+  color:var(--dash-ink);
+}
+.dash-hud-sep{
+  opacity:.5;
+}
+@media(max-width:1120px){
+  .dash-hud-telemetry{display:none}
+}
+
+/* Active sidebar waypoint diamond pip (cohesive with Landing Page F3 rail) */
+:root #app .dash-navigation a{
+  position:relative;
+  border:1px solid transparent;
+  border-radius:6px;
+}
+:root #app .dash-navigation a.is-active{
+  border-color:color-mix(in srgb,var(--dash-action) 34%,var(--dash-border));
+}
+:root #app .dash-navigation a.is-active::after{
+  content:'';
+  margin-left:auto;
+  width:6px;
+  height:6px;
+  border-radius:1px;
+  background:var(--dash-action);
+  transform:rotate(45deg);
+  flex-shrink:0;
+}
+
+/* Crisp tabular HUD figures + chamfered top-right architectural notch */
+:root #app .dash-metrics{
+  position:relative;
+  border-radius:6px;
+}
+:root #app .dash-metrics::after,
+:root #app .dash-terminal::after,
+:root #app .dash-companion::after,
+:root #app .live-operation.is-pending::after{
+  content:'';
+  position:absolute;
+  top:0;
+  right:0;
+  width:11px;
+  height:11px;
+  background:linear-gradient(225deg,var(--dash-bg) 48%,var(--dash-border) 48%,var(--dash-border) 55%,transparent 55%);
+  pointer-events:none;
+  z-index:2;
+}
+:root #app .dash-terminal{
+  position:relative;
+  border-radius:6px;
+  border-color:#23394D;
+}
+:root #app .dash-terminal::after{
+  background:linear-gradient(225deg,var(--dash-bg) 48%,#23394D 48%,#23394D 55%,transparent 55%);
+}
+:root #app .dash-metric>span{
+  font:700 10.5px/1.3 var(--numbers);
+  letter-spacing:.09em;
+}
+:root #app .dash-metric strong{
+  font-family:var(--numbers);
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
+
+/* Corner targeting brackets on primary approval & operational CTA buttons */
+:root #app .dashboard-page [data-live-action="approve-operation"],
+:root #app .dashboard-page .dash-heading-actions .button.primary,
+:root #app .dashboard-page .dash-workflow-footer .button.primary{
+  position:relative;
+  border-radius:6px;
+}
+:root #app .dashboard-page [data-live-action="approve-operation"]::before,
+:root #app .dashboard-page [data-live-action="approve-operation"]::after,
+:root #app .dashboard-page .dash-heading-actions .button.primary::before,
+:root #app .dashboard-page .dash-heading-actions .button.primary::after,
+:root #app .dashboard-page .dash-workflow-footer .button.primary::before,
+:root #app .dashboard-page .dash-workflow-footer .button.primary::after{
+  content:'';
+  position:absolute;
+  width:7px;
+  height:7px;
+  border-style:solid;
+  border-color:var(--dash-action);
+  opacity:0;
+  transition:opacity .15s ease;
+  pointer-events:none;
+}
+:root #app .dashboard-page [data-live-action="approve-operation"]::before,
+:root #app .dashboard-page [data-live-action="approve-operation"]::after{
+  border-color:var(--dash-online);
+}
+:root #app .dashboard-page [data-live-action="approve-operation"]::before,
+:root #app .dashboard-page .dash-heading-actions .button.primary::before,
+:root #app .dashboard-page .dash-workflow-footer .button.primary::before{
+  top:-3px;
+  left:-3px;
+  border-width:2px 0 0 2px;
+}
+:root #app .dashboard-page [data-live-action="approve-operation"]::after,
+:root #app .dashboard-page .dash-heading-actions .button.primary::after,
+:root #app .dashboard-page .dash-workflow-footer .button.primary::after{
+  bottom:-3px;
+  right:-3px;
+  border-width:0 2px 2px 0;
+}
+:root #app .dashboard-page [data-live-action="approve-operation"]:hover::before,
+:root #app .dashboard-page [data-live-action="approve-operation"]:hover::after,
+:root #app .dashboard-page [data-live-action="approve-operation"]:focus-visible::before,
+:root #app .dashboard-page [data-live-action="approve-operation"]:focus-visible::after,
+:root #app .dashboard-page .dash-heading-actions .button.primary:hover::before,
+:root #app .dashboard-page .dash-heading-actions .button.primary:hover::after,
+:root #app .dashboard-page .dash-heading-actions .button.primary:focus-visible::before,
+:root #app .dashboard-page .dash-heading-actions .button.primary:focus-visible::after,
+:root #app .dashboard-page .dash-workflow-footer .button.primary:hover::before,
+:root #app .dashboard-page .dash-workflow-footer .button.primary:hover::after,
+:root #app .dashboard-page .dash-workflow-footer .button.primary:focus-visible::before,
+:root #app .dashboard-page .dash-workflow-footer .button.primary:focus-visible::after{
+  opacity:1;
+}
+
+/* Pending Live Operation card: high-clarity vermilion frame + CSS-only Hanko seal (0 <img>) */
+:root #app .live-operation{
+  position:relative;
+  border-radius:6px;
+}
+:root #app .live-operation.is-pending{
+  border:1.5px solid color-mix(in srgb,#B83623 50%,var(--dash-border));
+  background:color-mix(in srgb,#B83623 3.5%,var(--dash-surface));
+}
+html[data-theme="dark"] #app .live-operation.is-pending{
+  border-color:rgba(242,123,104,.52);
+  background:color-mix(in srgb,#F27B68 6%,var(--dash-surface));
+}
+:root #app .live-operation.is-pending::after{
+  background:linear-gradient(225deg,var(--dash-bg) 48%,color-mix(in srgb,#B83623 50%,var(--dash-border)) 48%,color-mix(in srgb,#B83623 50%,var(--dash-border)) 55%,transparent 55%);
+}
+html[data-theme="dark"] #app .live-operation.is-pending::after{
+  background:linear-gradient(225deg,var(--dash-bg) 48%,rgba(242,123,104,.52) 48%,rgba(242,123,104,.52) 55%,transparent 55%);
+}
+:root #app .live-operation.is-pending pre{
+  background:#0D1826;
+  border-color:#20354A;
+  color:#D7EFFB;
+  border-radius:6px;
+}
+
+/* Operator Presence & Overview bottom panel framing */
+:root #app .dash-overview-bottom>section{
+  position:relative;
+  border:1px solid var(--dash-border);
+  border-radius:6px;
+  background:var(--dash-surface);
+  padding:20px 22px;
+}
+:root #app .dash-companion-voice>img{
+  border:1px solid var(--dash-border);
+  border-radius:6px;
+  background:var(--dash-bg);
+  padding:4px;
+  filter:none;
+}
+:root #app .dash-server-card,
+:root #app .live-auto-approve,
+:root #app .dash-workflow{
+  border-radius:6px;
+}
+
