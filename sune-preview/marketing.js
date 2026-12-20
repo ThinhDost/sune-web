@@ -230,7 +230,6 @@
       const portalDestination = `<div id="sune-after-portal" class="chronicle-arrival" tabindex="-1">
         <div class="wrap chronicle-arrival-inner">
           <div class="chronicle-arrival-left">
-            <span class="chronicle-arrival-tag">PORTAL EXIT // 世界到達</span>
             <p>${t('Entered Boreal Survival MCP layer. Keep scrolling to step through a live AI command.','Đã bước vào tầng điều khiển MCP của Boreal Survival. Cuộn tiếp để theo dõi từng nhịp lệnh AI.')}</p>
           </div>
           <div class="chronicle-arrival-stats">
@@ -366,7 +365,6 @@
           <div id="shoji-divider" class="shoji-divider" data-shoji-divider aria-hidden="true">
             <div class="shoji-backdrop">
               <div class="wrap shoji-reveal-core" data-shoji-core>
-                <span class="shoji-kicker">CH.02 // 権限管理 · ZERO-TRUST SHRINE GATE</span>
                 <p class="shoji-mantra">${t('Every AI call crosses a verifiable boundary before touching your world.','Mọi lệnh AI đều đi qua một cổng kiểm soát rõ ràng trước khi chạm vào thế giới của bạn.')}</p>
               </div>
             </div>
@@ -392,10 +390,6 @@
                 <div class="anime-routing reveal">${network}</div>
               </div>
               <div class="redstone-conduit" data-redstone-conduit>
-                <div class="redstone-conduit-head">
-                  <span class="redstone-conduit-label">REDSTONE SIGNAL TRACE // 信号経路</span>
-                  <span class="redstone-power-readout" data-redstone-readout>SIGNAL: 15 / 15</span>
-                </div>
                 <div class="redstone-rail" aria-hidden="true">
                   <div class="redstone-wire-base"></div>
                   <div class="redstone-wire-fill" data-redstone-wire></div>
@@ -425,9 +419,8 @@
               </div>
               <div class="shrine-policy-board">
                 <div class="shrine-policy-pillar reveal">
-                  <div class="shrine-tategaki" aria-hidden="true"><div class="shrine-tategaki-kanji"><span>権</span><span>限</span><span>管</span><span>理</span></div><small>BOUNDARY TIERS</small></div>
+                  <div class="shrine-tategaki" aria-hidden="true"><div class="shrine-tategaki-kanji"><span>権</span><span>限</span><span>管</span><span>理</span></div></div>
                   <div class="shrine-policy-copy">
-                    <span class="shrine-policy-eyebrow">POLICY TIERS // 境界設計</span>
                     <h3>${t('Every action fits a clear seal tier.','Mọi thao tác thuộc một tầng niêm phong rõ ràng.')}</h3>
                     <p>${t('Choose which tools run automatically, which pause for your Hanko approval stamp, and which stay permanently sealed from AI.', 'Chọn công cụ nào chạy tự động, công cụ nào chờ dấu duyệt của bạn và công cụ nào luôn bị khóa vĩnh viễn khỏi AI.')}</p>
                     <a class="text-link" href="#/dashboard/permissions?demo=1">${t('Review tool permissions','Xem bảng quyền công cụ')}</a>
@@ -472,9 +465,6 @@
             </div>
           </section>
           <div id="voxel-divider" class="voxel-divider" data-voxel-divider aria-hidden="true">
-            <div class="wrap voxel-divider-meta">
-              <span class="voxel-biome-tag">BIOME: CONNECT GATE // Y:64</span>
-            </div>
             <svg class="voxel-horizon-svg" viewBox="0 0 1440 88" preserveAspectRatio="none">
               <path class="voxel-layer-back" data-voxel-back d="M0 88V52H120V36H260V48H420V24H580V40H740V16H920V34H1080V22H1240V44H1360V30H1440V88Z"/>
               <path class="voxel-layer-front" d="M0 88V68H96V56H216V68H348V46H492V58H624V38H792V54H948V42H1104V60H1260V48H1368V64H1440V88Z"/>

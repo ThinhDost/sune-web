@@ -325,7 +325,6 @@
       const shojiCore = shoji?.querySelector('[data-shoji-core]');
       const redstone = root.querySelector('[data-redstone-conduit]');
       const redstoneWire = redstone?.querySelector('[data-redstone-wire]');
-      const redstoneReadout = redstone?.querySelector('[data-redstone-readout]');
       const redstonePips = redstone ? [...redstone.querySelectorAll('[data-redstone-pip]')] : [];
       const redstoneNodes = redstone ? [...redstone.querySelectorAll('[data-redstone-node]')] : [];
       const voxel = root.querySelector('[data-voxel-divider]');
@@ -338,7 +337,6 @@
         if (!redstone) return;
         const p = clamp01(power);
         if (redstoneWire) redstoneWire.style.transform = `scaleX(${Math.max(0.02, p)})`;
-        if (redstoneReadout) redstoneReadout.textContent = `SIGNAL: ${Math.round(p * 15)} / 15`;
         REDSTONE_STOPS.forEach((threshold, idx) => {
           const lit = p >= threshold;
           redstonePips[idx]?.classList.toggle('is-powered', lit);
