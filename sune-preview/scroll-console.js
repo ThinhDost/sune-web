@@ -114,8 +114,8 @@
       const statusPill = section?.querySelector('[data-console-progress]');
       const meterBar = section?.querySelector('[data-console-bar]');
       const theater = section?.querySelector('[data-theater-stage]');
+      const theaterSky = section?.querySelector('[data-theater-sky]');
       const theaterTime = section?.querySelector('[data-theater-time]');
-      const theaterMascot = section?.querySelector('[data-theater-mascot]');
       const theaterCaption = section?.querySelector('[data-theater-caption]');
       const theaterStamp = section?.querySelector('[data-theater-stamp]');
       const theaterBadge = section?.querySelector('[data-theater-badge]');
@@ -130,10 +130,34 @@
       let manualTween = null;
       let configuration = '';
       let manualOverride = null; // null = scroll driven, 'approved' | 'reset'
+      let lastBeat = null;
+      let lastManual = null;
       const cursor = { progress: options.initialApproved ? 1 : 0.64 };
+
+      const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+      function paintSky(p) {
+        if (!theaterSky) return;
+        const twilight = clamp01((p - 0.18) / 0.30);
+        const night = clamp01((p - 0.56) / 0.28);
+        const stars = 0.14 + clamp01((p - 0.22) / 0.60) * 0.86;
+        const sunFade = 1 - clamp01((p - 0.20) / 0.42);
+        const sunDrop = clamp01((p - 0.15) / 0.48) * 28;
+        const moonRise = clamp01((p - 0.52) / 0.34);
+        theaterSky.style.setProperty('--sky-twilight', twilight.toFixed(3));
+        theaterSky.style.setProperty('--sky-night', night.toFixed(3));
+        theaterSky.style.setProperty('--sky-stars', stars.toFixed(3));
+        theaterSky.style.setProperty('--sun-o', sunFade.toFixed(3));
+        theaterSky.style.setProperty('--sun-y', `${sunDrop.toFixed(1)}px`);
+        theaterSky.style.setProperty('--moon-o', moonRise.toFixed(3));
+        theaterSky.style.setProperty('--moon-y', `${((1 - moonRise) * 24).toFixed(1)}px`);
+      }
 
       function applyTheaterBeat(beat, fromManual) {
         if (!theater) return;
+        if (lastBeat === beat && lastManual === fromManual) return;
+        lastBeat = beat;
+        lastManual = fromManual;
         const beatStr = String(beat);
         if (theater.dataset.beat !== beatStr) theater.dataset.beat = beatStr;
         const stamped = beat >= 3;
@@ -144,12 +168,6 @@
             : beat === 2
               ? 'TIME: 12100 · GATE HOLD'
               : 'TIME: 13000 · NIGHT';
-        }
-        if (theaterMascot) {
-          const desired = beat === 2
-            ? 'assets/mascots/fubuki-sad-thumb.webp'
-            : 'assets/mascots/fubuki-hero-v2-thumb.webp';
-          if (theaterMascot.getAttribute('src') !== desired) theaterMascot.setAttribute('src', desired);
         }
         if (theaterCaption) {
           theaterCaption.textContent = beat === 1
@@ -177,17 +195,20 @@
 
       function paintProgress(p) {
         if (!hasConsole) return;
-        const clamped = Math.max(0, Math.min(1, p));
+        const clamped = clamp01(p);
         const total = rows.length;
         const lineFloat = clamped * total;
 
         rows.forEach((row, index) => {
-          const fraction = Math.max(0, Math.min(1, lineFloat - index));
+          const fraction = clamp01(lineFloat - index);
           const fullText = texts[index];
           const count = fraction >= 0.92
             ? fullText.length
             : Math.min(fullText.length, Math.floor((fraction / 0.92) * fullText.length));
-          if (outputs[index]) outputs[index].textContent = fullText.slice(0, count);
+          const nextText = fullText.slice(0, count);
+          if (outputs[index] && outputs[index].textContent !== nextText) {
+            outputs[index].textContent = nextText;
+          }
           const visible = fraction > 0.01;
           row.style.opacity = visible ? '1' : '0.14';
           row.classList.toggle('is-visible', visible);
@@ -198,6 +219,7 @@
         if (statusPill) statusPill.textContent = `${Math.max(0, completedLines)} / ${total} ${api.t('lines', 'dòng')}`;
         if (meterBar) meterBar.style.transform = `scaleX(${Math.max(0.03, clamped)})`;
 
+        paintSky(clamped);
         const beat = clamped < 0.34 ? 1 : clamped < 0.69 ? 2 : 3;
         applyTheaterBeat(beat, manualOverride === 'approved');
       }
@@ -215,6 +237,8 @@
         });
         if (statusPill) statusPill.textContent = `${visibleCount} / ${rows.length} ${api.t('lines', 'dòng')}`;
         if (meterBar) meterBar.style.transform = `scaleX(${visibleCount / rows.length})`;
+        lastBeat = null;
+        paintSky(approved ? 1 : 0.54);
         applyTheaterBeat(approved ? 3 : 2, approved);
       }
 
@@ -230,6 +254,7 @@
 
         manualTween?.kill(); manualTween = null;
         context?.revert(); context = null; timeline = null;
+        lastBeat = null;
 
         if (!motionAllowed) {
           applyStaticFallback(manualOverride === 'approved' || !!options.initialApproved);
@@ -238,53 +263,58 @@
         }
 
         panel.classList.add('console-scroll-ready');
-        cursor.progress = manualOverride === 'approved' ? 1 : 0.08;
+        cursor.progress = manualOverride === 'approved' ? 1 : 0.06;
         paintProgress(cursor.progress);
 
         context = gsap.context(() => {
-          timeline = gsap.to(cursor, {
-            progress: 1,
-            duration: 1,
-            ease: 'none',
-            onUpdate: () => {
-              if (manualOverride === 'approved') {
-                paintProgress(1);
-                return;
-              }
-              paintProgress(Math.max(0.06, cursor.progress));
-            },
-            scrollTrigger: {
-              id: 'sune-console-type',
-              trigger: pinBox,
-              start: fits ? 'top 86px' : 'top 76%',
-              end: fits ? () => `+=${Math.round(innerHeight * 1.45)}` : 'bottom 42%',
-              pin: fits ? pinBox : false,
-              scrub: 0.45,
-              refreshPriority: 1,
-              anticipatePin: 1,
-              invalidateOnRefresh: true,
-              onUpdate: (self) => {
-                if (manualOverride === 'approved' && self.progress >= 0.72) manualOverride = null;
+          timeline = gsap.fromTo(cursor,
+            { progress: 0.06 },
+            {
+              progress: 1,
+              duration: 1,
+              ease: 'none',
+              onUpdate: () => {
+                if (manualOverride === 'approved') {
+                  paintProgress(1);
+                  return;
+                }
+                paintProgress(cursor.progress);
               },
-              onRefresh: (self) => {
-                const p = manualOverride === 'approved' ? 1 : Math.max(0.06, self.progress);
-                cursor.progress = p;
-                paintProgress(p);
-              },
-              onLeave: () => { cursor.progress = 1; paintProgress(1); },
-              onLeaveBack: () => {
-                if (manualOverride !== 'approved') {
-                  cursor.progress = 0.06;
-                  paintProgress(0.06);
+              scrollTrigger: {
+                id: 'sune-console-type',
+                trigger: pinBox,
+                start: fits ? 'top 86px' : 'top 76%',
+                end: fits ? () => `+=${Math.round(innerHeight * 1.45)}` : 'bottom 42%',
+                pin: fits ? pinBox : false,
+                scrub: 0.2,
+                refreshPriority: 1,
+                anticipatePin: 1,
+                onUpdate: (self) => {
+                  if (manualOverride === 'approved' && self.progress >= 0.72) manualOverride = null;
+                },
+                onRefresh: (self) => {
+                  const p = manualOverride === 'approved' ? 1 : 0.06 + self.progress * 0.94;
+                  paintProgress(p);
+                },
+                onLeave: (self) => {
+                  self.getTween()?.kill();
+                  self.animation?.progress(1);
+                  paintProgress(1);
+                },
+                onLeaveBack: (self) => {
+                  if (manualOverride !== 'approved') {
+                    self.getTween()?.kill();
+                    self.animation?.progress(0);
+                    paintProgress(0.06);
+                  }
                 }
               }
             }
-          });
+          );
         }, section);
 
         window.ScrollTrigger.refresh();
-        const initialP = manualOverride === 'approved' ? 1 : Math.max(0.06, timeline.scrollTrigger?.progress || 0.06);
-        cursor.progress = initialP;
+        const initialP = manualOverride === 'approved' ? 1 : 0.06 + (timeline.scrollTrigger?.progress || 0) * 0.94;
         paintProgress(initialP);
       }
 

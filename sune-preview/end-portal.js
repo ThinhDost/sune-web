@@ -163,7 +163,7 @@
         measure(); revealDestination(false);
         context = gsap.context(() => {
           const dividerTimeline = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: {
-            trigger: divider, start: 'top bottom', end: 'bottom top', scrub: 1
+            trigger: divider, start: 'top bottom', end: 'bottom top', scrub: 0.2
           }});
           bend(divider.querySelectorAll('path'), dividerTimeline, 0, 1);
           dividerTimeline.to(divider.querySelector('.end-divider-origin'), { scale: .12, opacity: 0, duration: .5 }, .5);
@@ -173,11 +173,11 @@
           timeline = gsap.timeline({ defaults: { ease: 'none' }, onUpdate: sync, scrollTrigger: {
             id: 'sune-end-journey', trigger: stage, pin: true, start: 'top top', refreshPriority: 2,
             end: () => `+=${height * (tablet.matches ? 2.6 : 3.2)}`,
-            scrub: 1, anticipatePin: 1, invalidateOnRefresh: true,
+            scrub: 0.18, anticipatePin: 1, invalidateOnRefresh: true,
             onRefresh: self => { measure(); self.animation?.progress(resizeProgress ?? self.progress); sync(); },
             onToggle: self => section.classList.toggle('end-is-near', self.isActive),
-            onLeave: self => { self.animation.progress(1); sync(); },
-            onLeaveBack: self => { self.animation.progress(0); sync(); }
+            onLeave: self => { self.getTween()?.kill(); self.animation.progress(1); sync(); },
+            onLeaveBack: self => { self.getTween()?.kill(); self.animation.progress(0); sync(); }
           }});
 
           bend(section.querySelectorAll('.end-stage-grid path'), timeline, 0, .15);

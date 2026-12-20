@@ -120,9 +120,12 @@
           </div>
         </div>
         <div class="chronicle-theater" data-theater-stage data-beat="${initialBeat}">
-          <div class="chronicle-sky" data-theater-sky>
+          <div class="chronicle-sky" data-theater-sky style="--sky-twilight:${deckApproved ? '1' : '0.85'};--sky-night:${deckApproved ? '1' : '0'};--sky-stars:${deckApproved ? '1' : '0.45'};--sun-o:${deckApproved ? '0' : '0.45'};--sun-y:${deckApproved ? '26px' : '12px'};--moon-o:${deckApproved ? '1' : '0'};--moon-y:${deckApproved ? '0px' : '24px'}">
+            <div class="chronicle-sky-layer chronicle-sky-twilight" aria-hidden="true"></div>
+            <div class="chronicle-sky-layer chronicle-sky-night" aria-hidden="true"></div>
             <div class="chronicle-sky-stars" aria-hidden="true"></div>
-            <div class="chronicle-celestial" aria-hidden="true"></div>
+            <div class="chronicle-sun" aria-hidden="true"></div>
+            <div class="chronicle-moon" aria-hidden="true"></div>
             <div class="chronicle-world-hud">
               <span>WORLD: BOREAL SURVIVAL</span>
               <span class="chronicle-world-time" data-theater-time>${deckApproved ? 'TIME: 13000 · NIGHT' : 'TIME: 12100 · GATE HOLD'}</span>
@@ -133,7 +136,8 @@
             </div>
             <div class="chronicle-operator-row">
               <div class="chronicle-mascot-frame">
-                <img data-theater-mascot src="${deckApproved ? 'assets/mascots/fubuki-hero-v2-thumb.webp' : 'assets/mascots/fubuki-sad-thumb.webp'}" alt="" width="160" height="160" decoding="async">
+                <img class="chronicle-mascot-img is-calm" src="assets/mascots/fubuki-hero-v2-thumb.webp" alt="" width="160" height="160" decoding="async">
+                <img class="chronicle-mascot-img is-gate" src="assets/mascots/fubuki-sad-thumb.webp" alt="" width="160" height="160" decoding="async">
               </div>
               <div class="chronicle-dialogue">
                 <span class="chronicle-dialogue-speaker">FUBUKI · ${t('WORLD KEEPER','NGƯỜI GIỮ THẾ GIỚI')}</span>

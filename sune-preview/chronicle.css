@@ -1,6 +1,12 @@
 /* Phase 1: Dimension F3 Waypoint HUD & Scroll-Scrubbed Living Command Stage.
    Uses existing Washi (#F5F4F0) / Obsidian (#0A131F) tokens with verified WCAG AA contrast. */
 
+/* Prevent CSS smooth-scroll from fighting GSAP ScrollTrigger.refresh() pin offset measurements. */
+html:has(.gsap-scroll-ready),
+html:has(.end-motion-ready){
+  scroll-behavior:auto;
+}
+
 /* ---------- Dimension F3 Waypoint HUD (wide desktop only, zero overlap with content or Jukebox) ---------- */
 .f3-waypoint-rail{
   position:fixed;
@@ -512,24 +518,37 @@
   overflow:hidden;
   color:#F0F6FC;
   background:linear-gradient(180deg,#1B3452 0%,#3A4A6B 58%,#7A5248 100%);
-  transition:background .55s ease,border-color .35s ease;
+  transition:border-color .3s ease;
 }
 .chronicle-theater[data-beat="2"] .chronicle-sky{
-  background:linear-gradient(180deg,#14233C 0%,#263252 60%,#4D3244 100%);
   border-color:#B83623;
 }
 .chronicle-theater[data-beat="3"] .chronicle-sky{
-  background:linear-gradient(180deg,#050B16 0%,#0B1930 62%,#132B45 100%);
   border-color:#2D6A4F;
 }
-
-/* Crisp pixel celestial elements (sun/moon + blocky 2px Minecraft stars) */
-.chronicle-sky-stars{
+.chronicle-sky-layer{
   position:absolute;
   inset:0;
   pointer-events:none;
-  opacity:.18;
-  transition:opacity .55s ease;
+  will-change:opacity;
+}
+.chronicle-sky-twilight{
+  background:linear-gradient(180deg,#14233C 0%,#263252 60%,#4D3244 100%);
+  opacity:var(--sky-twilight,0);
+}
+.chronicle-sky-night{
+  background:linear-gradient(180deg,#050B16 0%,#0B1930 62%,#132B45 100%);
+  opacity:var(--sky-night,0);
+}
+
+/* Crisp pixel celestial elements (sun setting -> moon rising + blocky 2px Minecraft stars) */
+.chronicle-sky-stars{
+  position:absolute;
+  inset:0;
+  z-index:1;
+  pointer-events:none;
+  opacity:var(--sky-stars,.14);
+  will-change:opacity;
 }
 .chronicle-sky-stars::before{
   content:'';
@@ -551,30 +570,30 @@
     264px 68px 0 #F0F6FC,
     322px 54px 0 #F0F6FC;
 }
-.chronicle-theater[data-beat="2"] .chronicle-sky-stars{opacity:.42}
-.chronicle-theater[data-beat="3"] .chronicle-sky-stars{opacity:1}
 
-.chronicle-celestial{
+.chronicle-sun,
+.chronicle-moon{
   position:absolute;
   top:18px;
   right:94px;
+  z-index:1;
   width:26px;
   height:26px;
   border-radius:2px;
+  pointer-events:none;
+  will-change:transform,opacity;
+}
+.chronicle-sun{
   background:#F5C369;
   box-shadow:0 0 0 4px rgba(245,195,105,.22);
-  transition:transform .55s cubic-bezier(.22,1,.36,1),background-color .45s ease,box-shadow .45s ease;
-  pointer-events:none;
+  opacity:var(--sun-o,1);
+  transform:translate3d(0,var(--sun-y,0px),0);
 }
-.chronicle-theater[data-beat="2"] .chronicle-celestial{
-  transform:translate(-8px,10px) scale(.92);
-  background:#F29E6B;
-  box-shadow:0 0 0 4px rgba(242,158,107,.2);
-}
-.chronicle-theater[data-beat="3"] .chronicle-celestial{
-  transform:translate(-2px,-2px) scale(1);
+.chronicle-moon{
   background:#E6F4FF;
   box-shadow:0 0 0 4px rgba(122,231,255,.24);
+  opacity:var(--moon-o,0);
+  transform:translate3d(0,var(--moon-y,24px),0);
 }
 
 .chronicle-world-hud{
@@ -608,6 +627,7 @@
   margin-top:20px;
 }
 .chronicle-mascot-frame{
+  position:relative;
   width:68px;
   height:68px;
   border-radius:8px;
@@ -616,13 +636,20 @@
   overflow:hidden;
   flex-shrink:0;
 }
-.chronicle-mascot-frame img{
+.chronicle-mascot-img{
+  position:absolute;
+  inset:0;
   width:100%;
   height:100%;
   object-fit:cover;
   object-position:top center;
   display:block;
+  transition:opacity .22s ease;
 }
+.chronicle-mascot-img.is-calm{opacity:1}
+.chronicle-mascot-img.is-gate{opacity:0}
+.chronicle-theater[data-beat="2"] .chronicle-mascot-img.is-calm{opacity:0}
+.chronicle-theater[data-beat="2"] .chronicle-mascot-img.is-gate{opacity:1}
 .chronicle-dialogue{
   flex:1;
   min-width:0;
@@ -817,7 +844,9 @@
 @media(prefers-reduced-motion:reduce){
   .chronicle-sky,
   .chronicle-sky-stars,
-  .chronicle-celestial,
+  .chronicle-sun,
+  .chronicle-moon,
+  .chronicle-mascot-img,
   .chronicle-stamp-seal,
   .f3-waypoint-rail{
     transition:none!important;

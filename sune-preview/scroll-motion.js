@@ -86,7 +86,8 @@
       document.addEventListener('visibilitychange', build);
       reduced.addEventListener('change', build);
       media.addEventListener('change', build);
-      root.querySelectorAll('img').forEach(image => image.addEventListener('load', refresh));
+      const pendingImages = [...root.querySelectorAll('img')].filter(image => !image.complete && !(image.getAttribute('width') && image.getAttribute('height')));
+      pendingImages.forEach(image => image.addEventListener('load', refresh, { once: true }));
       document.fonts?.ready.then(refresh);
       build();
       return () => {
@@ -99,7 +100,7 @@
         document.removeEventListener('visibilitychange', build);
         reduced.removeEventListener('change', build);
         media.removeEventListener('change', build);
-        root.querySelectorAll('img').forEach(image => image.removeEventListener('load', refresh));
+        pendingImages.forEach(image => image.removeEventListener('load', refresh));
       };
     }
   };
