@@ -329,9 +329,12 @@
       const redstoneNodes = redstone ? [...redstone.querySelectorAll('[data-redstone-node]')] : [];
       const voxel = root.querySelector('[data-voxel-divider]');
       const voxelBack = voxel?.querySelector('[data-voxel-back]');
+      const configWin = root.querySelector('[data-config-window]');
       const REDSTONE_STOPS = [0.06, 0.34, 0.62, 0.88];
       let phase2Context = null;
       let phase2Config = '';
+      let setupReplayTween = null;
+      let setupReplayActive = false;
 
       function paintRedstone(power) {
         if (!redstone) return;
@@ -425,15 +428,116 @@
               }
             );
           }
+
+          if (configWin) {
+            const codeCursor = { progress: 0.08 };
+            gsap.fromTo(codeCursor,
+              { progress: 0.08 },
+              {
+                progress: 1,
+                duration: 1,
+                ease: 'none',
+                onUpdate: () => {
+                  if (!setupReplayActive) paintSetupCode(codeCursor.progress);
+                },
+                scrollTrigger: {
+                  id: 'sune-setup-type',
+                  trigger: configWin,
+                  start: 'top 86%',
+                  end: 'center 44%',
+                  scrub: 0.2,
+                  onRefresh: (self) => {
+                    if (!setupReplayActive) paintSetupCode(0.08 + self.progress * 0.92);
+                  },
+                  onLeave: (self) => {
+                    self.getTween()?.progress(1);
+                    self.animation?.progress(1);
+                    if (!setupReplayActive) paintSetupCode(1);
+                  },
+                  onLeaveBack: (self) => {
+                    self.getTween()?.progress(1);
+                    self.animation?.progress(0);
+                    if (!setupReplayActive) paintSetupCode(0.08);
+                  }
+                }
+              }
+            );
+          }
         }, root);
 
         window.ScrollTrigger.refresh();
         const rsTrigger = window.ScrollTrigger.getById('sune-redstone-trace');
         if (rsTrigger) paintRedstone(rsTrigger.progress);
+        const cfgTrigger = window.ScrollTrigger.getById('sune-setup-type');
+        if (cfgTrigger) paintSetupCode(0.08 + cfgTrigger.progress * 0.92);
+      }
+
+      // ---------- 4. Phase 3: Scroll-Typed Setup Config & In-Place Host Switch ----------
+      function paintSetupCode(p) {
+        if (!configWin) return;
+        const codeRows = [...configWin.querySelectorAll('[data-config-line]')];
+        if (!codeRows.length) return;
+        const clamped = clamp01(p);
+        const total = codeRows.length;
+        const lineFloat = clamped * total;
+        codeRows.forEach((row, index) => {
+          const orig = row.querySelector('.code-original')?.textContent || '';
+          const typed = row.querySelector('.code-typed');
+          const fraction = clamp01(lineFloat - index);
+          const count = fraction >= 0.92
+            ? orig.length
+            : Math.min(orig.length, Math.floor((fraction / 0.92) * orig.length));
+          const nextText = orig.slice(0, count);
+          if (typed && typed.textContent !== nextText) typed.textContent = nextText;
+          row.classList.toggle('is-typing', fraction > 0.01 && fraction < 0.92);
+          row.style.opacity = fraction > 0.01 ? '1' : '0.2';
+        });
+      }
+
+      function syncSetupStatic() {
+        if (!configWin) return;
+        configWin.classList.remove('config-scroll-ready');
+        configWin.querySelectorAll('[data-config-line]').forEach((row) => {
+          row.style.opacity = '1';
+          row.classList.remove('is-typing');
+          const typed = row.querySelector('.code-typed');
+          if (typed) typed.textContent = '';
+        });
+      }
+
+      function replaySetupCode() {
+        if (!configWin || disposed) return;
+        const motionActive = configWin.classList.contains('config-scroll-ready') && window.gsap && !reduced.matches && !state.livingMotion?.paused;
+        setupReplayTween?.kill();
+        setupReplayTween = null;
+        if (!motionActive) {
+          syncSetupStatic();
+          return;
+        }
+        setupReplayActive = true;
+        const replayCursor = { progress: 0 };
+        paintSetupCode(0);
+        setupReplayTween = gsap.to(replayCursor, {
+          progress: 1,
+          duration: 0.22,
+          ease: 'power2.out',
+          onUpdate: () => paintSetupCode(replayCursor.progress),
+          onComplete: () => {
+            paintSetupCode(1);
+            setupReplayActive = false;
+            setupReplayTween = null;
+          }
+        });
       }
 
       function rebuildAll() {
         build();
+        const desktop = !compact.matches;
+        const phase2Motion = !!(window.gsap && window.ScrollTrigger && !reduced.matches && !state.livingMotion?.paused && desktop);
+        if (configWin) {
+          if (phase2Motion) configWin.classList.add('config-scroll-ready');
+          else syncSetupStatic();
+        }
         buildPhase2();
       }
 
@@ -469,11 +573,13 @@
 
       return {
         setApproved,
+        replaySetupCode,
         jumpTo,
         cleanup() {
           disposed = true;
           cancelAnimationFrame(waypointRaf);
           manualTween?.kill();
+          setupReplayTween?.kill();
           context?.revert();
           phase2Context?.revert();
           rail?.removeEventListener('click', onRailClick);

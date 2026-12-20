@@ -1395,6 +1395,353 @@ html[data-theme="dark"] .shrine-lane-chip.is-strict{
   .shrine-lane{padding:10px 12px}
 }
 
+/* ==========================================================================
+   PHASE 3: SCROLL-TYPED SETUP CONFIG, NIGHT WATCH CLOSING & EDITORIAL COLOPHON
+   ========================================================================== */
+
+/* ---------- Chapter 03: Zero-CLS Line-Numbered Scroll-Typed Config Window ---------- */
+:root #app .chronicle-code-window{
+  border:1px solid #1E3245;
+  border-radius:8px;
+  background:#0A131F;
+  color:#E6F1FA;
+  overflow:hidden;
+}
+:root #app .chronicle-code-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:12px 16px;
+  background:#0E1A2A;
+  border-bottom:1px solid #1E3245;
+}
+.chronicle-code-filename{
+  font:600 12px/1.3 var(--mono);
+  color:#C8DCEB;
+  letter-spacing:.02em;
+}
+.chronicle-copy-btn{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  min-height:32px;
+  padding:5px 11px;
+  border-radius:5px;
+  border:1px solid #2A435B;
+  background:#112236;
+  color:#D9EEF8;
+  font:600 12px/1 var(--sans);
+  cursor:pointer;
+  transition:border-color .16s ease,color .16s ease,background-color .16s ease;
+}
+.chronicle-copy-btn:hover,
+.chronicle-copy-btn:focus-visible{
+  border-color:#7AE7FF;
+  color:#7AE7FF;
+  background:#152C44;
+}
+.chronicle-code-body{
+  padding:18px 16px;
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  font:500 13px/1.68 var(--mono);
+  min-height:212px;
+}
+.chronicle-code-line{
+  display:grid;
+  grid-template-columns:24px minmax(0,1fr);
+  gap:14px;
+  align-items:baseline;
+}
+.chronicle-code-num{
+  color:#6D8AA3;
+  font-size:11px;
+  text-align:right;
+  user-select:none;
+  font-variant-numeric:tabular-nums;
+}
+.chronicle-code-cell{
+  display:grid;
+  min-width:0;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  color:#9BE7FF;
+}
+.chronicle-code-cell .code-original,
+.chronicle-code-cell .code-typed{
+  grid-area:1 / 1;
+}
+.chronicle-code-cell .code-typed{
+  display:none;
+}
+.chronicle-code-window.config-scroll-ready .chronicle-code-cell .code-original{
+  visibility:hidden;
+}
+.chronicle-code-window.config-scroll-ready .chronicle-code-cell .code-typed{
+  display:inline;
+}
+.chronicle-code-line.is-typing .code-typed::after{
+  content:'';
+  display:inline-block;
+  width:7px;
+  height:14px;
+  margin-left:2px;
+  vertical-align:-2px;
+  background:#7AE7FF;
+}
+:root #app .chronicle-code-foot{
+  border-top:1px solid #1E3245;
+  background:#0E1A2A;
+  color:#B3C9DA;
+  font-size:12.5px;
+  line-height:1.55;
+  padding:13px 16px;
+}
+:root #app .chronicle-code-window .anime-guide-policy{
+  margin:0;
+  padding:14px 16px 16px;
+  border-top:1px solid #1E3245;
+  background:#0C1725;
+  color:#C8DCEB;
+}
+:root #app .chronicle-code-window .anime-guide-policy span{
+  color:#C8DCEB;
+}
+
+/* ---------- Closing Night Watch Scene (fubuki-sleep.webp bookend) ---------- */
+:root #app .chronicle-closing{
+  position:relative;
+  overflow:hidden;
+  padding:88px 0;
+  background:linear-gradient(180deg,#0A131F 0%,#0E1D30 100%);
+  color:#F0F6FC;
+  border-top:1px solid #1D3147;
+  border-bottom:1px solid #1D3147;
+}
+.chronicle-closing-stars{
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  opacity:.72;
+}
+.chronicle-closing-stars::before{
+  content:'';
+  position:absolute;
+  top:0;
+  left:0;
+  width:2px;
+  height:2px;
+  background:transparent;
+  box-shadow:
+    90px 44px 0 #F0F6FC,
+    240px 28px 0 #7AE7FF,
+    410px 76px 0 #F0F6FC,
+    620px 36px 0 #A7F3D0,
+    810px 64px 0 #F0F6FC,
+    980px 34px 0 #7AE7FF,
+    1140px 82px 0 #F0F6FC,
+    1290px 46px 0 #7AE7FF,
+    160px 180px 0 #7AE7FF,
+    540px 220px 0 #F0F6FC,
+    880px 190px 0 #A7F3D0,
+    1210px 210px 0 #F0F6FC;
+}
+.chronicle-closing-grid{
+  position:relative;
+  z-index:1;
+  display:grid;
+  grid-template-columns:minmax(0,1.18fr) minmax(0,.82fr);
+  gap:48px;
+  align-items:center;
+}
+:root #app .chronicle-closing .chronicle-closing-copy h2{
+  color:#F0F6FC;
+  margin-bottom:18px;
+}
+:root #app .chronicle-closing .chronicle-closing-copy > p{
+  font-size:16px;
+  line-height:1.7;
+  color:#C4D8E8;
+  max-width:520px;
+  margin-bottom:28px;
+}
+:root #app .chronicle-closing .closing-actions{
+  display:flex;
+  flex-direction:row;
+  align-items:center;
+  justify-content:flex-start;
+  min-width:0;
+  gap:12px;
+  flex-wrap:wrap;
+}
+:root #app .chronicle-closing .chronicle-closing-docs{
+  background:#132438;
+  border-color:#2D4B68;
+  color:#F0F6FC;
+}
+:root #app .chronicle-closing .chronicle-closing-docs:hover,
+:root #app .chronicle-closing .chronicle-closing-docs:focus-visible{
+  background:#1A304A;
+  border-color:#7AE7FF;
+  color:#7AE7FF;
+}
+.chronicle-closing-companion{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  text-align:center;
+  gap:14px;
+}
+.chronicle-sleep-stage{
+  width:228px;
+  height:228px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border-radius:16px;
+  border:1px solid #22384F;
+  background:#0D1A2B;
+  padding:14px;
+}
+@keyframes sune-sleep-breathe{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(-5px)}
+}
+.chronicle-sleep-img{
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  display:block;
+  animation:sune-sleep-breathe 5.6s ease-in-out infinite;
+}
+.living-motion-paused .chronicle-sleep-img{
+  animation:none;
+}
+:root #app .chronicle-closing .chronicle-sleep-note{
+  font:500 13.5px/1.55 var(--sans);
+  color:#B4CFE2;
+  max-width:290px;
+}
+
+/* ---------- Japanese Editorial Colophon Footer ---------- */
+:root #app .chronicle-colophon{
+  padding:60px 0 38px;
+  background:var(--surface);
+  border-top:0;
+}
+.colophon-grid{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);
+  gap:56px;
+  align-items:start;
+}
+.colophon-brand{
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+}
+.colophon-brand-row{
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+.colophon-seal{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:28px;
+  height:28px;
+  border:1.5px solid #B83623;
+  border-radius:2px;
+  font:800 14px/1 var(--sans);
+  color:#B83623;
+  background:color-mix(in srgb,#B83623 6%,var(--surface));
+}
+html[data-theme="dark"] .colophon-seal{
+  border-color:#F27B68;
+  color:#F27B68;
+  background:rgba(242,123,104,.1);
+}
+.colophon-tagline{
+  font-size:14.5px;
+  line-height:1.65;
+  color:var(--muted);
+  max-width:340px;
+}
+.colophon-controls{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+  margin-top:4px;
+}
+.colophon-ledger{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:28px;
+}
+.colophon-col{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.colophon-col h4{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font:700 13px/1.3 var(--sans);
+  color:var(--ink);
+  padding-bottom:8px;
+  border-bottom:1px solid var(--border);
+  margin-bottom:4px;
+}
+.colophon-col-num{
+  font:700 11px/1 var(--numbers);
+  color:var(--action);
+  letter-spacing:.06em;
+}
+.colophon-col a{
+  font-size:14px;
+  line-height:1.5;
+  color:var(--muted);
+  transition:color .14s ease;
+}
+.colophon-col a:hover,
+.colophon-col a:focus-visible{
+  color:var(--action);
+}
+.colophon-foot{
+  margin-top:44px;
+  padding-top:20px;
+  border-top:1px solid var(--border);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  flex-wrap:wrap;
+  font-size:12.5px;
+  color:var(--muted);
+}
+.colophon-meta{
+  font:500 12px/1.4 var(--mono);
+}
+
+@media(max-width:900px){
+  :root #app .chronicle-closing{padding:64px 0}
+  .chronicle-closing-grid{grid-template-columns:1fr;gap:32px}
+  .chronicle-closing-companion{align-items:flex-start;text-align:left;flex-direction:row;align-items:center}
+  .chronicle-sleep-stage{width:132px;height:132px;flex-shrink:0}
+  .colophon-grid{grid-template-columns:1fr;gap:36px}
+}
+@media(max-width:600px){
+  .chronicle-closing-companion{flex-direction:column;align-items:flex-start}
+  .chronicle-sleep-stage{width:120px;height:120px}
+  .colophon-ledger{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+  .chronicle-code-body{font-size:11.5px;padding:14px 12px}
+}
+
 @media(prefers-reduced-motion:reduce){
   .chronicle-sky,
   .chronicle-sky-stars,
@@ -1408,7 +1755,8 @@ html[data-theme="dark"] .shrine-lane-chip.is-strict{
   .redstone-pip,
   .redstone-repeater-img,
   .redstone-node,
-  .voxel-layer-back{
+  .voxel-layer-back,
+  .chronicle-sleep-img{
     transition:none!important;
     animation:none!important;
   }

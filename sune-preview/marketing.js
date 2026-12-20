@@ -240,39 +240,78 @@
         </div>
       </div>`;
 
-      const connectorGuides = {
+      const buildConnectorGuides = (tr) => ({
         rcon: {
           icon: 'terminal',
-          title: t('Outbound RCON Connector (Recommended for local & LAN)', 'Outbound RCON Connector (Khuyên dùng cho máy cá nhân & LAN)'),
-          intro: t('Run the lightweight sune-connector.mjs bridge beside your Minecraft server. Your server never opens a public RCON port to the internet.', 'Chạy cầu nối nhẹ sune-connector.mjs ngay cạnh máy chủ Minecraft. Không cần mở cổng RCON công khai ra internet.'),
+          title: tr('Outbound RCON Connector (Recommended for local & LAN)', 'Outbound RCON Connector (Khuyên dùng cho máy cá nhân & LAN)'),
+          intro: tr('Run the lightweight sune-connector.mjs bridge beside your Minecraft server. Your server never opens a public RCON port to the internet.', 'Chạy cầu nối nhẹ sune-connector.mjs ngay cạnh máy chủ Minecraft. Không cần mở cổng RCON công khai ra internet.'),
+          filename: 'mcp-config.json',
+          foot: tr('Paste your server MCP endpoint from Sune Connect into Claude, Cursor, or any MCP client.', 'Dán endpoint MCP của máy chủ từ mục Kết nối của Sune vào Claude, Cursor hoặc bất kỳ AI client nào.'),
+          code: [
+            '{',
+            '  "mcpServers": {',
+            '    "sune": {',
+            '      "url": "https://sune-web-staging.pages.dev/mcp/your-server-id",',
+            '      "transport": "streamable-http"',
+            '    }',
+            '  }',
+            '}'
+          ],
           steps: [
-            [t('Enable local RCON in server.properties','Bật RCON nội bộ trong server.properties'), t('Bind RCON to 127.0.0.1 with a local password. Keep port 25575 private on your machine.','Gắn RCON tại 127.0.0.1 cùng mật khẩu nội bộ. Giữ cổng 25575 riêng tư trên máy của bạn.')],
-            [t('Sign in with Discord & issue a connector token','Đăng nhập Discord & lấy token kết nối'), t('Create your server entry in Sune Connect to generate a scoped connector token and MCP URL.','Tạo máy chủ trong mục Kết nối của Sune để nhận token connector và đường dẫn MCP riêng.')],
-            [t('Start the bridge & connect your AI client','Chạy cầu nối & kết nối trợ lý AI'), t('Launch sune-connector.mjs locally and paste the MCP endpoint into Claude, Cursor, or your agent.','Khởi chạy sune-connector.mjs tại máy và dán endpoint MCP vào Claude, Cursor hoặc agent của bạn.')]
+            [tr('Enable local RCON in server.properties','Bật RCON nội bộ trong server.properties'), tr('Bind RCON to 127.0.0.1 with a local password. Keep port 25575 private on your machine.','Gắn RCON tại 127.0.0.1 cùng mật khẩu nội bộ. Giữ cổng 25575 riêng tư trên máy của bạn.')],
+            [tr('Sign in with Discord & issue a connector token','Đăng nhập Discord & lấy token kết nối'), tr('Create your server entry in Sune Connect to generate a scoped connector token and MCP URL.','Tạo máy chủ trong mục Kết nối của Sune để nhận token connector và đường dẫn MCP riêng.')],
+            [tr('Start the bridge & connect your AI client','Chạy cầu nối & kết nối trợ lý AI'), tr('Launch sune-connector.mjs locally and paste the MCP endpoint into Claude, Cursor, or your agent.','Khởi chạy sune-connector.mjs tại máy và dán endpoint MCP vào Claude, Cursor hoặc agent của bạn.')]
           ]
         },
         panel: {
           icon: 'settings',
-          title: t('A panel-managed host','Host quản lý bằng panel'),
-          intro: t('Keep your existing Pterodactyl or managed Minecraft panel while routing AI tool calls through Sune policy checks.', 'Giữ nguyên panel quản trị hiện có của bạn trong khi định tuyến mọi lời gọi AI qua lớp kiểm soát quyền của Sune.'),
+          title: tr('A panel-managed host','Host quản lý bằng panel'),
+          intro: tr('Keep your existing Pterodactyl or managed Minecraft panel while routing AI tool calls through Sune policy checks.', 'Giữ nguyên panel quản trị hiện có của bạn trong khi định tuyến mọi lời gọi AI qua lớp kiểm soát quyền của Sune.'),
+          filename: 'mcp-panel-config.json',
+          foot: tr('Keep panel credentials on your host side while AI clients talk only to your scoped Sune endpoint.', 'Giữ thông tin panel ở phía host trong khi AI client chỉ gọi qua endpoint Sune giới hạn quyền.'),
+          code: [
+            '{',
+            '  "mcpServers": {',
+            '    "sune-panel": {',
+            '      "url": "https://sune-web-staging.pages.dev/mcp/your-panel-id",',
+            '      "defaultScope": "read-only",',
+            '      "approvalGate": "hanko"',
+            '    }',
+            '  }',
+            '}'
+          ],
           steps: [
-            [t('Create restricted host access','Tạo quyền truy cập host giới hạn'), t('Scope credentials to one Minecraft server and start with read-only status and player checks.','Giới hạn thông tin truy cập cho một máy chủ Minecraft và bắt đầu với quyền chỉ đọc.')],
-            [t('Connect via outbound bridge','Kết nối qua cầu nối chủ động'), t('Run the connector alongside your host without exposing admin credentials to AI prompts.','Chạy connector bên phía host để không bao giờ lộ thông tin quản trị trong prompt AI.')],
-            [t('Enable approvals per tool','Bật phê duyệt theo từng công cụ'), t('Allow status and list automatically while gating restarts, moderation, and world edits.','Cho phép lệnh đọc trạng thái tự động và giữ cổng duyệt cho thao tác quản trị.')]
+            [tr('Create restricted host access','Tạo quyền truy cập host giới hạn'), tr('Scope credentials to one Minecraft server and start with read-only status and player checks.','Giới hạn thông tin truy cập cho một máy chủ Minecraft và bắt đầu với quyền chỉ đọc.')],
+            [tr('Connect via outbound bridge','Kết nối qua cầu nối chủ động'), tr('Run the connector alongside your host without exposing admin credentials to AI prompts.','Chạy connector bên phía host để không bao giờ lộ thông tin quản trị trong prompt AI.')],
+            [tr('Enable approvals per tool','Bật phê duyệt theo từng công cụ'), tr('Allow status and list automatically while gating restarts, moderation, and world edits.','Cho phép lệnh đọc trạng thái tự động và giữ cổng duyệt cho thao tác quản trị.')]
           ]
         },
         vps: {
           icon: 'server',
-          title: t('Your own VPS or dedicated server','VPS hoặc máy chủ riêng'),
-          intro: t('Deploy the Sune connector inside your own VPS or Docker stack so every command passes through your server-side allowlist.', 'Triển khai connector của Sune ngay trên VPS hoặc Docker để mọi lệnh đi qua danh sách cho phép tại phía bạn.'),
+          title: tr('Your own VPS or dedicated server','VPS hoặc máy chủ riêng'),
+          intro: tr('Deploy the Sune connector inside your own VPS or Docker stack so every command passes through your server-side allowlist.', 'Triển khai connector của Sune ngay trên VPS hoặc Docker để mọi lệnh đi qua danh sách cho phép tại phía bạn.'),
+          filename: 'sune-vps-bridge.json',
+          foot: tr('Run as a non-root service bound to local RCON so every approved action is logged end-to-end.', 'Chạy dịch vụ không quyền root gắn vào RCON nội bộ để mọi thao tác đã duyệt đều có nhật ký.'),
+          code: [
+            '{',
+            '  "connector": "sune-connector.mjs",',
+            '  "rconHost": "127.0.0.1:25575",',
+            '  "mcpEndpoint": "https://sune-web-staging.pages.dev/mcp/your-vps-id",',
+            '  "auditLog": true',
+            '}'
+          ],
           steps: [
-            [t('Isolate a dedicated service account','Tách tài khoản dịch vụ riêng'), t('Run the connector as a non-root process pointing only to your local Minecraft RCON socket.','Chạy connector không cần quyền root, chỉ kết nối đến RCON nội bộ của Minecraft.')],
-            [t('Set approval rules in Permissions','Thiết lập quy tắc trong Quyền truy cập'), t('Choose manual approval per command or toggle Auto-Approve during live demos.','Chọn duyệt thủ công từng lệnh hoặc bật Tự động Duyệt khi demo trực tiếp.')],
-            [t('Verify with live audit logs','Kiểm chứng bằng nhật ký kiểm tra'), t('Every MCP call records caller identity, command payload, and execution status.','Mọi lời gọi MCP đều lưu người gửi, nội dung lệnh và kết quả thực thi.')]
+            [tr('Isolate a dedicated service account','Tách tài khoản dịch vụ riêng'), tr('Run the connector as a non-root process pointing only to your local Minecraft RCON socket.','Chạy connector không cần quyền root, chỉ kết nối đến RCON nội bộ của Minecraft.')],
+            [tr('Set approval rules in Permissions','Thiết lập quy tắc trong Quyền truy cập'), tr('Choose manual approval per command or toggle Auto-Approve during live demos.','Chọn duyệt thủ công từng lệnh hoặc bật Tự động Duyệt khi demo trực tiếp.')],
+            [tr('Verify with live audit logs','Kiểm chứng bằng nhật ký kiểm tra'), tr('Every MCP call records caller identity, command payload, and execution status.','Mọi lời gọi MCP đều lưu người gửi, nội dung lệnh và kết quả thực thi.')]
           ]
         }
-      };
+      });
+      this._buildConnectorGuides = buildConnectorGuides;
+      const connectorGuides = buildConnectorGuides(t);
       const guide = connectorGuides[activeConnector];
+      const renderConfigLines = (lines) => lines.map((line, idx) => `<div class="chronicle-code-line" data-config-line="${idx}"><span class="chronicle-code-num">${String(idx + 1).padStart(2, '0')}</span><span class="chronicle-code-cell"><span class="code-original">${line}</span><span class="code-typed" aria-hidden="true"></span></span></div>`).join('');
+      this._renderConfigLines = renderConfigLines;
 
       const setup = `<section id="setup" class="section setup-section anime-setup">
         <div class="wrap">
@@ -282,28 +321,25 @@
             <p>${t('Pick how you host Minecraft. Follow the setup guide for your live server or explore the interactive demo workspace first.','Chọn cách bạn vận hành Minecraft. Làm theo hướng dẫn cho máy chủ thật hoặc thử trước trong không gian mẫu.')}</p>
           </div>
           <div class="anime-connector-picker" role="group" aria-label="${t('Choose a connection approach','Chọn cách kết nối')}">
-            ${[['rcon','terminal',t('Outbound RCON','RCON chủ động')],['panel','settings',t('Host panel','Panel host')],['vps','server',t('VPS / Dedicated','VPS / Host riêng')]].map(([key,ic,label])=>`<button type="button" class="anime-connector ${key===activeConnector?'is-active':''}" data-anime-connector="${key}" aria-pressed="${key===activeConnector}">${i(ic,18)}${label}${key===activeConnector?i('check',16):''}</button>`).join('')}
+            ${[['rcon','terminal',t('Outbound RCON','RCON chủ động')],['panel','settings',t('Host panel','Panel host')],['vps','server',t('VPS / Dedicated','VPS / Host riêng')]].map(([key,ic,label])=>`<button type="button" class="anime-connector ${key===activeConnector?'is-active':''}" data-anime-connector="${key}" aria-pressed="${key===activeConnector}">${i(ic,18)}<span>${label}</span></button>`).join('')}
           </div>
           <div class="setup-layout anime-setup-guide reveal">
             <div>
-              <div class="anime-guide-title">${i(guide.icon,24)}<h3>${guide.title}</h3></div>
-              <p class="anime-guide-intro">${guide.intro}</p>
-              <div class="setup-steps">${guide.steps.map(([h,p],x)=>`<div class="setup-step"><span class="step-circle">0${x+1}</span><div><h4>${h}</h4><p>${p}</p></div></div>`).join('')}</div>
+              <div class="anime-guide-title" data-guide-title>${i(guide.icon,24)}<h3>${guide.title}</h3></div>
+              <p class="anime-guide-intro" data-guide-intro>${guide.intro}</p>
+              <div class="setup-steps" data-guide-steps>${guide.steps.map(([h,p],x)=>`<div class="setup-step"><span class="step-circle">0${x+1}</span><div><h4>${h}</h4><p>${p}</p></div></div>`).join('')}</div>
               <div class="anime-guide-actions">
                 <a class="button primary" href="#/connect">${t('Start server connection','Bắt đầu kết nối máy chủ')}</a>
                 <a class="text-link" href="#/dashboard/permissions?demo=1">${t('Preview tool permissions','Xem quyền công cụ')}</a>
               </div>
             </div>
-            <div class="config-window">
-              <div class="config-head"><span>mcp-config.json</span><button type="button" class="theme-control" data-copy-config aria-label="${t('Copy example configuration','Sao chép cấu hình mẫu')}">${i('copy',16)}</button></div>
-              <pre>{
-  "mcpServers": {
-    "sune": {
-      "url": "https://sune-web-staging.pages.dev/mcp/your-server-id"
-    }
-  }
-}</pre>
-              <div class="config-foot">${t('Paste your server MCP endpoint from Sune Connect into any MCP-compatible AI client.','Dán endpoint MCP của máy chủ từ mục Kết nối của Sune vào bất kỳ AI client nào hỗ trợ MCP.')}</div>
+            <div class="config-window chronicle-code-window" data-config-window>
+              <div class="config-head chronicle-code-head">
+                <span class="chronicle-code-filename" data-config-filename>${guide.filename}</span>
+                <button type="button" class="chronicle-copy-btn" data-copy-config aria-label="${t('Copy example configuration','Sao chép cấu hình mẫu')}">${i('copy',15)}<span>${t('Copy','Sao chép')}</span></button>
+              </div>
+              <div class="chronicle-code-body" data-config-code role="region" aria-label="${guide.filename}">${renderConfigLines(guide.code)}</div>
+              <div class="config-foot chronicle-code-foot" data-config-foot>${guide.foot}</div>
               <div class="anime-guide-policy">
                 <span>${i('shield',17)}${t('Start read-only by default','Mặc định bắt đầu với chỉ đọc')}</span>
                 <span>${i('lock',17)}${t('Hanko approval gate for sensitive commands','Cổng phê duyệt cho lệnh quan trọng')}</span>
@@ -469,35 +505,51 @@
             </svg>
           </div>
           ${setup}
-          <section class="closing">
-            <div class="wrap closing-layout">
-              <div>
+          <section class="closing chronicle-closing">
+            <div class="chronicle-closing-stars" aria-hidden="true"></div>
+            <div class="wrap chronicle-closing-grid">
+              <div class="chronicle-closing-copy reveal">
                 <h2>${t('Bring your Minecraft server<br>into the AI workflow.','Đưa máy chủ Minecraft<br>vào quy trình AI.')}</h2>
                 <p>${t('Give each Minecraft server a scoped MCP endpoint. Sign in with Discord to connect a live host, or explore the demo deck right now.','Cấp endpoint MCP riêng cho từng máy chủ Minecraft. Đăng nhập Discord để kết nối máy chủ thật, hoặc khám phá bảng mẫu ngay bây giờ.')}</p>
+                <div class="closing-actions">
+                  <a class="button primary" href="#/connect">${i('server',17)}${t('Connect your server','Kết nối máy chủ')}</a>
+                  <a class="button secondary chronicle-closing-docs" href="#/docs">${t('Read the Docs','Đọc tài liệu')}</a>
+                </div>
               </div>
-              <div class="closing-actions">
-                <a class="button primary" href="#/connect">${t('Connect your server','Kết nối máy chủ')}</a>
-                <a class="button secondary" href="#/docs">${t('Read the Docs','Đọc tài liệu')}</a>
+              <div class="chronicle-closing-companion reveal">
+                <div class="chronicle-sleep-stage">
+                  <img class="chronicle-sleep-img" src="assets/mascots/fubuki-sleep.webp" alt="" width="480" height="480" loading="lazy" decoding="async">
+                </div>
+                <p class="chronicle-sleep-note">${t('Shhh… 19.9 TPS. Sune keeps watch while your world rests.','Suỵt… 19.9 TPS. Sune vẫn canh gác khi thế giới của bạn nghỉ ngơi.')}</p>
               </div>
             </div>
           </section>
         </main>
-        <footer class="footer">
+        <footer class="footer chronicle-colophon">
           <div class="wrap">
-            <div class="footer-grid">
-              <div class="footer-brand">
-                <a class="brand" href="#/">${mark}Sune</a>
-                <p>${t('Scoped MCP servers for Minecraft hosts. Your tools, your boundaries.','MCP Server giới hạn quyền cho host Minecraft. Công cụ của bạn, giới hạn do bạn chọn.')}</p>
+            <div class="colophon-grid">
+              <div class="colophon-brand">
+                <div class="colophon-brand-row">
+                  <a class="brand" href="#/">${mark}Sune</a>
+                  <span class="colophon-seal" aria-hidden="true">守</span>
+                </div>
+                <p class="colophon-tagline">${t('Scoped MCP servers for Minecraft hosts. Your tools, your boundaries.','MCP Server giới hạn quyền cho host Minecraft. Công cụ của bạn, giới hạn do bạn chọn.')}</p>
+                <div class="colophon-controls">
+                  <span class="badge online">${t('Live & demo ready','Sẵn sàng chạy thật & demo')}</span>
+                  ${controls}
+                </div>
               </div>
-              ${[
-                [t('Workspace','Sản phẩm'),[[t('Command Deck','Bảng điều khiển'),'#console-feature'],[t('Architecture','Kiến trúc'),'#architecture'],[t('Live & Demo Workspace','Không gian làm việc'),'#/dashboard/overview'],[t('Connect Server','Kết nối máy chủ'),'#/connect']]],
-                [t('Documentation','Tài liệu'),[[t('Docs Overview','Tổng quan tài liệu'),'#/docs'],[t('MCP Setup Guide','Hướng dẫn MCP'),'#/docs/connect'],[t('Permissions Model','Mô hình quyền'),'#/docs/permissions'],[t('Integrations','Tích hợp'),'#/integrations']]],
-                [t('Account & Info','Tài khoản'),[[t('Sign In','Đăng nhập'),'#/signin'],[t('Pricing','Chi phí'),'#/pricing'],[t('About Sune','Về Sune'),'#/about'],[t('Design System','Hệ thống thiết kế'),'#/design']]]
-              ].map(([h,links])=>`<div class="footer-column"><h4>${h}</h4>${links.map(([label,href])=>`<a href="${href}">${label}</a>`).join('')}</div>`).join('')}
+              <div class="colophon-ledger">
+                ${[
+                  ['01',t('Workspace','Sản phẩm'),[[t('Command Deck','Bảng điều khiển'),'#console-feature'],[t('Architecture','Kiến trúc'),'#architecture'],[t('Live & Demo Workspace','Không gian làm việc'),'#/dashboard/overview'],[t('Connect Server','Kết nối máy chủ'),'#/connect']]],
+                  ['02',t('Documentation','Tài liệu'),[[t('Docs Overview','Tổng quan tài liệu'),'#/docs'],[t('MCP Setup Guide','Hướng dẫn MCP'),'#/docs/connect'],[t('Permissions Model','Mô hình quyền'),'#/docs/permissions'],[t('Integrations','Tích hợp'),'#/integrations']]],
+                  ['03',t('Account & Info','Tài khoản'),[[t('Sign In','Đăng nhập'),'#/signin'],[t('Pricing','Chi phí'),'#/pricing'],[t('About Sune','Về Sune'),'#/about'],[t('Design System','Hệ thống thiết kế'),'#/design']]]
+                ].map(([num,h,links])=>`<div class="colophon-col"><h4><span class="colophon-col-num">${num}</span>${h}</h4>${links.map(([label,href])=>`<a href="${href}">${label}</a>`).join('')}</div>`).join('')}
+              </div>
             </div>
-            <div class="footer-bottom">
-              <span>© 2026 Sune <span class="preview-badge"> · ${t('MINECRAFT MCP CONTROL LAYER','LỚP ĐIỀU KHIỂN MCP CHO MINECRAFT')}</span></span>
-              <div class="footer-bottom-right"><span class="badge online">${t('Live & demo ready','Sẵn sàng chạy thật & demo')}</span>${controls}</div>
+            <div class="colophon-foot">
+              <span>© 2026 Sune</span>
+              <span class="colophon-meta">${t('Minecraft MCP Control Layer · Discord OAuth · Outbound RCON','Lớp điều khiển MCP cho Minecraft · Discord OAuth · RCON chủ động')}</span>
             </div>
           </div>
         </footer>
@@ -523,6 +575,37 @@
         activeScene = (index + 3) % 3;
         api.rerender();
         requestAnimationFrame(() => root.querySelector(selector || `[data-anime-slide="${activeScene}"]`)?.focus({ preventScroll: true }));
+      };
+      const switchConnectorInPlace = (nextKey) => {
+        const guides = this._buildConnectorGuides?.(api.t);
+        const guide = guides?.[nextKey];
+        if (!guide) {
+          activeConnector = nextKey;
+          api.rerender();
+          return;
+        }
+        activeConnector = nextKey;
+        root.querySelectorAll('[data-anime-connector]').forEach((btn) => {
+          const on = btn.dataset.animeConnector === nextKey;
+          btn.classList.toggle('is-active', on);
+          btn.setAttribute('aria-pressed', String(on));
+        });
+        const titleBox = root.querySelector('[data-guide-title]');
+        const introEl = root.querySelector('[data-guide-intro]');
+        const stepsBox = root.querySelector('[data-guide-steps]');
+        const fileEl = root.querySelector('[data-config-filename]');
+        const footEl = root.querySelector('[data-config-foot]');
+        const codeBox = root.querySelector('[data-config-code]');
+        if (titleBox) titleBox.innerHTML = `${api.icon(guide.icon, 24)}<h3>${guide.title}</h3>`;
+        if (introEl) introEl.textContent = guide.intro;
+        if (stepsBox) stepsBox.innerHTML = guide.steps.map(([h, p], x) => `<div class="setup-step"><span class="step-circle">0${x + 1}</span><div><h4>${h}</h4><p>${p}</p></div></div>`).join('');
+        if (fileEl) fileEl.textContent = guide.filename;
+        if (footEl) footEl.textContent = guide.foot;
+        if (codeBox && this._renderConfigLines) {
+          codeBox.setAttribute('aria-label', guide.filename);
+          codeBox.innerHTML = this._renderConfigLines(guide.code);
+          consoleController?.replaySetupCode?.();
+        }
       };
       const delegatedClick = (event) => {
         const slide = event.target.closest('[data-anime-slide]');
@@ -550,7 +633,10 @@
           return;
         }
         const connector = event.target.closest('[data-anime-connector]');
-        if (connector) { activeConnector = connector.dataset.animeConnector; api.rerender(); requestAnimationFrame(() => root.querySelector(`[data-anime-connector="${activeConnector}"]`)?.focus({ preventScroll: true })); return; }
+        if (connector) {
+          switchConnectorInPlace(connector.dataset.animeConnector);
+          return;
+        }
         if (event.target.closest('[data-menu]')) { const opening = menu.hidden; menu.hidden = !opening; menuToggle.setAttribute('aria-expanded', String(opening)); if (opening) menu.querySelector('a')?.focus(); return; }
         const anchor = event.target.closest('a');
         if (anchor && menu && !menu.hidden) closeMenu(false);
@@ -575,7 +661,8 @@
         cleanups.push(() => headerObserver.disconnect());
       }
       root.querySelector('[data-copy-config]')?.addEventListener('click', async () => {
-        const content = '{\n  "mcpServers": {\n    "sune": {\n      "url": "https://sune-web-staging.pages.dev/mcp/your-server-id"\n    }\n  }\n}';
+        const guides = this._buildConnectorGuides?.(api.t);
+        const content = guides?.[activeConnector]?.code?.join('\n') || '{\n  "mcpServers": {\n    "sune": {\n      "url": "https://sune-web-staging.pages.dev/mcp/your-server-id"\n    }\n  }\n}';
         try { await navigator.clipboard.writeText(content); api.toast(api.t('Example configuration copied.', 'Đã sao chép cấu hình mẫu.')); }
         catch { api.toast(api.t('Select the configuration text to copy it.', 'Chọn nội dung cấu hình để sao chép.'), 'info'); }
       });
