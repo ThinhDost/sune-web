@@ -841,6 +841,598 @@ html:has(.end-motion-ready){
   .chronicle-mascot-frame{width:54px;height:54px}
   .chronicle-telemetry-strip{display:none}
 }
+/* ==========================================================================
+   PHASE 2: SHOJI CURTAIN SPLIT, REDSTONE CONDUIT, SHRINE POLICY & VOXEL HORIZON
+   ========================================================================== */
+
+/* ---------- Divider A: Scroll-Scrubbed Shoji Curtain Split ---------- */
+.shoji-divider{
+  position:relative;
+  overflow:hidden;
+  min-height:224px;
+  display:flex;
+  align-items:center;
+  background:#0C1726;
+  border-top:3px solid #24364A;
+  border-bottom:3px solid #24364A;
+}
+html[data-theme="dark"] .shoji-divider{
+  border-top-color:#26415C;
+  border-bottom-color:#26415C;
+}
+.shoji-backdrop{
+  position:relative;
+  z-index:1;
+  width:100%;
+  padding:46px 0;
+  background-image:linear-gradient(90deg,rgba(122,231,255,.045) 1px,transparent 1px);
+  background-size:64px 100%;
+}
+.shoji-reveal-core{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  text-align:center;
+  gap:12px;
+  max-width:720px;
+}
+.shoji-kicker{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  padding:4px 12px;
+  border-radius:4px;
+  border:1px solid rgba(122,231,255,.32);
+  background:rgba(122,231,255,.08);
+  font:700 11px/1.3 var(--numbers);
+  letter-spacing:.14em;
+  color:#7AE7FF;
+}
+.shoji-mantra{
+  font:700 clamp(19px,2.1vw,26px)/1.35 var(--sans);
+  color:#F0F6FC;
+  letter-spacing:-.01em;
+}
+.shoji-door{
+  position:absolute;
+  top:0;
+  bottom:0;
+  width:50%;
+  z-index:2;
+  background:#F6F3EB;
+  will-change:transform;
+  pointer-events:none;
+}
+html[data-theme="dark"] .shoji-door{
+  background:#121E2E;
+}
+.shoji-door-left{
+  left:0;
+  transform:translate3d(-84%,0,0);
+}
+.shoji-door-right{
+  right:0;
+  transform:translate3d(84%,0,0);
+}
+.shoji-divider.shoji-scrub-ready .shoji-door-left,
+.shoji-divider.shoji-scrub-ready .shoji-door-right{
+  transform:none;
+}
+.shoji-lattice-svg{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  display:block;
+  color:rgba(36,54,74,.22);
+}
+html[data-theme="dark"] .shoji-lattice-svg{
+  color:rgba(122,231,255,.16);
+}
+.shoji-stile{
+  position:absolute;
+  top:0;
+  bottom:0;
+  width:8px;
+  background:#24364A;
+}
+html[data-theme="dark"] .shoji-stile{
+  background:#2A445E;
+}
+.shoji-door-left .shoji-stile{right:0}
+.shoji-door-right .shoji-stile{left:0}
+.shoji-seal-half{
+  position:absolute;
+  top:50%;
+  width:34px;
+  height:66px;
+  transform:translateY(-50%);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:#FAF7F0;
+  border-top:2.5px solid #B83623;
+  border-bottom:2.5px solid #B83623;
+  color:#B83623;
+  font:800 22px/1 var(--sans);
+}
+html[data-theme="dark"] .shoji-seal-half{
+  background:#0D1826;
+  border-color:#F27B68;
+  color:#F27B68;
+}
+.shoji-seal-left{
+  right:0;
+  border-left:2.5px solid #B83623;
+  border-radius:6px 0 0 6px;
+}
+.shoji-seal-right{
+  left:0;
+  border-right:2.5px solid #B83623;
+  border-radius:0 6px 6px 0;
+}
+html[data-theme="dark"] .shoji-seal-left{border-left-color:#F27B68}
+html[data-theme="dark"] .shoji-seal-right{border-right-color:#F27B68}
+
+/* ---------- Chapter 02A: Asymmetric Redstone Signal Conduit ---------- */
+.chronicle-architecture{
+  background:var(--bg);
+}
+.redstone-conduit{
+  margin-top:52px;
+}
+.redstone-conduit-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-bottom:14px;
+  font:700 11px/1.3 var(--numbers);
+  letter-spacing:.1em;
+}
+.redstone-conduit-label{
+  color:var(--muted);
+}
+.redstone-power-readout{
+  padding:3px 9px;
+  border-radius:4px;
+  border:1px solid color-mix(in srgb,#B83623 45%,var(--border));
+  background:color-mix(in srgb,#B83623 9%,var(--surface));
+  color:#B83623;
+  font-variant-numeric:tabular-nums;
+}
+html[data-theme="dark"] .redstone-power-readout{
+  border-color:rgba(242,123,104,.45);
+  background:rgba(242,123,104,.12);
+  color:#F27B68;
+}
+.redstone-rail{
+  position:relative;
+  height:18px;
+  display:flex;
+  align-items:center;
+  margin-bottom:18px;
+}
+.redstone-wire-base,
+.redstone-wire-fill{
+  position:absolute;
+  left:0;
+  right:0;
+  height:4px;
+  border-radius:2px;
+}
+.redstone-wire-base{
+  background:var(--border);
+}
+.redstone-wire-fill{
+  background:#B83623;
+  transform-origin:left center;
+  transform:scaleX(1);
+  will-change:transform;
+}
+html[data-theme="dark"] .redstone-wire-fill{
+  background:#F27B68;
+}
+.redstone-pips{
+  position:relative;
+  z-index:1;
+  width:100%;
+  display:grid;
+  grid-template-columns:1fr 1.24fr 1fr 1.04fr;
+  gap:16px;
+}
+.redstone-pip{
+  width:12px;
+  height:12px;
+  margin-left:18px;
+  border-radius:2px;
+  border:2px solid var(--border);
+  background:var(--surface);
+  transition:border-color .18s ease,background-color .18s ease,transform .18s ease;
+}
+.redstone-pip.is-powered{
+  border-color:#B83623;
+  background:#B83623;
+  transform:scale(1.12);
+}
+html[data-theme="dark"] .redstone-pip.is-powered{
+  border-color:#F27B68;
+  background:#F27B68;
+}
+.redstone-grid{
+  display:grid;
+  grid-template-columns:1fr 1.24fr 1fr 1.04fr;
+  gap:16px;
+  align-items:stretch;
+}
+.redstone-node{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  padding:22px 18px 22px;
+  border-radius:2px;
+  border:1px solid var(--border);
+  background:var(--surface);
+  transition:border-color .22s ease,opacity .22s ease,transform .22s cubic-bezier(.16,1,.3,1);
+  opacity:.72;
+}
+.redstone-node::before{
+  content:'';
+  position:absolute;
+  top:0;
+  left:0;
+  right:12px;
+  height:2px;
+  background:var(--border);
+  transition:background-color .22s ease;
+}
+.redstone-node::after{
+  content:'';
+  position:absolute;
+  top:0;
+  right:0;
+  width:12px;
+  height:12px;
+  background:linear-gradient(225deg,var(--bg) 48%,var(--border) 48%,var(--border) 55%,transparent 55%);
+  pointer-events:none;
+}
+.redstone-node.is-powered{
+  opacity:1;
+  border-color:color-mix(in srgb,#B83623 36%,var(--border));
+}
+.redstone-node.is-powered::before{
+  background:#B83623;
+}
+html[data-theme="dark"] .redstone-node.is-powered{
+  border-color:rgba(242,123,104,.38);
+}
+html[data-theme="dark"] .redstone-node.is-powered::before{
+  background:#F27B68;
+}
+.redstone-node.is-gatekeeper{
+  background:color-mix(in srgb,var(--ice) 45%,var(--surface));
+  border-color:color-mix(in srgb,var(--action) 46%,var(--border));
+}
+.redstone-node.is-gatekeeper.is-powered::before{
+  background:var(--action);
+}
+.redstone-node-top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+.redstone-node-index{
+  font:700 13px/1 var(--numbers);
+  letter-spacing:.08em;
+  color:var(--muted);
+}
+.redstone-node.is-powered .redstone-node-index{
+  color:#B83623;
+}
+html[data-theme="dark"] .redstone-node.is-powered .redstone-node-index{
+  color:#F27B68;
+}
+.redstone-node.is-gatekeeper.is-powered .redstone-node-index{
+  color:var(--action);
+}
+.redstone-node-icon{
+  width:34px;
+  height:34px;
+  border-radius:4px;
+  border:1px solid var(--border);
+  background:var(--flat-soft);
+  color:var(--ink);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+}
+.redstone-node.is-gatekeeper .redstone-node-icon{
+  border-color:color-mix(in srgb,var(--action) 45%,var(--border));
+  color:var(--action);
+}
+.redstone-node h3{
+  font:700 18px/1.25 var(--sans);
+  color:var(--ink);
+}
+.redstone-node-payload{
+  display:inline-block;
+  align-self:flex-start;
+  padding:3px 8px;
+  border-radius:4px;
+  border:1px solid var(--border);
+  background:var(--flat-soft);
+  font:600 11px/1.35 var(--mono);
+  color:var(--action);
+  max-width:100%;
+  overflow-wrap:anywhere;
+}
+.redstone-node p{
+  font-size:13.5px;
+  line-height:1.58;
+  color:var(--muted);
+}
+
+/* ---------- Chapter 02B: Shrine Seal Policy Board ---------- */
+.shrine-policy-board{
+  margin-top:68px;
+  display:grid;
+  grid-template-columns:minmax(0,.84fr) minmax(0,1.16fr);
+  gap:48px;
+  align-items:start;
+}
+.shrine-policy-pillar{
+  display:flex;
+  align-items:flex-start;
+  gap:22px;
+}
+.shrine-tategaki{
+  display:inline-flex;
+  flex-direction:row-reverse;
+  align-items:center;
+  gap:10px;
+  padding:14px 12px;
+  border:1.5px solid color-mix(in srgb,#B83623 55%,var(--border));
+  background:var(--surface);
+  border-radius:2px;
+  flex-shrink:0;
+}
+html[data-theme="dark"] .shrine-tategaki{
+  border-color:rgba(242,123,104,.55);
+}
+.shrine-tategaki-kanji{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:4px;
+  font:800 20px/1.05 var(--sans);
+  color:#B83623;
+}
+html[data-theme="dark"] .shrine-tategaki-kanji{
+  color:#F27B68;
+}
+.shrine-tategaki small{
+  writing-mode:vertical-rl;
+  white-space:nowrap;
+  font:700 9px/1 var(--numbers);
+  letter-spacing:.18em;
+  color:var(--muted);
+}
+.shrine-policy-copy{
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+  min-width:0;
+}
+.shrine-policy-eyebrow{
+  font:700 11px/1.3 var(--numbers);
+  letter-spacing:.1em;
+  color:var(--action);
+}
+.shrine-policy-copy h3{
+  font:700 clamp(24px,2.4vw,30px)/1.2 var(--sans);
+  color:var(--ink);
+  letter-spacing:-.015em;
+}
+.shrine-policy-copy p{
+  font-size:15px;
+  line-height:1.68;
+  color:var(--muted);
+  max-width:380px;
+}
+.shrine-tiers{
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+}
+.shrine-tier{
+  position:relative;
+  padding:20px 22px;
+  border-radius:8px;
+  border:1px solid var(--border);
+  background:var(--surface);
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.shrine-tier-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+  padding-bottom:10px;
+  border-bottom:1px solid var(--border);
+}
+.shrine-tier-code{
+  font:700 11px/1.3 var(--numbers);
+  letter-spacing:.09em;
+  color:var(--muted);
+}
+.shrine-tier h4{
+  font:700 17px/1.3 var(--sans);
+  color:var(--ink);
+}
+.shrine-tier > p{
+  font-size:14px;
+  line-height:1.6;
+  color:var(--muted);
+}
+.shrine-tier-allow{
+  border-color:color-mix(in srgb,var(--online) 42%,var(--border));
+  background:color-mix(in srgb,var(--online) 3%,var(--surface));
+}
+.shrine-tier-hanko{
+  border:1.5px solid color-mix(in srgb,#B83623 52%,var(--border));
+  background:color-mix(in srgb,#B83623 4%,var(--surface));
+}
+html[data-theme="dark"] .shrine-tier-hanko{
+  border-color:rgba(242,123,104,.52);
+  background:color-mix(in srgb,#F27B68 7%,var(--surface));
+}
+.shrine-tier-lanes{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  margin-top:4px;
+}
+.shrine-lane{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  padding:11px 14px;
+  border-radius:6px;
+  border:1px solid var(--border);
+  background:var(--surface);
+  flex-wrap:wrap;
+}
+.shrine-lane strong{
+  display:block;
+  font-size:14px;
+  font-weight:700;
+  color:var(--ink);
+}
+.shrine-lane > div span{
+  display:block;
+  font-size:12.5px;
+  color:var(--muted);
+  margin-top:2px;
+}
+.shrine-lane-chip{
+  display:inline-flex;
+  align-items:center;
+  padding:4px 9px;
+  border-radius:4px;
+  border:1px solid var(--border);
+  background:var(--flat-soft);
+  font:700 11px/1.3 var(--numbers);
+  color:var(--ink);
+}
+.shrine-lane-chip.is-strict{
+  border-color:color-mix(in srgb,#B83623 48%,var(--border));
+  background:color-mix(in srgb,#B83623 10%,var(--surface));
+  color:#B83623;
+}
+html[data-theme="dark"] .shrine-lane-chip.is-strict{
+  border-color:rgba(242,123,104,.48);
+  background:rgba(242,123,104,.14);
+  color:#F27B68;
+}
+.shrine-tier-sealed{
+  border-color:color-mix(in srgb,var(--muted) 45%,var(--border));
+  background:var(--flat-soft);
+}
+
+/* ---------- Divider B: Stepped Voxel Horizon ---------- */
+.voxel-divider{
+  position:relative;
+  background:var(--bg);
+  overflow:hidden;
+  line-height:0;
+  padding-top:22px;
+}
+.voxel-divider-meta{
+  display:flex;
+  justify-content:flex-start;
+  margin-bottom:-18px;
+  position:relative;
+  z-index:2;
+}
+.voxel-biome-tag{
+  display:inline-flex;
+  align-items:center;
+  padding:3px 9px;
+  border-radius:4px;
+  border:1px solid var(--border);
+  background:var(--surface);
+  font:700 10px/1.3 var(--numbers);
+  letter-spacing:.1em;
+  color:var(--muted);
+}
+.voxel-horizon-svg{
+  display:block;
+  width:100%;
+  height:76px;
+}
+.voxel-layer-back{
+  fill:color-mix(in srgb,var(--border) 62%,var(--bg));
+  will-change:transform;
+}
+.voxel-layer-front{
+  fill:var(--surface);
+}
+.voxel-layer-crest{
+  stroke:var(--action);
+  stroke-width:1.6;
+  opacity:.42;
+}
+:root #app .voxel-divider + .setup-section{
+  border-top:0;
+  background:var(--surface);
+}
+
+/* ---------- Phase 2 Responsive Breakpoints ---------- */
+@media(max-width:1080px){
+  .redstone-pips,
+  .redstone-grid{
+    grid-template-columns:repeat(2,1fr);
+  }
+  .redstone-rail{display:none}
+  .shrine-policy-board{
+    grid-template-columns:1fr;
+    gap:32px;
+  }
+  .shrine-policy-copy p{max-width:none}
+}
+@media(max-width:900px){
+  .shoji-divider{min-height:172px}
+  .shoji-door-left{transform:translate3d(-91%,0,0)}
+  .shoji-door-right{transform:translate3d(91%,0,0)}
+  .shoji-backdrop{padding:36px 0}
+  .voxel-horizon-svg{height:56px}
+}
+@media(max-width:640px){
+  .redstone-grid{grid-template-columns:1fr}
+  .redstone-node{padding:16px 15px}
+  .shrine-policy-pillar{flex-direction:column;gap:14px}
+  .shrine-tategaki{
+    flex-direction:row;
+    align-items:center;
+    gap:10px;
+    padding:7px 12px;
+  }
+  .shrine-tategaki-kanji{
+    flex-direction:row;
+    gap:2px;
+    font-size:15px;
+  }
+  .shrine-tategaki small{writing-mode:horizontal-tb}
+  .shrine-tier{padding:16px 15px}
+  .shrine-lane{padding:10px 12px}
+}
+
 @media(prefers-reduced-motion:reduce){
   .chronicle-sky,
   .chronicle-sky-stars,
@@ -848,7 +1440,12 @@ html:has(.end-motion-ready){
   .chronicle-moon,
   .chronicle-mascot-img,
   .chronicle-stamp-seal,
-  .f3-waypoint-rail{
+  .f3-waypoint-rail,
+  .shoji-door,
+  .redstone-wire-fill,
+  .redstone-pip,
+  .redstone-node,
+  .voxel-layer-back{
     transition:none!important;
     animation:none!important;
   }

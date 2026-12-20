@@ -1,57 +1,106 @@
-/* Sune scroll rails themed seamlessly for Washi light and Obsidian dark modes. */
+/* Custom Sune browser scrollbar: architectural Washi / Obsidian rail with voxel-HUD cyan thumb. */
 @media (forced-colors: none) {
   :root {
-    --scroll-track: #ECEAE3;
-    --scroll-thumb: #9EB0BE;
-    --scroll-thumb-hover: #0E7490;
+    --scroll-track: #EAE6DC;
+    --scroll-rail-edge: #D2CCC0;
+    --scroll-thumb-top: #15839E;
+    --scroll-thumb-bot: #0E6078;
+    --scroll-thumb-hover: #0B4D61;
+    --scroll-thumb-active: #B83623;
+    --scroll-inner-thumb: #9AB0BE;
     scrollbar-gutter: stable;
   }
+
   html[data-theme="dark"] {
-    --scroll-track: #0A131F;
-    --scroll-thumb: #2A4359;
+    --scroll-track: #070E18;
+    --scroll-rail-edge: #1B2E42;
+    --scroll-thumb-top: #5AD7F5;
+    --scroll-thumb-bot: #1D8FB0;
     --scroll-thumb-hover: #7AE7FF;
+    --scroll-thumb-active: #F27B68;
+    --scroll-inner-thumb: #2D4963;
   }
 
-  * {
-    scrollbar-color: var(--scroll-thumb) var(--scroll-track);
-    scrollbar-width: thin;
+  /* Firefox fallback only: setting scrollbar-width/color on Chromium 121+ disables ::-webkit-scrollbar. */
+  @supports not selector(::-webkit-scrollbar) {
+    html, body, * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scroll-thumb-top) var(--scroll-track);
+    }
   }
 
-  @supports selector(::-webkit-scrollbar) {
-    * { scrollbar-color: auto; }
+  /* Chromium, Edge, Safari custom right-edge browser rail & inner HUD scrollbars. */
+  ::-webkit-scrollbar {
+    width: 11px;
+    height: 11px;
+    background: var(--scroll-track);
+  }
 
-    ::-webkit-scrollbar {
-      width: 10px;
-      height: 10px;
-      background: var(--scroll-track);
-    }
+  ::-webkit-scrollbar-track {
+    background: var(--scroll-track);
+    border-left: 1px solid var(--scroll-rail-edge);
+  }
 
-    ::-webkit-scrollbar-track {
-      background: var(--scroll-track);
-    }
+  ::-webkit-scrollbar-thumb {
+    min-height: 54px;
+    min-width: 54px;
+    border: 2px solid var(--scroll-track);
+    border-radius: 3px;
+    background: linear-gradient(180deg, var(--scroll-thumb-top) 0%, var(--scroll-thumb-bot) 100%);
+    background-clip: padding-box;
+  }
 
-    ::-webkit-scrollbar-thumb {
-      min-height: 48px;
-      min-width: 48px;
-      border: 2px solid var(--scroll-track);
-      border-radius: 6px;
-      background: var(--scroll-thumb);
-      background-clip: padding-box;
-    }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--scroll-thumb-hover);
+    border-color: var(--scroll-track);
+  }
 
-    ::-webkit-scrollbar-thumb:hover,
-    ::-webkit-scrollbar-thumb:active {
-      background-color: var(--scroll-thumb-hover);
-    }
+  ::-webkit-scrollbar-thumb:active {
+    background: var(--scroll-thumb-active);
+    border-color: var(--scroll-track);
+  }
 
-    ::-webkit-scrollbar-button {
-      display: none;
-      width: 0;
-      height: 0;
-    }
+  ::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
 
-    ::-webkit-scrollbar-corner {
-      background: var(--scroll-track);
-    }
+  ::-webkit-scrollbar-corner {
+    background: var(--scroll-track);
+  }
+
+  /* Slimmer subtle scrollbar for nested code/log panes. */
+  pre::-webkit-scrollbar,
+  .chronicle-console-body::-webkit-scrollbar,
+  .dash-terminal::-webkit-scrollbar,
+  .dash-nav-scroll::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  pre::-webkit-scrollbar-track,
+  .chronicle-console-body::-webkit-scrollbar-track,
+  .dash-terminal::-webkit-scrollbar-track,
+  .dash-nav-scroll::-webkit-scrollbar-track {
+    border-left: 0;
+    background: transparent;
+  }
+
+  pre::-webkit-scrollbar-thumb,
+  .chronicle-console-body::-webkit-scrollbar-thumb,
+  .dash-terminal::-webkit-scrollbar-thumb,
+  .dash-nav-scroll::-webkit-scrollbar-thumb {
+    min-height: 36px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: var(--scroll-inner-thumb);
+  }
+
+  pre::-webkit-scrollbar-thumb:hover,
+  .chronicle-console-body::-webkit-scrollbar-thumb:hover,
+  .dash-terminal::-webkit-scrollbar-thumb:hover,
+  .dash-nav-scroll::-webkit-scrollbar-thumb:hover {
+    background: var(--scroll-thumb-top);
   }
 }

@@ -363,7 +363,25 @@
           ${hero}
           ${window.SuneEndPortal.render(state, api, portalDestination)}
           ${commandDeck}
-          <section id="architecture" class="section architecture-section">
+          <div id="shoji-divider" class="shoji-divider" data-shoji-divider aria-hidden="true">
+            <div class="shoji-backdrop">
+              <div class="wrap shoji-reveal-core" data-shoji-core>
+                <span class="shoji-kicker">CH.02 // 権限管理 · ZERO-TRUST SHRINE GATE</span>
+                <p class="shoji-mantra">${t('Every AI call crosses a verifiable boundary before touching your world.','Mọi lệnh AI đều đi qua một cổng kiểm soát rõ ràng trước khi chạm vào thế giới của bạn.')}</p>
+              </div>
+            </div>
+            <div class="shoji-door shoji-door-left" data-shoji-left>
+              <svg class="shoji-lattice-svg" width="100%" height="100%" aria-hidden="true"><defs><pattern id="shoji-kumiko-l" width="64" height="46" patternUnits="userSpaceOnUse"><path d="M64 0H0V46" fill="none" stroke="currentColor" stroke-width="1.5"/></pattern></defs><rect width="100%" height="100%" fill="url(#shoji-kumiko-l)"/></svg>
+              <div class="shoji-stile"></div>
+              <div class="shoji-seal-half shoji-seal-left"><span>権</span></div>
+            </div>
+            <div class="shoji-door shoji-door-right" data-shoji-right>
+              <svg class="shoji-lattice-svg" width="100%" height="100%" aria-hidden="true"><defs><pattern id="shoji-kumiko-r" width="64" height="46" patternUnits="userSpaceOnUse"><path d="M0 0H64V46" fill="none" stroke="currentColor" stroke-width="1.5"/></pattern></defs><rect width="100%" height="100%" fill="url(#shoji-kumiko-r)"/></svg>
+              <div class="shoji-stile"></div>
+              <div class="shoji-seal-half shoji-seal-right"><span>限</span></div>
+            </div>
+          </div>
+          <section id="architecture" class="section architecture-section chronicle-architecture">
             <div class="wrap">
               <div class="anime-architecture-intro">
                 <div class="architecture-head reveal">
@@ -373,31 +391,96 @@
                 </div>
                 <div class="anime-routing reveal">${network}</div>
               </div>
-              <div class="architecture-flow reveal">
-                ${[
-                  ['01','zap',t('AI assistant','Trợ lý AI'),t('Turns natural requests into typed MCP tool calls.','Chuyển yêu cầu tự nhiên thành lời gọi công cụ MCP.')],
-                  ['02','shield','Sune MCP',t('Checks scope, policy tier, and approval status.','Kiểm tra phạm vi, cấp độ quyền và trạng thái duyệt.')],
-                  ['03','settings',t('Host connector','Host connector'),t('Bridges your local RCON, VPS, or panel safely.','Kết nối RCON nội bộ, VPS hoặc panel an toàn.')],
-                  ['04','server','Minecraft Server',t('Runs the command and returns live world state.','Thực thi lệnh và trả về trạng thái thế giới.')]
-                ].map(([no,ic,title,copy],x)=>`<div class="architecture-step"><div class="step-no">${no}</div>${i(ic,26)}<h3>${title}</h3><p>${copy}</p>${x<3?`<span class="arrow-between">${i('arrow',16)}</span>`:''}</div>`).join('')}
-              </div>
-              <div class="permissions-layout" style="margin-top:56px">
-                <div class="permissions-copy reveal">
-                  <h3>${t('Every action fits a clear tier.','Mọi thao tác thuộc một cấp quyền rõ ràng.')}</h3>
-                  <p>${t('Choose which tools run automatically, which pause for your Hanko approval stamp, and which stay permanently blocked.', 'Chọn công cụ nào chạy tự động, công cụ nào chờ dấu duyệt của bạn và công cụ nào luôn bị chặn.')}</p>
-                  <a class="text-link" href="#/dashboard/permissions?demo=1">${t('Review tool permissions','Xem bảng quyền công cụ')}</a>
+              <div class="redstone-conduit" data-redstone-conduit>
+                <div class="redstone-conduit-head">
+                  <span class="redstone-conduit-label">REDSTONE SIGNAL TRACE // 信号経路</span>
+                  <span class="redstone-power-readout" data-redstone-readout>SIGNAL: 15 / 15</span>
                 </div>
-                <div class="reveal">
+                <div class="redstone-rail" aria-hidden="true">
+                  <div class="redstone-wire-base"></div>
+                  <div class="redstone-wire-fill" data-redstone-wire></div>
+                  <div class="redstone-pips">
+                    <span class="redstone-pip is-powered" data-redstone-pip="0"></span>
+                    <span class="redstone-pip is-powered" data-redstone-pip="1"></span>
+                    <span class="redstone-pip is-powered" data-redstone-pip="2"></span>
+                    <span class="redstone-pip is-powered" data-redstone-pip="3"></span>
+                  </div>
+                </div>
+                <div class="redstone-grid">
                   ${[
-                    [t('Read-only','Chỉ đọc'),t('Server status, players online, console logs','Trạng thái máy chủ, người chơi trực tuyến, nhật ký'),t('Allowed','Cho phép'),'allowed','check',false],
-                    [t('Standard','Thông thường'),t('Broadcast messages and world saves','Gửi thông báo và lưu thế giới'),t('Optional approval','Tùy chọn duyệt'),'approval','shield',true],
-                    [t('Administrative','Quản trị'),t('Custom commands, time/weather, kick, restart','Lệnh quản trị, thời tiết/thời gian, kick, khởi động lại'),t('Approval required','Cần phê duyệt'),'approval','shield',true],
-                    [t('Sensitive','Nhạy cảm'),t('Delete world or server files','Xóa thế giới hoặc tệp máy chủ'),t('Blocked','Chặn'),'blocked','lock',false]
-                  ].map(([h,p,s,c,ic,isHanko])=>`<div class="policy-row"><div><strong>${h}</strong><p>${p}</p></div>${isHanko ? `<span class="hanko-seal"><span class="hanko-kanji">承認</span><span>${s}</span></span>` : `<span class="policy-label ${c}">${i(ic,14)}${s}</span>`}</div>`).join('')}
+                    ['01','zap',t('AI assistant','Trợ lý AI'),'tools/call JSON-RPC',t('Turns natural requests into typed MCP tool calls instead of raw console guessing.','Chuyển yêu cầu tự nhiên thành lời gọi công cụ MCP có kiểu dữ liệu rõ ràng.'),false],
+                    ['02','shield','Sune MCP Gate','SHA-256 · 承認 HANKO',t('Verifies Discord scope, policy tier, and your Hanko seal before any command leaves the gate.','Xác thực phạm vi Discord, cấp độ quyền và dấu duyệt trước khi bất kỳ lệnh nào được đi qua.'),true],
+                    ['03','settings',t('Host connector','Host connector'),'wss:// -> 127.0.0.1:25575',t('Bridges your local RCON, VPS, or host panel via outbound connection with zero public RCON ports.','Cầu nối RCON chủ động cho máy cá nhân, VPS hoặc panel mà không cần mở cổng công khai.'),false],
+                    ['04','server','Minecraft Server','19.9 TPS · AUDIT LOG',t('Executes the approved action and streams structured world state back to your workspace.','Thực thi lệnh đã duyệt và trả trạng thái thế giới rõ ràng về lại không gian làm việc.'),false]
+                  ].map(([no,ic,title,payload,copy,featured],x)=>`<article class="redstone-node is-powered${featured?' is-gatekeeper':''}" data-redstone-node="${x}">
+                    <div class="redstone-node-top">
+                      <span class="redstone-node-index">${no}</span>
+                      <span class="redstone-node-icon">${i(ic,20)}</span>
+                    </div>
+                    <h3>${title}</h3>
+                    <code class="redstone-node-payload">${payload}</code>
+                    <p>${copy}</p>
+                  </article>`).join('')}
+                </div>
+              </div>
+              <div class="shrine-policy-board">
+                <div class="shrine-policy-pillar reveal">
+                  <div class="shrine-tategaki" aria-hidden="true"><div class="shrine-tategaki-kanji"><span>権</span><span>限</span><span>管</span><span>理</span></div><small>BOUNDARY TIERS</small></div>
+                  <div class="shrine-policy-copy">
+                    <span class="shrine-policy-eyebrow">POLICY TIERS // 境界設計</span>
+                    <h3>${t('Every action fits a clear seal tier.','Mọi thao tác thuộc một tầng niêm phong rõ ràng.')}</h3>
+                    <p>${t('Choose which tools run automatically, which pause for your Hanko approval stamp, and which stay permanently sealed from AI.', 'Chọn công cụ nào chạy tự động, công cụ nào chờ dấu duyệt của bạn và công cụ nào luôn bị khóa vĩnh viễn khỏi AI.')}</p>
+                    <a class="text-link" href="#/dashboard/permissions?demo=1">${t('Review tool permissions','Xem bảng quyền công cụ')}</a>
+                  </div>
+                </div>
+                <div class="shrine-tiers">
+                  <article class="shrine-tier shrine-tier-allow reveal">
+                    <div class="shrine-tier-head">
+                      <span class="shrine-tier-code">TIER 01 · 常時許可</span>
+                      <span class="policy-label allowed">${i('check',14)}${t('Allowed','Cho phép')}</span>
+                    </div>
+                    <h4>${t('Read-Only Observation','Quan sát chỉ đọc')}</h4>
+                    <p>${t('Server status, TPS snapshots, online players, and console logs run freely so AI always inspects before acting.','Trạng thái máy chủ, TPS, người chơi trực tuyến và nhật ký chạy tự do để AI luôn kiểm tra trước khi hành động.')}</p>
+                  </article>
+                  <article class="shrine-tier shrine-tier-hanko reveal">
+                    <div class="shrine-tier-head">
+                      <span class="shrine-tier-code">TIER 02 · 承認制</span>
+                      <span class="hanko-seal"><span class="hanko-kanji">承認</span><span>${t('HANKO GATE','CỔNG DUYỆT')}</span></span>
+                    </div>
+                    <h4>${t('Command & World Control','Điều khiển lệnh & thế giới')}</h4>
+                    <div class="shrine-tier-lanes">
+                      <div class="shrine-lane">
+                        <div><strong>${t('Standard','Thông thường')}</strong><span>${t('Broadcast messages and world saves','Gửi thông báo và lưu thế giới')}</span></div>
+                        <span class="shrine-lane-chip">${t('Optional approval','Tùy chọn duyệt')}</span>
+                      </div>
+                      <div class="shrine-lane">
+                        <div><strong>${t('Administrative','Quản trị')}</strong><span>${t('Custom commands, time/weather, kick, restart','Lệnh quản trị, thời tiết/thời gian, kick, khởi động lại')}</span></div>
+                        <span class="shrine-lane-chip is-strict">${t('Approval required · Auto-Approve option','Cần phê duyệt · Có Tự động Duyệt')}</span>
+                      </div>
+                    </div>
+                  </article>
+                  <article class="shrine-tier shrine-tier-sealed reveal">
+                    <div class="shrine-tier-head">
+                      <span class="shrine-tier-code">TIER 03 · 封印</span>
+                      <span class="policy-label blocked">${i('lock',14)}${t('Permanently Blocked','Chặn vĩnh viễn')}</span>
+                    </div>
+                    <h4>${t('Destructive World & File Actions','Thao tác xóa thế giới & tệp hệ thống')}</h4>
+                    <p>${t('Deleting world folders, wiping backups, or mutating host binaries stays sealed outside every MCP scope.','Xóa thư mục thế giới, xóa bản sao lưu hoặc sửa tệp máy chủ luôn bị khóa ngoài mọi phạm vi MCP.')}</p>
+                  </article>
                 </div>
               </div>
             </div>
           </section>
+          <div id="voxel-divider" class="voxel-divider" data-voxel-divider aria-hidden="true">
+            <div class="wrap voxel-divider-meta">
+              <span class="voxel-biome-tag">BIOME: CONNECT GATE // Y:64</span>
+            </div>
+            <svg class="voxel-horizon-svg" viewBox="0 0 1440 88" preserveAspectRatio="none">
+              <path class="voxel-layer-back" data-voxel-back d="M0 88V52H120V36H260V48H420V24H580V40H740V16H920V34H1080V22H1240V44H1360V30H1440V88Z"/>
+              <path class="voxel-layer-front" d="M0 88V68H96V56H216V68H348V46H492V58H624V38H792V54H948V42H1104V60H1260V48H1368V64H1440V88Z"/>
+              <path class="voxel-layer-crest" d="M0 68H96V56H216V68H348V46H492V58H624V38H792V54H948V42H1104V60H1260V48H1368V64H1440" fill="none"/>
+            </svg>
+          </div>
           ${setup}
           <section class="closing">
             <div class="wrap closing-layout">

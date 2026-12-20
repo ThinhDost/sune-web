@@ -318,6 +318,127 @@
         paintProgress(initialP);
       }
 
+      // ---------- 3. Phase 2: Shoji Curtain Split, Redstone Conduit & Voxel Horizon ----------
+      const shoji = root.querySelector('[data-shoji-divider]');
+      const shojiLeft = shoji?.querySelector('[data-shoji-left]');
+      const shojiRight = shoji?.querySelector('[data-shoji-right]');
+      const shojiCore = shoji?.querySelector('[data-shoji-core]');
+      const redstone = root.querySelector('[data-redstone-conduit]');
+      const redstoneWire = redstone?.querySelector('[data-redstone-wire]');
+      const redstoneReadout = redstone?.querySelector('[data-redstone-readout]');
+      const redstonePips = redstone ? [...redstone.querySelectorAll('[data-redstone-pip]')] : [];
+      const redstoneNodes = redstone ? [...redstone.querySelectorAll('[data-redstone-node]')] : [];
+      const voxel = root.querySelector('[data-voxel-divider]');
+      const voxelBack = voxel?.querySelector('[data-voxel-back]');
+      const REDSTONE_STOPS = [0.06, 0.34, 0.62, 0.88];
+      let phase2Context = null;
+      let phase2Config = '';
+
+      function paintRedstone(power) {
+        if (!redstone) return;
+        const p = clamp01(power);
+        if (redstoneWire) redstoneWire.style.transform = `scaleX(${Math.max(0.02, p)})`;
+        if (redstoneReadout) redstoneReadout.textContent = `SIGNAL: ${Math.round(p * 15)} / 15`;
+        REDSTONE_STOPS.forEach((threshold, idx) => {
+          const lit = p >= threshold;
+          redstonePips[idx]?.classList.toggle('is-powered', lit);
+          redstoneNodes[idx]?.classList.toggle('is-powered', lit);
+        });
+      }
+
+      function buildPhase2() {
+        if (disposed) return;
+        const desktop = !compact.matches;
+        const motionAllowed = !!(window.gsap && window.ScrollTrigger && !reduced.matches && !state.livingMotion?.paused && desktop);
+        const nextConfig = String(motionAllowed);
+        if (phase2Config === nextConfig) return;
+        phase2Config = nextConfig;
+
+        phase2Context?.revert();
+        phase2Context = null;
+
+        if (!motionAllowed) {
+          shoji?.classList.remove('shoji-scrub-ready');
+          paintRedstone(1);
+          return;
+        }
+
+        shoji?.classList.add('shoji-scrub-ready');
+        const signal = { power: 0 };
+        paintRedstone(0);
+
+        phase2Context = gsap.context(() => {
+          if (shoji && shojiLeft && shojiRight) {
+            const shojiTl = gsap.timeline({
+              defaults: { ease: 'none' },
+              scrollTrigger: {
+                id: 'sune-shoji-split',
+                trigger: shoji,
+                start: 'top 86%',
+                end: 'center 34%',
+                scrub: 0.25,
+                onLeave: (self) => { self.getTween()?.progress(1); self.animation?.progress(1); },
+                onLeaveBack: (self) => { self.getTween()?.progress(1); self.animation?.progress(0); }
+              }
+            });
+            shojiTl.fromTo(shojiLeft, { xPercent: 0 }, { xPercent: -84, duration: 1 }, 0)
+              .fromTo(shojiRight, { xPercent: 0 }, { xPercent: 84, duration: 1 }, 0);
+            if (shojiCore) {
+              shojiTl.fromTo(shojiCore, { y: 18, opacity: 0.25, scale: 0.96 }, { y: 0, opacity: 1, scale: 1, duration: 0.85 }, 0.15);
+            }
+          }
+
+          if (redstone) {
+            gsap.fromTo(signal,
+              { power: 0 },
+              {
+                power: 1,
+                duration: 1,
+                ease: 'none',
+                onUpdate: () => paintRedstone(signal.power),
+                scrollTrigger: {
+                  id: 'sune-redstone-trace',
+                  trigger: redstone,
+                  start: 'top 82%',
+                  end: 'center 38%',
+                  scrub: 0.2,
+                  onRefresh: (self) => paintRedstone(self.progress),
+                  onLeave: (self) => { self.getTween()?.progress(1); self.animation?.progress(1); paintRedstone(1); },
+                  onLeaveBack: (self) => { self.getTween()?.progress(1); self.animation?.progress(0); paintRedstone(0); }
+                }
+              }
+            );
+          }
+
+          if (voxel && voxelBack) {
+            gsap.fromTo(voxelBack,
+              { y: 16 },
+              {
+                y: -4,
+                duration: 1,
+                ease: 'none',
+                scrollTrigger: {
+                  id: 'sune-voxel-horizon',
+                  trigger: voxel,
+                  start: 'top bottom',
+                  end: 'bottom top',
+                  scrub: 0.25
+                }
+              }
+            );
+          }
+        }, root);
+
+        window.ScrollTrigger.refresh();
+        const rsTrigger = window.ScrollTrigger.getById('sune-redstone-trace');
+        if (rsTrigger) paintRedstone(rsTrigger.progress);
+      }
+
+      function rebuildAll() {
+        build();
+        buildPhase2();
+      }
+
       function setApproved(approved) {
         if (!hasConsole || disposed) return;
         manualOverride = approved ? 'approved' : null;
@@ -341,12 +462,12 @@
         detectWaypoint();
       };
 
-      window.addEventListener('sune:motionchange', build);
+      window.addEventListener('sune:motionchange', rebuildAll);
       window.addEventListener('sune:portalvisibility', onPortalVisibility);
-      window.addEventListener('resize', build);
-      reduced.addEventListener('change', build);
-      compact.addEventListener('change', build);
-      build();
+      window.addEventListener('resize', rebuildAll);
+      reduced.addEventListener('change', rebuildAll);
+      compact.addEventListener('change', rebuildAll);
+      rebuildAll();
 
       return {
         setApproved,
@@ -356,14 +477,15 @@
           cancelAnimationFrame(waypointRaf);
           manualTween?.kill();
           context?.revert();
+          phase2Context?.revert();
           rail?.removeEventListener('click', onRailClick);
           window.removeEventListener('scroll', onScrollWaypoint);
           window.removeEventListener('resize', onScrollWaypoint);
-          window.removeEventListener('sune:motionchange', build);
+          window.removeEventListener('sune:motionchange', rebuildAll);
           window.removeEventListener('sune:portalvisibility', onPortalVisibility);
-          window.removeEventListener('resize', build);
-          reduced.removeEventListener('change', build);
-          compact.removeEventListener('change', build);
+          window.removeEventListener('resize', rebuildAll);
+          reduced.removeEventListener('change', rebuildAll);
+          compact.removeEventListener('change', rebuildAll);
         }
       };
     }
