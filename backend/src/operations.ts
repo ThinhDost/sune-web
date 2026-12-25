@@ -27,8 +27,9 @@ async function event(client:pg.PoolClient,row:Row,kind:string,actor:string,name:
 async function operation(client:pg.PoolClient,workspaceId:string,id:string) {
   const row=(await client.query('SELECT * FROM operations WHERE workspace_id=$1 AND id=$2 FOR UPDATE',[workspaceId,id])).rows[0];if(!row)throw notFound();return row;
 }
-export async function reconcile(client:pg.PoolClient,row:Row) {
-  const now=(await client.query('SELECT clock_timestamp() AS now')).rows[0].now as Date;
+export async function reconcile(client:pg.PoolClient,row:Row,clock?:Date) {
+  if(!['pending','approved','executing'].includes(row.state))return row;
+  const now=clock ?? (await client.query('SELECT clock_timestamp() AS now')).rows[0].now as Date;
   let state:string|undefined,code:string|undefined;
   if(['pending','approved'].includes(row.state) && row.expires_at<=now){state='expired';code='APPROVAL_EXPIRED';}
   if(row.state==='executing') {
@@ -107,12 +108,29 @@ export async function getOperation(pool:pg.Pool,config:Config,workspaceId:string
     row=await reconcile(client,row);return operationDTO(row);
   });
 }
+export async function listOperationsForServer(pool:pg.Pool,workspaceId:string,serverId:string) {
+  const rows=(await pool.query(
+    `SELECT o.*, d.deadline AS _outbox_deadline, clock_timestamp() AS _now
+     FROM operations o
+     LEFT JOIN operation_outbox d ON (d.workspace_id,d.operation_id)=(o.workspace_id,o.id)
+     WHERE o.workspace_id=$1 AND o.server_id=$2
+     ORDER BY o.created_at DESC,o.id DESC LIMIT 50`,
+    [workspaceId,serverId]
+  )).rows;
+  const needsReconcile=rows.some(row=>
+    (['pending','approved'].includes(row.state) && row.expires_at<=row._now) ||
+    (row.state==='executing' && row._outbox_deadline && row._outbox_deadline<=row._now)
+  );
+  if(!needsReconcile)return {items:rows.map(operationDTO)};
+  return transaction(pool,async client=>{
+    const locked=(await client.query('SELECT * FROM operations WHERE workspace_id=$1 AND server_id=$2 ORDER BY created_at DESC,id DESC LIMIT 50 FOR UPDATE',[workspaceId,serverId])).rows;
+    const now=(await client.query('SELECT clock_timestamp() AS now')).rows[0].now as Date;
+    const items=[];for(const row of locked)items.push(operationDTO(await reconcile(client,row,now)));return {items};
+  });
+}
 export async function listOperations(pool:pg.Pool,config:Config,workspaceId:string,serverId:string,userId:string) {
   await adminAccess(pool,workspaceId,userId);await serverAccess(pool,config,workspaceId,serverId,userId);
-  return transaction(pool,async client=>{
-    const rows=(await client.query('SELECT * FROM operations WHERE workspace_id=$1 AND server_id=$2 ORDER BY created_at DESC,id DESC LIMIT 50 FOR UPDATE',[workspaceId,serverId])).rows;
-    const items=[];for(const row of rows)items.push(operationDTO(await reconcile(client,row)));return {items};
-  });
+  return listOperationsForServer(pool,workspaceId,serverId);
 }
 export async function decideOperation(pool:pg.Pool,config:Config,ctx:Context,serverId:string,id:string,decision:'approve'|'reject',payloadHash:string,revision:number) {
   const body={decision,payloadHash,revision};return transaction(pool,async client=>{
@@ -159,8 +177,10 @@ async function cancel(client:pg.PoolClient,row:Row,code:string) {
 export async function pollOperation(pool:pg.Pool,id:string,credential:string,deploymentId:string) {
   return machine(pool,id,credential,deploymentId,async(client,connector)=>{
     const rows=(await client.query("SELECT o.* FROM operations o JOIN operation_outbox d ON (d.workspace_id,d.operation_id)=(o.workspace_id,o.id) WHERE d.workspace_id=$1 AND d.connector_id=$2 AND d.state IN ('queued','executing') ORDER BY o.created_at,o.id LIMIT 32 FOR UPDATE OF o",[connector.workspace_id,id])).rows;
+    if(!rows.length)return null;
+    const now=(await client.query('SELECT clock_timestamp() AS now')).rows[0].now as Date;
     for(let row of rows) {
-      row=await reconcile(client,row);if(row.state!=='approved')continue;
+      row=await reconcile(client,row,now);if(row.state!=='approved')continue;
       if(!await authority(client,row,true)){await cancel(client,row,'AUTHORIZATION_CHANGED');continue;}
       return jobDTO(row);
     }

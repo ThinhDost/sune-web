@@ -310,3 +310,23 @@ test('Logout revokes the stored session and clears its cookie',async()=>{
   const response=await app.inject({method:'POST',url:'/api/v1/session/logout',headers:headers(cookie,{origin:config.origin,'x-csrf-token':csrf}),payload:{}});
   assert.equal(response.statusCode,204); assert.match(String(response.headers['set-cookie']),/Max-Age=0/); assert.equal((await get('/api/v1/session',cookie)).statusCode,401);
 });
+test('Workspace bundle returns full dashboard state in one request while preserving RBAC, policy blocks and tenant isolation',async()=>{
+  const ownerRes=await get(root+'/bundle'); assert.equal(ownerRes.statusCode,200,ownerRes.body);
+  const ownerData=ownerRes.json().data;
+  assert.equal(ownerData.workspaceId,ids.workspaceA); assert.equal(ownerData.role,'owner');
+  assert.equal(ownerData.servers.length,2); assert.equal(ownerData.connections.length,2); assert.equal(ownerData.instances.length,1);
+  assert.equal(ownerData.selectedServerId,ids.serverA); assert.equal(ownerData.detail.serverId,ids.serverA);
+  assert.equal(ownerData.detail.snapshot.serverState,'online'); assert.equal(ownerData.detail.players.items.length,1);
+  assert.ok(Array.isArray(ownerData.detail.operations.items));
+  const emptyRes=await get(root+'/bundle?serverId='+ids.serverEmpty); assert.equal(emptyRes.statusCode,200,emptyRes.body);
+  assert.equal(emptyRes.json().data.selectedServerId,ids.serverEmpty); assert.equal(emptyRes.json().data.detail.snapshot.freshness.state,'unavailable');
+  const viewerRes=await get(root+'/bundle',viewer); assert.equal(viewerRes.statusCode,200,viewerRes.body);
+  const viewerData=viewerRes.json().data;
+  assert.equal(viewerData.role,'viewer'); assert.deepEqual(viewerData.connections,[]); assert.deepEqual(viewerData.grants,[]); assert.equal(viewerData.detail.operations,undefined);
+  assert.equal((await get(root+'/bundle',ownerB)).statusCode,404);
+  await pool.query("UPDATE policies SET rules=jsonb_set(rules,'{status}','\"block\"') WHERE server_id=$1",[ids.serverA]);
+  try {
+    const blocked=await get(root+'/bundle'); assert.equal(blocked.statusCode,200,blocked.body);
+    assert.equal(blocked.json().data.detail.snapshotError,'POLICY_BLOCKED'); assert.equal(blocked.json().data.detail.snapshot,undefined);
+  } finally { await pool.query("UPDATE policies SET rules=jsonb_set(rules,'{status}','\"allow\"') WHERE server_id=$1",[ids.serverA]); }
+});

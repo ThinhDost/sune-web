@@ -44,23 +44,55 @@ export async function acquireCapacity(pool: pg.Pool, input: CapacityInput): Prom
   try {
     await transaction(pool, async client => {
       await client.query("SET LOCAL lock_timeout = '2s'");
+      const keys = scopes.map(scope => scope.key);
+      const lockSql = `SELECT scope_key,workspace_id,instance_id FROM capacity_counters
+        WHERE kind=$1 AND scope_key=ANY($2::text[])
+        ORDER BY CASE scope_key WHEN 'global' THEN 0 ELSE CASE WHEN instance_id IS NULL THEN 1 ELSE 2 END END
+        FOR UPDATE`;
       // Stable global -> workspace -> instance ordering prevents lock inversions.
+      // Fast-path locks existing rows in one round trip; only missing scopes insert.
+      let locked = (await client.query<{ scope_key: string; workspace_id: string | null; instance_id: string | null }>(lockSql, [input.kind, keys])).rows;
+      if (locked.length < scopes.length) {
+        const present = new Set(locked.map(row => row.scope_key));
+        const missing = scopes.filter(scope => !present.has(scope.key));
+        await client.query(
+          `INSERT INTO capacity_counters(kind,scope_key,workspace_id,instance_id)
+           SELECT $1,k,w,i FROM unnest($2::text[],$3::uuid[],$4::uuid[]) AS t(k,w,i) ON CONFLICT DO NOTHING`,
+          [input.kind, missing.map(s => s.key), missing.map(s => s.workspaceId), missing.map(s => s.instanceId)]
+        );
+        locked = (await client.query<{ scope_key: string; workspace_id: string | null; instance_id: string | null }>(lockSql, [input.kind, keys])).rows;
+      }
+      if (locked.length !== scopes.length) throw new Error('Capacity scope mismatch');
       for (const scope of scopes) {
-        await client.query(`INSERT INTO capacity_counters(kind,scope_key,workspace_id,instance_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
-          [input.kind, scope.key, scope.workspaceId, scope.instanceId]);
-        const locked = await client.query('SELECT workspace_id,instance_id FROM capacity_counters WHERE kind=$1 AND scope_key=$2 FOR UPDATE', [input.kind, scope.key]);
-        if (locked.rows[0]?.workspace_id !== scope.workspaceId || locked.rows[0]?.instance_id !== scope.instanceId) throw new Error('Capacity scope mismatch');
+        const row = locked.find(item => item.scope_key === scope.key);
+        if (!row || row.workspace_id !== scope.workspaceId || row.instance_id !== scope.instanceId) throw new Error('Capacity scope mismatch');
       }
       // clock_timestamp() after every lock: transaction now() freezes before waits.
-      const clock = (await client.query<{ now: Date }>('SELECT clock_timestamp() AS now')).rows[0]!.now;
-      const keys = scopes.map(scope => scope.key);
-      await client.query('DELETE FROM capacity_leases WHERE kind=$1 AND scope_key=ANY($2::text[]) AND expires_at<=$3', [input.kind, keys, clock]);
-      await client.query(`UPDATE capacity_counters SET used=0,window_start=$3 WHERE kind=$1 AND scope_key=ANY($2::text[])
-        AND window_start <= $3::timestamptz - interval '60 seconds'`, [input.kind, keys, clock]);
-      const counters = (await client.query<{ scope_key: string; used: number; window_start: Date; active: number; first_expiry: Date | null }>(
-        `SELECT c.scope_key,c.used,c.window_start,count(l.id)::int AS active,min(l.expires_at) AS first_expiry
-         FROM capacity_counters c LEFT JOIN capacity_leases l ON l.kind=c.kind AND l.scope_key=c.scope_key
-         WHERE c.kind=$1 AND c.scope_key=ANY($2::text[]) GROUP BY c.kind,c.scope_key`, [input.kind, keys])).rows;
+      // Reclaim expired leases, reset expired windows and read counts in one round trip.
+      const counters = (await client.query<{ scope_key: string; used: number; window_start: Date; active: number; first_expiry: Date | null; now: Date }>(
+        `WITH clk AS (SELECT clock_timestamp() AS now),
+         del AS (
+           DELETE FROM capacity_leases
+           WHERE kind=$1 AND scope_key=ANY($2::text[]) AND expires_at <= (SELECT now FROM clk)
+           RETURNING id
+         ),
+         rst AS (
+           UPDATE capacity_counters SET used=0, window_start=(SELECT now FROM clk)
+           WHERE kind=$1 AND scope_key=ANY($2::text[]) AND window_start <= (SELECT now FROM clk) - interval '60 seconds'
+           RETURNING scope_key, used, window_start
+         )
+         SELECT c.scope_key,
+                COALESCE(r.used, c.used) AS used,
+                COALESCE(r.window_start, c.window_start) AS window_start,
+                count(l.id) FILTER (WHERE l.expires_at > (SELECT now FROM clk))::int AS active,
+                min(l.expires_at) FILTER (WHERE l.expires_at > (SELECT now FROM clk)) AS first_expiry,
+                (SELECT now FROM clk) AS now
+         FROM capacity_counters c
+         LEFT JOIN rst r ON r.scope_key = c.scope_key
+         LEFT JOIN capacity_leases l ON l.kind = c.kind AND l.scope_key = c.scope_key
+         WHERE c.kind=$1 AND c.scope_key=ANY($2::text[])
+         GROUP BY c.kind, c.scope_key, r.used, r.window_start`, [input.kind, keys])).rows;
+      const clock = counters[0]!.now;
       const denials: { reason: 'rate' | 'concurrency'; scope: CapacityScope; retryAfter: number }[] = [];
       for (const scope of scopes) {
         const counter = counters.find(counter => counter.scope_key === scope.key)!;
@@ -73,9 +105,14 @@ export async function acquireCapacity(pool: pg.Pool, input: CapacityInput): Prom
         const denial = denials.sort((a, b) => b.retryAfter - a.retryAfter)[0]!;
         throw new CapacityError(denial.reason, denial.scope, denial.retryAfter);
       }
-      await client.query('UPDATE capacity_counters SET used=used+1 WHERE kind=$1 AND scope_key=ANY($2::text[])', [input.kind, keys]);
-      await client.query(`INSERT INTO capacity_leases(id,kind,scope_key,expires_at)
-        SELECT $1::uuid,$2,key,$4::timestamptz + interval '120 seconds' FROM unnest($3::text[]) AS key`, [id, input.kind, keys, clock]);
+      await client.query(
+        `WITH bump AS (
+           UPDATE capacity_counters SET used=used+1 WHERE kind=$1 AND scope_key=ANY($2::text[])
+         )
+         INSERT INTO capacity_leases(id,kind,scope_key,expires_at)
+         SELECT $3::uuid,$1,key,$4::timestamptz + interval '120 seconds' FROM unnest($2::text[]) AS key`,
+        [input.kind, keys, id, clock]
+      );
     });
   } catch (error) {
     if (error instanceof CapacityError) throw error;

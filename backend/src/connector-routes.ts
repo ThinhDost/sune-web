@@ -35,6 +35,8 @@ export function registerConnectorMachine(app:FastifyInstance,pool:pg.Pool,config
   });
   app.post('/api/v1/connectors/:connectorId/reports',{schema:{security:[{connector:[]}],params:object({connectorId:uuid}),body:object(schema,Object.keys(schema).filter(key=>key!=='writeTools')),response:{204:{type:'null'},...failures}}},async(request,reply)=>{
     const credential=bearer(request.headers.authorization);
-    await ingestReport(pool,(request.params as {connectorId:string}).connectorId,credential,request.body as ConnectorReport);return reply.code(204).send();
+    const result=await ingestReport(pool,(request.params as {connectorId:string}).connectorId,credential,request.body as ConnectorReport);
+    reply.header('x-sune-has-jobs',result.hasPendingJobs?'1':'0');
+    return reply.code(204).send();
   });
 }

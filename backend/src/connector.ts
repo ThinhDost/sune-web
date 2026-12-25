@@ -56,7 +56,7 @@ function validBinding(row:pg.QueryResultRow|undefined) {
 function identityDTO(row:pg.QueryResultRow) {
   return {connectorId:row.id,connectionId:row.connection_id,deploymentId:row.deployment_id,bindingVersion:row.binding_version,generation:row.credential_generation,expiresAt:row.expires_at.toISOString(),pollSeconds:10};
 }
-const connectorJoin=`SELECT k.*,c.binding_version AS current_binding,c.state AS connection_state FROM connectors k
+const connectorJoin=`SELECT k.*,c.binding_version AS current_binding,c.state AS connection_state,c.capabilities AS connection_capabilities FROM connectors k
   JOIN connections c ON (c.workspace_id,c.id)=(k.workspace_id,k.connection_id)`;
 export async function connectorCapacityScope(pool:pg.Pool,id:string,credential:string) {
   const row=(await pool.query(connectorJoin.replace('SELECT k.*,','SELECT clock_timestamp() AS validated_at,k.*,')+' WHERE k.id=$1 AND k.credential_hash=$2',[id,hash(credential)])).rows[0];
@@ -98,30 +98,67 @@ export async function rotateCredential(pool:pg.Pool,id:string,credential:string,
     return identityDTO(updated);
   });
 }
-export async function ingestReport(pool:pg.Pool,id:string,credential:string,report:ConnectorReport) {
+export async function ingestReport(pool:pg.Pool,id:string,credential:string,report:ConnectorReport):Promise<{hasPendingJobs:boolean}> {
   if(BigInt(report.sequence)>9223372036854775807n)throw new ApiError(400,'INVALID_SEQUENCE','Sequence exceeds the wire limit');
   if(report.connectionState==='connected' && (!report.sample || !report.observedAt))throw new ApiError(400,'SAMPLE_REQUIRED','A successful read requires a timestamp and sample');
   if(report.connectionState==='unreachable' && (report.sample!==null || report.observedAt!==null))throw new ApiError(400,'INVALID_SAMPLE','An unsuccessful read must not contain a sample');
   if(report.sample && (!report.observedAt || report.sample.playersOnline>report.sample.maxPlayers || (report.sample.players && (report.sample.players.length!==report.sample.playersOnline || new Set(report.sample.players).size!==report.sample.players.length))))throw new ApiError(400,'INVALID_SAMPLE','The observation is inconsistent');
   const observed=report.observedAt?Date.parse(report.observedAt):null;
   if(observed!==null && (!Number.isFinite(observed) || observed>Date.now()+5000 || (report.connectionState==='connected' && observed<Date.now()-30000)))throw new ApiError(400,'INVALID_OBSERVATION_TIME','Report a recent successful observation');
-  await transaction(pool,async client=>{
+  return transaction(pool,async client=>{
     const row=await lockedConnector(client,id,credential);
     if(row.deployment_id!==report.deploymentId)throw unauthorized();
     // No workspace lock here: reports serialize only this connector/connection.
     if(BigInt(report.sequence)<=BigInt(row.sequence))throw new ApiError(409,'REPORT_REPLAY','Use a new increasing report sequence');
-    const previous=(await client.query('SELECT last_observed_at FROM connector_reports WHERE workspace_id=$1 AND connector_id=$2',[row.workspace_id,id])).rows[0];
-    if(report.connectionState==='connected' && previous?.last_observed_at && observed! < previous.last_observed_at.getTime())throw new ApiError(409,'OBSERVATION_REGRESSION','Observation time must not move backwards');
-    await client.query('UPDATE connectors SET sequence=$3 WHERE workspace_id=$1 AND id=$2',[row.workspace_id,id,report.sequence]);
-    if(report.connectionState==='connected')await client.query('UPDATE connections SET capabilities=$3 WHERE workspace_id=$1 AND id=$2',[row.workspace_id,row.connection_id,JSON.stringify(['get_server_status',...(report.sample!.players===null?[]:['get_online_players']),...(report.writeTools ?? [])])]);
-    await client.query('INSERT INTO connector_reports(workspace_id,connector_id,body,last_observed_at) VALUES($1,$2,$3,$4) ON CONFLICT(workspace_id,connector_id) DO UPDATE SET body=excluded.body,received_at=now(),last_observed_at=COALESCE(excluded.last_observed_at,connector_reports.last_observed_at)',[row.workspace_id,id,JSON.stringify(report),report.observedAt]);
-    const server=(await client.query('SELECT id FROM servers WHERE workspace_id=$1 AND connection_id=$2 AND external_server_id=$3',[row.workspace_id,row.connection_id,'connector:'+row.deployment_id])).rows[0];
-    if(server && report.connectionState==='connected') {
+    const state=(await client.query<{last_observed_at:Date|null;server_id:string|null;has_jobs:boolean}>(
+      `SELECT
+         (SELECT last_observed_at FROM connector_reports WHERE workspace_id=$1 AND connector_id=$2) AS last_observed_at,
+         (SELECT id FROM servers WHERE workspace_id=$1 AND connection_id=$3 AND external_server_id=$4) AS server_id,
+         CASE WHEN $5::boolean THEN EXISTS(
+           SELECT 1 FROM operation_outbox WHERE workspace_id=$1 AND connector_id=$2 AND state IN ('queued','executing')
+         ) ELSE false END AS has_jobs`,
+      [row.workspace_id,id,row.connection_id,'connector:'+row.deployment_id,Boolean(report.writeTools?.length)]
+    )).rows[0]!;
+    if(report.connectionState==='connected' && state.last_observed_at && observed! < state.last_observed_at.getTime())throw new ApiError(409,'OBSERVATION_REGRESSION','Observation time must not move backwards');
+    if(report.connectionState==='connected') {
+      const nextCaps=['get_server_status',...(report.sample!.players===null?[]:['get_online_players']),...(report.writeTools ?? [])];
+      if(JSON.stringify(row.connection_capabilities)!==JSON.stringify(nextCaps)) {
+        await client.query('UPDATE connections SET capabilities=$3 WHERE workspace_id=$1 AND id=$2',[row.workspace_id,row.connection_id,JSON.stringify(nextCaps)]);
+      }
+    }
+    if(state.server_id && report.connectionState==='connected') {
       const sample=report.sample!,payload={adapterVersion:'sune-rcon/1',serverState:'online',metrics:{playersOnline:sample.playersOnline,maxPlayers:sample.maxPlayers}};
       const players=sample.players?.map(name=>({uuid:null,name,gameRole:null,sessionStartedAt:null,pingMs:null})) ?? [];
-      await client.query(`INSERT INTO observations(workspace_id,server_id,payload,players,observed_at,source_kind,connection_state,binding_version) VALUES($1,$2,$3,$4,$5,'adapter','connected',$6)
-        ON CONFLICT(workspace_id,server_id) DO UPDATE SET payload=excluded.payload,players=excluded.players,observed_at=excluded.observed_at,received_at=now(),source_kind='adapter',connection_state='connected',binding_version=excluded.binding_version`,[row.workspace_id,server.id,payload,JSON.stringify(players),report.observedAt,row.binding_version]);
-    } else if(server)await client.query("UPDATE observations SET connection_state='unreachable' WHERE workspace_id=$1 AND server_id=$2 AND binding_version=$3",[row.workspace_id,server.id,row.binding_version]);
+      await client.query(
+        `WITH seq AS (UPDATE connectors SET sequence=$3 WHERE workspace_id=$1 AND id=$2),
+         rep AS (
+           INSERT INTO connector_reports(workspace_id,connector_id,body,last_observed_at) VALUES($1,$2,$4,$5)
+           ON CONFLICT(workspace_id,connector_id) DO UPDATE SET body=excluded.body,received_at=now(),last_observed_at=COALESCE(excluded.last_observed_at,connector_reports.last_observed_at)
+         )
+         INSERT INTO observations(workspace_id,server_id,payload,players,observed_at,source_kind,connection_state,binding_version)
+         VALUES($1,$6,$7,$8,$5,'adapter','connected',$9)
+         ON CONFLICT(workspace_id,server_id) DO UPDATE SET payload=excluded.payload,players=excluded.players,observed_at=excluded.observed_at,received_at=now(),source_kind='adapter',connection_state='connected',binding_version=excluded.binding_version`,
+        [row.workspace_id,id,report.sequence,JSON.stringify(report),report.observedAt,state.server_id,payload,JSON.stringify(players),row.binding_version]
+      );
+    } else if(state.server_id) {
+      await client.query(
+        `WITH seq AS (UPDATE connectors SET sequence=$3 WHERE workspace_id=$1 AND id=$2),
+         rep AS (
+           INSERT INTO connector_reports(workspace_id,connector_id,body,last_observed_at) VALUES($1,$2,$4,$5)
+           ON CONFLICT(workspace_id,connector_id) DO UPDATE SET body=excluded.body,received_at=now(),last_observed_at=COALESCE(excluded.last_observed_at,connector_reports.last_observed_at)
+         )
+         UPDATE observations SET connection_state='unreachable' WHERE workspace_id=$1 AND server_id=$6 AND binding_version=$7`,
+        [row.workspace_id,id,report.sequence,JSON.stringify(report),report.observedAt,state.server_id,row.binding_version]
+      );
+    } else {
+      await client.query(
+        `WITH seq AS (UPDATE connectors SET sequence=$3 WHERE workspace_id=$1 AND id=$2)
+         INSERT INTO connector_reports(workspace_id,connector_id,body,last_observed_at) VALUES($1,$2,$4,$5)
+         ON CONFLICT(workspace_id,connector_id) DO UPDATE SET body=excluded.body,received_at=now(),last_observed_at=COALESCE(excluded.last_observed_at,connector_reports.last_observed_at)`,
+        [row.workspace_id,id,report.sequence,JSON.stringify(report),report.observedAt]
+      );
+    }
+    return {hasPendingJobs:Boolean(state.has_jobs)};
   });
 }
 export function connectorVerifier(pool:pg.Pool):HostVerifier {

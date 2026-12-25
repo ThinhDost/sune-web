@@ -23,9 +23,7 @@ export function capabilities(server:pg.QueryResultRow) { return tools.map(tool =
     (tool.readOnly || ['send_message','save_world'].includes(tool.name)) && server.capabilities?.includes(tool.name);
   return {tool:tool.name,supported:Boolean(supported),reason:supported?null:['send_message','save_world'].includes(tool.name)?'HOST_WRITE_UNAVAILABLE':tool.readOnly?'UNSUPPORTED':'NOT_IMPLEMENTED',revision:server.binding_version,features:[]};
 }); }
-export async function snapshot(pool: pg.Pool, config: Config, server: pg.QueryResultRow) {
-  const result = await pool.query('SELECT * FROM observations WHERE workspace_id=$1 AND server_id=$2',[server.workspace_id,server.id]);
-  const observation = result.rows[0];
+export function snapshotFromObservation(config: Config, server: pg.QueryResultRow, observation: pg.QueryResultRow | undefined) {
   if (!observation || observation.binding_version!==server.binding_version || (!config.fixtures && observation.source_kind==='fixture')) {
     return {
       serverId:server.id, observedAt:null,receivedAt:null,source:{kind:server.provenance,connectionId:server.connection_id,adapterVersion:null},
@@ -46,6 +44,10 @@ export async function snapshot(pool: pg.Pool, config: Config, server: pg.QueryRe
     serverState:data.serverState,freshness:{state:fresh ? 'fresh' : 'stale',maxAgeSeconds:30},metrics,metricAvailability:availability,
     software:data.software ?? null,world:data.world ?? null,lastRestartAt:data.lastRestartAt ?? null,capabilities:capabilities(server)
   };
+}
+export async function snapshot(pool: pg.Pool, config: Config, server: pg.QueryResultRow) {
+  const result = await pool.query('SELECT * FROM observations WHERE workspace_id=$1 AND server_id=$2',[server.workspace_id,server.id]);
+  return snapshotFromObservation(config, server, result.rows[0]);
 }
 export function policyDTO(server: pg.QueryResultRow) {
   return { serverId:server.id,revision:server.policy_revision,rules:server.rules ?? policyDefaults,effectiveTools:capabilities(server).map(tool => ({tool:tool.tool,mode:server.rules[tools.find(item=>item.name===tool.tool)!.group],supported:tool.supported,reason:tool.reason})) };

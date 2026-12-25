@@ -32,13 +32,14 @@ async function save(file:string,settings:ConnectorSettings) {
   try{await rename(temporary,file);}finally{await unlink(temporary).catch(()=>{});}
   if(process.platform!=='win32') {const directory=await open(dirname(file),'r');try{await directory.sync();}finally{await directory.close();}}
 }
-async function request(origin:string,path:string,signal:AbortSignal,credential?:string,body?:unknown) {
+async function request(origin:string,path:string,signal:AbortSignal,credential?:string,body?:unknown,onHeaders?:(headers:Headers)=>void) {
   const response=await fetch(origin+path,{method:body===undefined?'GET':'POST',redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(8000)]),
     headers:{...(body===undefined?{}:{'content-type':'application/json'}),...(credential?{authorization:'Bearer '+credential}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   if(!response.ok) {
     const header=response.headers.get('retry-after'),seconds=header && /^\d{1,6}$/.test(header)?Number(header):0;
     await response.body?.cancel();throw new DeliveryError(response.status,seconds*1000);
   }
+  onHeaders?.(response.headers);
   if(response.status===204)return undefined;
   if(!response.body || Number(response.headers.get('content-length'))>16384){await response.body?.cancel();throw failure('SUNE_RESPONSE_INVALID');}
   const reader=response.body.getReader(),chunks:Uint8Array[]=[];let size=0;
@@ -102,15 +103,15 @@ async function load(file:string) {
   }
   return settings;
 }
-async function approvedOperation(file:string,settings:ConnectorSettings,signal:AbortSignal) {
+async function approvedOperation(file:string,settings:ConnectorSettings,signal:AbortSignal):Promise<boolean> {
   const path='/api/v1/connectors/'+settings.connectorId;
   if(!settings.pendingOperation && settings.allowApprovedWrites===true) {
     const value=await request(settings.origin,path+'/jobs/poll',signal,settings.credential,{deploymentId:settings.deploymentId});
-    if(value===null)return;
+    if(value===null)return false;
     const job=validateJob(value,{connectorId:settings.connectorId!,connectionId:settings.connectionId!,deploymentId:settings.deploymentId!,bindingVersion:settings.bindingVersion!});
     settings.pendingOperation={job,executionId:randomUUID(),phase:'intent'};await save(file,settings);
   }
-  const pending=settings.pendingOperation;if(!pending)return;
+  const pending=settings.pendingOperation;if(!pending)return false;
   const jobPath=path+'/jobs/'+pending.job.operationId;let freshPermit=false,deadline=0;
   if(pending.phase==='intent') {
     const started=Date.now();
@@ -121,7 +122,7 @@ async function approvedOperation(file:string,settings:ConnectorSettings,signal:A
       freshPermit=settings.allowApprovedWrites===true && !signal.aborted && Date.now()-started<5000 && deadline>Date.now() && deadline<=Date.now()+35000;
       pending.phase='executing';await save(file,settings);
     }else if(['executing','unknown'].includes(result.state))pending.phase='executing';
-    else if(['expired','rejected','canceled','succeeded','failed'].includes(result.state)){delete settings.pendingOperation;await save(file,settings);return;}
+    else if(['expired','rejected','canceled','succeeded','failed'].includes(result.state)){delete settings.pendingOperation;await save(file,settings);return true;}
     else throw failure('OPERATION_PERMIT_INVALID');
   }
   if(pending.phase==='executing') {
@@ -136,11 +137,13 @@ async function approvedOperation(file:string,settings:ConnectorSettings,signal:A
     if(result?.id!==pending.job.operationId || result.state!==pending.outcome?.state || result.resultCode!==pending.outcome?.code)throw failure('OPERATION_RECEIPT_INVALID');
     delete settings.pendingOperation;await save(file,settings);
   }
+  return true;
 }
 async function run(file:string,options:Options) {
   const settings=await load(file);let failures=0,refresh=true,forceRotate=options.rotate===true;
   while(!options.signal.aborted) {
-    let delay=10000;
+    // Keep reports safely inside the 30s freshness window while halving idle DB queries.
+    let delay=18000;
     try {
       if(!settings.credential) {
         if(!settings.enrollmentCode)throw failure('ENROLLMENT_CODE_REQUIRED');
@@ -158,8 +161,10 @@ async function run(file:string,options:Options) {
       catch(error){if(error instanceof Error && error.message==='RCON_CONFIGURATION_INVALID')throw error;console.log('Minecraft observation unavailable');}
       if(options.signal.aborted)break;
       if(settings.allowApprovedWrites===true)report.writeTools=['send_message','save_world'];
-      await request(settings.origin,'/api/v1/connectors/'+settings.connectorId+'/reports',options.signal,settings.credential,report);
-      if(settings.pendingOperation || (settings.allowApprovedWrites===true && report.connectionState==='connected'))await approvedOperation(file,settings,options.signal);
+      let hasJobs:string|null=null;
+      await request(settings.origin,'/api/v1/connectors/'+settings.connectorId+'/reports',options.signal,settings.credential,report,headers=>{hasJobs=headers.get('x-sune-has-jobs');});
+      const shouldCheckJobs=Boolean(settings.pendingOperation) || (settings.allowApprovedWrites===true && report.connectionState==='connected' && hasJobs!=='0');
+      if(shouldCheckJobs && await approvedOperation(file,settings,options.signal))delay=2000;
       failures=0;
     }catch(error) {
       if(options.signal.aborted)break;

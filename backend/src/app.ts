@@ -11,17 +11,19 @@ import { ApiError, cursor, readCursor, hash } from './security.js';
 import { authenticate, csrf, cookieName, localLogin } from './sessions.js';
 import { registerOIDC } from './oidc.js';
 import { registerDiscord, type AuthFetch } from './discord.js';
-import { workspaceAccess, serverAccess, instanceAccess, workspaceDTO, serverDTO, instanceDTO, snapshot, policyDTO } from './reads.js';
+import { workspaceAccess, serverAccess, instanceAccess, workspaceDTO, serverDTO, instanceDTO, snapshot, snapshotFromObservation, policyDTO } from './reads.js';
 import { createWorkspace, renameWorkspace } from './workspaces.js';
 import { object, uuid, text, listQuery, workspaceParams, serverParams, instanceParams, workspaceBody, errorSchema, envelope, workspaceSchema, serverSchema, instanceSchema, collection } from './schema.js';
 import { snapshotSchema, playerSchema } from './registry.js';
 import { registerLifecycleRoutes } from './lifecycle-routes.js';
+import { connectionSchema } from './lifecycle-schema.js';
 import type { HostVerifier } from './host-verifier.js';
-import { registerAgentGrants } from './agent-grants.js';
-import { adminAccess } from './lifecycle.js';
+import { registerAgentGrants, grantDTO, grantSchema } from './agent-grants.js';
+import { adminAccess, connectionDTO } from './lifecycle.js';
 import { registerConnectorAdmin,registerConnectorMachine } from './connector-routes.js';
 import { connectorVerifier } from './connector.js';
 import { registerOperationAdmin,registerOperationMachine } from './operation-routes.js';
+import { listOperationsForServer } from './operations.js';
 
 type WorkspaceParams = { workspaceId: string };
 type ServerParams = WorkspaceParams & { serverId: string };
@@ -131,6 +133,62 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
       const value = await renameWorkspace(pool,(request.params as WorkspaceParams).workspaceId,userId(request),(request.body as { name:string }).name,Number(condition.slice(1,-1)),request.id);
       reply.header('ETag',`"${value.revision}"`); return data(request,value);
     });
+    api.get('/workspaces/:workspaceId/bundle', { schema: { ...secured, params: workspaceParams, querystring: object({ serverId: uuid }, []), response: responses(envelope(object({
+      workspaceId: uuid, role: { enum: ['owner','admin','operator','viewer'] },
+      servers: { type: 'array', items: serverSchema }, connections: { type: 'array', items: connectionSchema },
+      instances: { type: 'array', items: instanceSchema }, grants: { type: 'array', items: grantSchema },
+      selectedServerId: { type: ['string','null'], format: 'uuid' },
+      detail: { type: ['object','null'], additionalProperties: true }
+    }))) } }, async request => {
+      const { workspaceId } = request.params as WorkspaceParams, uid = userId(request);
+      const query = request.query as { serverId?: string };
+      const ws = await workspaceAccess(pool, workspaceId, uid);
+      const isAdmin = ['owner', 'admin'].includes(ws.role);
+      const [serverRows, instanceRows] = await Promise.all([
+        pool.query(`SELECT s.*,c.host_type,c.provenance,c.state AS connection_state,c.binding_version,c.capabilities,p.rules,p.revision AS policy_revision
+          FROM servers s JOIN connections c ON (c.workspace_id,c.id)=(s.workspace_id,s.connection_id)
+          JOIN policies p ON (p.workspace_id,p.server_id)=(s.workspace_id,s.id)
+          WHERE s.workspace_id=$1 AND ($2 OR c.provenance<>'fixture') ORDER BY s.id LIMIT 100`, [workspaceId, config.fixtures]),
+        pool.query(`SELECT i.*,s.connection_id FROM mcp_instances i JOIN servers s ON (s.workspace_id,s.id)=(i.workspace_id,i.server_id)
+          JOIN connections c ON (c.workspace_id,c.id)=(s.workspace_id,s.connection_id) JOIN policies p ON (p.workspace_id,p.server_id)=(s.workspace_id,s.id)
+          WHERE i.workspace_id=$1 AND ($2 OR c.provenance<>'fixture') AND p.rules->>'status'='allow' ORDER BY i.id LIMIT 100`, [workspaceId, config.fixtures])
+      ]);
+      const [connectionRows, grantRows] = isAdmin ? await Promise.all([
+        pool.query("SELECT * FROM connections WHERE workspace_id=$1 AND ($2 OR provenance<>'fixture') ORDER BY id LIMIT 100", [workspaceId, config.fixtures]),
+        pool.query(`SELECT g.* FROM agent_grants g JOIN mcp_instances i ON (i.workspace_id,i.id)=(g.workspace_id,g.instance_id)
+          JOIN servers s ON (s.workspace_id,s.id)=(i.workspace_id,i.server_id) JOIN connections c ON (c.workspace_id,c.id)=(s.workspace_id,s.connection_id)
+          WHERE g.workspace_id=$1 AND ($2 OR c.provenance<>'fixture') ORDER BY g.id LIMIT 100`, [workspaceId, config.fixtures])
+      ]) : [{ rows: [] }, { rows: [] }];
+      const selectedRow = (query.serverId ? serverRows.rows.find(row => row.id === query.serverId) : undefined) ?? serverRows.rows[0];
+      let detail: Record<string, unknown> | null = null;
+      if (selectedRow) {
+        const wantStatus = selectedRow.rules.status === 'allow', wantPlayers = selectedRow.rules.players === 'allow';
+        const [observationResult, operationsResult] = await Promise.all([
+          wantStatus || wantPlayers ? pool.query('SELECT * FROM observations WHERE workspace_id=$1 AND server_id=$2', [workspaceId, selectedRow.id]) : Promise.resolve({ rows: [] }),
+          isAdmin ? listOperationsForServer(pool, workspaceId, selectedRow.id) : Promise.resolve(null)
+        ]);
+        const observation = observationResult.rows[0];
+        const snap = wantStatus || wantPlayers ? snapshotFromObservation(config, selectedRow, observation) : null;
+        detail = { serverId: selectedRow.id, policies: policyDTO(selectedRow) };
+        if (wantStatus) detail.snapshot = snap;
+        else detail.snapshotError = 'POLICY_BLOCKED';
+        if (wantPlayers) {
+          detail.players = !selectedRow.capabilities.includes('get_online_players')
+            ? { serverId: selectedRow.id, items: [], observedAt: null, freshness: 'unavailable', availability: 'unsupported', source: selectedRow.provenance }
+            : { serverId: selectedRow.id, items: snap!.freshness.state === 'unavailable' ? [] : observation?.players ?? [], observedAt: snap!.observedAt, freshness: snap!.freshness.state, availability: snap!.freshness.state === 'unavailable' ? 'unavailable' : 'available', source: snap!.source.kind };
+        } else detail.playersError = 'POLICY_BLOCKED';
+        if (isAdmin && operationsResult) detail.operations = operationsResult;
+      }
+      return data(request, {
+        workspaceId, role: ws.role,
+        servers: serverRows.rows.map(serverDTO),
+        connections: connectionRows.rows.map(connectionDTO),
+        instances: instanceRows.rows.map(row => instanceDTO(config, row)),
+        grants: grantRows.rows.map(grantDTO),
+        selectedServerId: selectedRow?.id ?? null,
+        detail
+      });
+    });
     api.get('/workspaces/:workspaceId/servers', { schema: { ...secured, params: workspaceParams, querystring: listQuery, response: responses(collection(serverSchema)) } }, async request => {
       const { workspaceId } = request.params as WorkspaceParams; await workspaceAccess(pool,workspaceId,userId(request));
       const query = request.query as ListQuery, limit = Number(query.limit ?? 50), scope = JSON.stringify([userId(request),workspaceId,'servers']);
@@ -150,7 +208,7 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
       const { workspaceId,serverId } = request.params as ServerParams; const server = await serverAccess(pool,config,workspaceId,serverId,userId(request),'players');
       if(!server.capabilities.includes('get_online_players')) return data(request,{serverId,items:[],observedAt:null,freshness:'unavailable',availability:'unsupported',source:server.provenance});
       const observation = (await pool.query('SELECT * FROM observations WHERE workspace_id=$1 AND server_id=$2',[workspaceId,serverId])).rows[0];
-      const current = await snapshot(pool,config,server); return data(request,{ serverId,items: current.freshness.state==='unavailable' ? [] : observation?.players ?? [], observedAt:current.observedAt,freshness:current.freshness.state,availability:current.freshness.state==='unavailable' ? 'unavailable' : 'available',source:current.source.kind });
+      const current = snapshotFromObservation(config,server,observation); return data(request,{ serverId,items: current.freshness.state==='unavailable' ? [] : observation?.players ?? [], observedAt:current.observedAt,freshness:current.freshness.state,availability:current.freshness.state==='unavailable' ? 'unavailable' : 'available',source:current.source.kind });
     });
     api.get('/workspaces/:workspaceId/servers/:serverId/policies', { schema: { ...secured, params: serverParams, response: responses(envelope(policySchema)) } }, async (request,reply) => {
       const { workspaceId,serverId } = request.params as ServerParams; const value=policyDTO(await serverAccess(pool,config,workspaceId,serverId,userId(request))); reply.header('ETag',`"${value.revision}"`); return data(request,value);

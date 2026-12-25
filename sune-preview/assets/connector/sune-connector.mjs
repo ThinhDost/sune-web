@@ -220,7 +220,7 @@ async function save(file, settings) {
     }
   }
 }
-async function request(origin, path, signal, credential, body) {
+async function request(origin, path, signal, credential, body, onHeaders) {
   const response = await fetch(origin + path, {
     method: body === void 0 ? "GET" : "POST",
     redirect: "error",
@@ -233,6 +233,7 @@ async function request(origin, path, signal, credential, body) {
     await response.body?.cancel();
     throw new DeliveryError(response.status, seconds * 1e3);
   }
+  onHeaders?.(response.headers);
   if (response.status === 204) return void 0;
   if (!response.body || Number(response.headers.get("content-length")) > 16384) {
     await response.body?.cancel();
@@ -329,13 +330,13 @@ async function approvedOperation(file, settings, signal) {
   const path = "/api/v1/connectors/" + settings.connectorId;
   if (!settings.pendingOperation && settings.allowApprovedWrites === true) {
     const value = await request(settings.origin, path + "/jobs/poll", signal, settings.credential, { deploymentId: settings.deploymentId });
-    if (value === null) return;
+    if (value === null) return false;
     const job = validateJob(value, { connectorId: settings.connectorId, connectionId: settings.connectionId, deploymentId: settings.deploymentId, bindingVersion: settings.bindingVersion });
     settings.pendingOperation = { job, executionId: randomUUID(), phase: "intent" };
     await save(file, settings);
   }
   const pending = settings.pendingOperation;
-  if (!pending) return;
+  if (!pending) return false;
   const jobPath = path + "/jobs/" + pending.job.operationId;
   let freshPermit = false, deadline = 0;
   if (pending.phase === "intent") {
@@ -351,7 +352,7 @@ async function approvedOperation(file, settings, signal) {
     else if (["expired", "rejected", "canceled", "succeeded", "failed"].includes(result.state)) {
       delete settings.pendingOperation;
       await save(file, settings);
-      return;
+      return true;
     } else throw failure("OPERATION_PERMIT_INVALID");
   }
   if (pending.phase === "executing") {
@@ -365,12 +366,13 @@ async function approvedOperation(file, settings, signal) {
     delete settings.pendingOperation;
     await save(file, settings);
   }
+  return true;
 }
 async function run(file, options) {
   const settings = await load(file);
   let failures = 0, refresh = true, forceRotate = options.rotate === true;
   while (!options.signal.aborted) {
-    let delay = 1e4;
+    let delay = 18e3;
     try {
       if (!settings.credential) {
         if (!settings.enrollmentCode) throw failure("ENROLLMENT_CODE_REQUIRED");
@@ -401,8 +403,12 @@ async function run(file, options) {
       }
       if (options.signal.aborted) break;
       if (settings.allowApprovedWrites === true) report.writeTools = ["send_message", "save_world"];
-      await request(settings.origin, "/api/v1/connectors/" + settings.connectorId + "/reports", options.signal, settings.credential, report);
-      if (settings.pendingOperation || settings.allowApprovedWrites === true && report.connectionState === "connected") await approvedOperation(file, settings, options.signal);
+      let hasJobs = null;
+      await request(settings.origin, "/api/v1/connectors/" + settings.connectorId + "/reports", options.signal, settings.credential, report, (headers) => {
+        hasJobs = headers.get("x-sune-has-jobs");
+      });
+      const shouldCheckJobs = Boolean(settings.pendingOperation) || settings.allowApprovedWrites === true && report.connectionState === "connected" && hasJobs !== "0";
+      if (shouldCheckJobs && await approvedOperation(file, settings, options.signal)) delay = 2e3;
       failures = 0;
     } catch (error) {
       if (options.signal.aborted) break;

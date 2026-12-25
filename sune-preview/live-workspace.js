@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  const initial=()=>({phase:'loading',userId:null,workspaces:[],workspaceId:null,servers:[],connections:[],instances:[],grants:[],selected:null,detail:null,loaded:false,pending:false,busy:false,autoApproving:false,autoApproved:{},sidebar:false,error:null,generation:0,keys:{},connect:{name:'',hostType:'rcon'}});
+  const initial=()=>({phase:'loading',userId:null,workspaces:[],workspaceId:null,servers:[],connections:[],instances:[],grants:[],selected:null,detail:null,loaded:false,pending:false,busy:false,autoApproving:false,autoApproved:{},bundleUnsupported:false,lastLoadedAt:0,sidebar:false,error:null,generation:0,keys:{},connect:{name:'',hostType:'rcon'}});
   const model=state=>state.live||(state.live=initial());
   const request=(path,options)=>window.SuneSession.request(path,options);
   const id=value=>encodeURIComponent(value);
@@ -54,6 +54,17 @@
       if(approvedCount>0){redraw(api);void load(state,api,true);}
     }
   }
+  async function pollOperationsOnly(state,api){
+    const m=model(state),selected=m.selected,wid=m.workspaceId,generation=m.generation;
+    if(!selected || !wid || !admin(m) || m.pending || m.busy || m.autoApproving)return;
+    try{
+      const ops=await request(base(m)+'/servers/'+id(selected)+'/operations');
+      if(generation!==m.generation || selected!==m.selected || wid!==m.workspaceId)return;
+      if(!m.detail || m.detail.serverId!==selected)m.detail={serverId:selected};
+      m.detail.operations=ops;delete m.detail.operationsError;
+      await drainAutoApprovals(state,api);
+    }catch{}
+  }
   async function load(state,api,force=false){
     const m=model(state);if(m.pending)return;
     m.pending=true;const generation=++m.generation;m.controller?.abort();m.controller=new AbortController();const signal=m.controller.signal;
@@ -61,22 +72,43 @@
       const session=await window.SuneSession.refresh(force);if(generation!==m.generation)return;
       if(session.status!=='authenticated'){clear(m);m.phase=session.status==='anonymous'?'anonymous':'unavailable';redraw(api);return;}
       if(m.userId && m.userId!==session.user.id){clear(m);m.userId=session.user.id;redraw(api);return load(state,api,true);}
-      m.userId=session.user.id;const memberships=await collection('/api/v1/workspaces',signal);if(generation!==m.generation)return;m.workspaces=memberships.map(item=>({...item,role:session.workspaces.find(member=>member.id===item.id)?.role}));
+      m.userId=session.user.id;
+      if(force || !m.workspaces.length){
+        const memberships=await collection('/api/v1/workspaces',signal);if(generation!==m.generation)return;
+        m.workspaces=memberships.map(item=>({...item,role:session.workspaces.find(member=>member.id===item.id)?.role}));
+      }else{
+        m.workspaces=m.workspaces.map(item=>({...item,role:session.workspaces.find(member=>member.id===item.id)?.role||item.role}));
+      }
       if(!m.workspaces.some(item=>item.id===m.workspaceId)){m.workspaceId=m.workspaces[0]?.id||null;m.selected=null;m.detail=null;m.connect={name:'',hostType:'rcon'};}
       if(m.workspaceId){
-        const paths=['servers','connections','mcp-instances',...(admin(m)?['agent-grants']:[])];
-        const results=await Promise.allSettled(paths.map(path=>collection(base(m)+'/'+path,signal)));if(generation!==m.generation)return;
-        m.error=null;for(let n=0;n<paths.length;n++){const field={'mcp-instances':'instances','agent-grants':'grants'}[paths[n]]||paths[n];m[field]=results[n].status==='fulfilled'?results[n].value:[];if(results[n].status==='rejected')m.error=issue(results[n].reason);}
-        if(!admin(m)){m.grants=[];m.connect.enrollment=null;}
-        if(!m.servers.some(server=>server.id===m.selected)){m.selected=m.servers[0]?.id||null;m.detail=null;}
-        const selected=m.selected;
-        if(selected){
-          const fields=['snapshot','players','policies',...(admin(m)?['operations']:[])];
-          const reads=await Promise.allSettled(fields.map(path=>request(base(m)+'/servers/'+id(selected)+'/'+path,{signal})));if(generation!==m.generation || selected!==m.selected)return;
-          m.detail={serverId:selected};fields.forEach((field,n)=>{if(reads[n].status==='fulfilled')m.detail[field]=reads[n].value;else m.detail[field+'Error']=issue(reads[n].reason);});
+        let bundled=false;
+        if(!m.bundleUnsupported){
+          try{
+            const q=m.selected?'?serverId='+id(m.selected):'';
+            const bundle=await request(base(m)+'/bundle'+q,{signal});if(generation!==m.generation)return;
+            m.error=null;m.servers=bundle.servers||[];m.connections=bundle.connections||[];m.instances=bundle.instances||[];m.grants=bundle.grants||[];
+            if(!admin(m)){m.grants=[];m.connect.enrollment=null;}
+            m.selected=bundle.selectedServerId||null;m.detail=bundle.detail||null;bundled=true;
+          }catch(err){
+            if(err?.status===404)m.bundleUnsupported=true;
+            else throw err;
+          }
+        }
+        if(!bundled){
+          const paths=['servers','connections','mcp-instances',...(admin(m)?['agent-grants']:[])];
+          const results=await Promise.allSettled(paths.map(path=>collection(base(m)+'/'+path,signal)));if(generation!==m.generation)return;
+          m.error=null;for(let n=0;n<paths.length;n++){const field={'mcp-instances':'instances','agent-grants':'grants'}[paths[n]]||paths[n];m[field]=results[n].status==='fulfilled'?results[n].value:[];if(results[n].status==='rejected')m.error=issue(results[n].reason);}
+          if(!admin(m)){m.grants=[];m.connect.enrollment=null;}
+          if(!m.servers.some(server=>server.id===m.selected)){m.selected=m.servers[0]?.id||null;m.detail=null;}
+          const selected=m.selected;
+          if(selected){
+            const fields=['snapshot','players','policies',...(admin(m)?['operations']:[])];
+            const reads=await Promise.allSettled(fields.map(path=>request(base(m)+'/servers/'+id(selected)+'/'+path,{signal})));if(generation!==m.generation || selected!==m.selected)return;
+            m.detail={serverId:selected};fields.forEach((field,n)=>{if(reads[n].status==='fulfilled')m.detail[field]=reads[n].value;else m.detail[field+'Error']=issue(reads[n].reason);});
+          }
         }
       }else{m.servers=[];m.connections=[];m.instances=[];m.grants=[];m.detail=null;}
-      m.phase='ready';m.loaded=true;
+      m.phase='ready';m.loaded=true;m.lastLoadedAt=Date.now();
     }catch(error){if(generation===m.generation && error.name!=='AbortError'){m.error=issue(error);m.phase=m.loaded?'ready':'unavailable';}}
     finally{if(generation===m.generation){m.pending=false;redraw(api);void drainAutoApprovals(state,api);}}
   }
@@ -132,7 +164,7 @@
   function permissions(m,api){
     const t=api.t,e=api.escape,policy=m.detail?.policies,autoOn=isAutoApprove(m.selected);
     const controls=policy?.rules && admin(m)?`<form class="live-policy-form" data-live-form="policies"><h2>${t('Changes that require approval','Thay đổi cần phê duyệt')}</h2>${[['messages','Send messages','Gửi thông báo'],['commands','Save world','Lưu world']].map(([group,en,vi])=>`<div class="field"><label for="live-policy-${group}">${t(en,vi)}</label><select class="input" id="live-policy-${group}" name="${group}" ${m.busy?'disabled':''}>${[['block','Blocked','Bị chặn'],['approval','Approval required','Cần phê duyệt']].map(([value,en,vi])=>`<option value="${value}" ${policy.rules[group]===value?'selected':''}>${t(en,vi)}</option>`).join('')}</select></div>`).join('')}<button class="button secondary" ${m.busy?'disabled':''}>${t('Save policy','Lưu chính sách')}</button><p>${t('The host must enable approved writes. Your Agent also needs separate OAuth write consent. Changing a policy invalidates earlier approvals.','Host cần bật thao tác có phê duyệt. Agent cũng cần được cấp thêm quyền ghi qua OAuth. Đổi chính sách làm mất hiệu lực phê duyệt cũ.')}</p></form>`:'';
-    const autoCard=admin(m)&&m.selected?`<div class="live-auto-approve${autoOn?' is-active':''}"><div class="live-auto-approve-body"><div class="live-auto-approve-head"><h2>${t('Auto-Approve Mode (Live Session)','Chế độ Tự động Duyệt (Phiên trực tiếp)')}</h2><span class="badge ${autoOn?'online':''}">${autoOn?t('Active · 2.5s auto-approval','Đang bật · Tự động duyệt 2.5s'):t('Off · Manual review','Đang tắt · Duyệt thủ công')}</span></div><p>${t('Keep this Sune tab open while playing: every request still passes through Sune Cloud with full audit logging, and pending operations for this server are approved automatically without leaving Minecraft.','Giữ tab Sune Web này mở khi đang trong game: mọi lệnh vẫn đi qua Sune Cloud và ghi nhật ký đầy đủ, đồng thời các yêu cầu chờ duyệt của máy chủ này sẽ được duyệt tự động ngay lập tức mà không cần thoát game.')}</p></div><div class="live-auto-approve-actions">${button(api,autoOn?t('Disable Auto-Approve','Tắt Tự động Duyệt'):t('Enable Auto-Approve','Bật Tự động Duyệt'),'toggle-auto-approve',m.busy?'disabled':'',autoOn?'secondary':'primary')}</div></div>`:'';
+    const autoCard=admin(m)&&m.selected?`<div class="live-auto-approve${autoOn?' is-active':''}"><div class="live-auto-approve-body"><div class="live-auto-approve-head"><h2>${t('Auto-Approve Mode (Live Session)','Chế độ Tự động Duyệt (Phiên trực tiếp)')}</h2><span class="badge ${autoOn?'online':''}">${autoOn?t('Active · Auto-approval','Đang bật · Tự động duyệt'):t('Off · Manual review','Đang tắt · Duyệt thủ công')}</span></div><p>${t('Keep this Sune tab open while playing: every request still passes through Sune Cloud with full audit logging, and pending operations for this server are approved automatically without leaving Minecraft.','Giữ tab Sune Web này mở khi đang trong game: mọi lệnh vẫn đi qua Sune Cloud và ghi nhật ký đầy đủ, đồng thời các yêu cầu chờ duyệt của máy chủ này sẽ được duyệt tự động ngay lập tức mà không cần thoát game.')}</p></div><div class="live-auto-approve-actions">${button(api,autoOn?t('Disable Auto-Approve','Tắt Tự động Duyệt'):t('Enable Auto-Approve','Bật Tự động Duyệt'),'toggle-auto-approve',m.busy?'disabled':'',autoOn?'secondary':'primary')}</div></div>`:'';
     return `<section class="live-permissions">${policy?policy.effectiveTools.map(tool=>`<div class="mcp-tool"><code>${e(tool.tool)}</code><span class="badge">${e(tool.supported?tool.mode:tool.reason)}</span></div>`).join(''):`<p>${t('Policy is unavailable.','Chưa có chính sách.')}</p>`}${controls}${autoCard}</section>${operations(m,api)}<section class="live-permissions"><h2>${t('Agent access','Quyền của Agent')}</h2>${m.grants.filter(grant=>m.instances.some(instance=>instance.id===grant.instanceId && instance.serverId===m.selected)).map(grant=>`<div class="mcp-tool"><div><code>${e(grant.clientId)}</code><small>${e(grant.state)} · ${e(new Date(grant.expiresAt).toLocaleString())} · ${e((grant.scopes||['mcp:read']).join(', '))}</small></div>${button(api,t('Revoke','Thu hồi'),'revoke-grant','data-grant="'+e(grant.id)+'" '+(m.busy||!admin(m)||grant.state==='revoked'?'disabled':''))}</div>`).join('')||`<p>${t('No Agent grants to display.','Chưa có quyền Agent để hiển thị.')}</p>`}</section>`;
   }
   function operations(m,api){
@@ -174,8 +206,32 @@
   function bind(root,state,api){
     const m=model(state),route=state.route,shell=route==='/connect'?window.SunePublic.bind(root,state,api):null;let disposed=false,timer;
     if(!m.loaded && !m.pending && m.phase==='loading')void load(state,api);
-    const pollMs=admin(m)&&isAutoApprove(m.selected)?2500:10000;
-    if(m.loaded && route!=='/connect')timer=setTimeout(()=>{if(!disposed && !m.busy)void load(state,api);},pollMs);
+    const schedulePoll=()=>{
+      clearTimeout(timer);
+      if(disposed || !m.loaded || route==='/connect')return;
+      const autoOn=admin(m)&&isAutoApprove(m.selected);
+      // Pause manual polling while the tab is hidden to protect Hyperdrive daily quota.
+      if(document.hidden && !autoOn)return;
+      const delay=autoOn?(document.hidden?8000:5000):30000;
+      timer=setTimeout(async()=>{
+        if(disposed)return;
+        if(!m.busy && !m.pending){
+          if(autoOn){
+            if(!document.hidden && Date.now()-m.lastLoadedAt>=30000)await load(state,api);
+            else await pollOperationsOnly(state,api);
+          }else if(!document.hidden){
+            await load(state,api);
+          }
+        }
+        schedulePoll();
+      },delay);
+    };
+    schedulePoll();
+    const onVisibility=()=>{
+      if(disposed)return;
+      if(!document.hidden && m.loaded && route!=='/connect' && !m.busy && !m.pending && Date.now()-m.lastLoadedAt>=15000)void load(state,api);
+      schedulePoll();
+    };
     const select=serverId=>{if(m.busy || !m.servers.some(server=>server.id===serverId))return;m.controller?.abort();m.generation++;m.pending=false;m.selected=serverId;m.detail=null;m.profile=null;redraw(api);void load(state,api);};
     const change=event=>{
       if(event.target.matches('[data-live-server]'))select(event.target.value);
@@ -242,8 +298,8 @@
     const input=event=>{if(event.target.id==='live-server-name')m.connect.name=event.target.value;};
     const keydown=event=>{if(event.key==='Escape' && m.sidebar){m.sidebar=false;redraw(api);root.querySelector('.dash-menu-button')?.focus();}if(event.key==='Tab' && m.sidebar && matchMedia('(max-width:767px)').matches){const items=[...root.querySelectorAll('.dash-sidebar a,.dash-sidebar select')];if(event.shiftKey && document.activeElement===items[0]){event.preventDefault();items.at(-1).focus();}else if(!event.shiftKey && document.activeElement===items.at(-1)){event.preventDefault();items[0].focus();}}};
     if(m.sidebar && matchMedia('(max-width:767px)').matches)root.querySelector('.dash-navigation a.is-active')?.focus();
-    root.addEventListener('click',click);root.addEventListener('change',change);root.addEventListener('submit',submit);root.addEventListener('input',input);root.addEventListener('keydown',keydown);
-    return ()=>{disposed=true;clearTimeout(timer);shell?.();root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('submit',submit);root.removeEventListener('input',input);root.removeEventListener('keydown',keydown);if(location.hash.split('?')[0]!=='#/connect')m.connect.enrollment=null;};
+    root.addEventListener('click',click);root.addEventListener('change',change);root.addEventListener('submit',submit);root.addEventListener('input',input);root.addEventListener('keydown',keydown);document.addEventListener('visibilitychange',onVisibility);
+    return ()=>{disposed=true;clearTimeout(timer);shell?.();root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('submit',submit);root.removeEventListener('input',input);root.removeEventListener('keydown',keydown);document.removeEventListener('visibilitychange',onVisibility);if(location.hash.split('?')[0]!=='#/connect')m.connect.enrollment=null;};
   }
   window.addEventListener('sune:session-ended',()=>{const state=window.SunePreview?.state;if(state?.live){clear(state.live);state.live.phase='anonymous';redraw(window.SunePreview.api);}});
   window.SuneLive={render,renderConnect,bind};

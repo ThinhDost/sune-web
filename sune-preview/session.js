@@ -8,7 +8,7 @@
   }
   async function refresh(force = false) {
     if (pending) return pending;
-    if (!force && Date.now() - checkedAt < 30000) return view();
+    if (!force && Date.now() - checkedAt < 120000) return view();
     pending = (async () => {
       try {
         const [providers, session] = await Promise.all([request('/auth/providers'), request('/api/v1/session')]);
