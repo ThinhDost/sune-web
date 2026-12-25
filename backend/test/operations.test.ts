@@ -139,15 +139,16 @@ test('Runtime cannot modify payloads/scopes or rewrite immutable operation evide
   await assert.rejects(runtime.query('DELETE FROM operation_outbox'),/permission denied/);
 });
 test('RCON write distinguishes a confirmed sentinel reply from ambiguous post-send disconnect',async()=>{
-  for(const mode of ['confirmed','single-request-read','empty-message','empty-save','lost','auth']) {
+  for(const mode of ['confirmed','single-request-read','empty-message','crlf-save','crlf-message','empty-save','lost','auth']) {
     const commands:string[]=[],server=createServer(socket=>{
       socket.on('error',()=>{});let buffer=Buffer.alloc(0);
       socket.on('data',chunk=>{buffer=Buffer.concat([buffer,chunk]);while(buffer.length>=4 && buffer.length>=buffer.readInt32LE(0)+4){const size=buffer.readInt32LE(0)+4,frame=buffer.subarray(0,size);buffer=buffer.subarray(size);const id=frame.readInt32LE(4),type=frame.readInt32LE(8),value=frame.subarray(12,size-2).toString('utf8');
-        if(type===3)socket.write(packet(mode==='auth'?-1:id,2,''));else{commands.push(value);if(mode==='lost'){socket.destroy();return;}socket.write(packet(id,0,id===2?(mode.startsWith('empty-')?'':'Saving the game (this may take a moment!)Saved the game'):'There are 0 of a max of 20 players online:'));}
+        const replyBody=mode.startsWith('empty-')?'':mode==='crlf-save'?'Saved the game\r\n':mode==='crlf-message'?'[Server] Test broadcast\r\n':'Saving the game (this may take a moment!)Saved the game';
+        if(type===3)socket.write(packet(mode==='auth'?-1:id,2,''));else{commands.push(value);if(mode==='lost'){socket.destroy();return;}socket.write(packet(id,0,id===2?replyBody:'There are 0 of a max of 20 players online:'));}
         if(mode==='single-request-read'){buffer=Buffer.alloc(0);break;}
       }});
     });await new Promise<void>(done=>server.listen(0,'127.0.0.1',done));
-    try{const message=mode==='empty-message';const value=await executeRconOperation({host:'127.0.0.1',port:(server.address() as {port:number}).port,password:'test-only'},message?'send_message':'save_world',message?{message:'Test broadcast',target:{kind:'broadcast'}}:{});assert.equal(value.state,['confirmed','single-request-read','empty-message'].includes(mode)?'succeeded':['lost','empty-save'].includes(mode)?'unknown':'failed');if(['confirmed','single-request-read','empty-message'].includes(mode))assert.deepEqual(commands,[message?'say Test broadcast':'save-all flush','list']);}
+    try{const message=mode==='empty-message'||mode==='crlf-message';const value=await executeRconOperation({host:'127.0.0.1',port:(server.address() as {port:number}).port,password:'test-only'},message?'send_message':'save_world',message?{message:'Test broadcast',target:{kind:'broadcast'}}:{});assert.equal(value.state,['confirmed','single-request-read','empty-message','crlf-save','crlf-message'].includes(mode)?'succeeded':['lost','empty-save'].includes(mode)?'unknown':'failed');if(['confirmed','single-request-read','empty-message','crlf-save','crlf-message'].includes(mode))assert.deepEqual(commands,[message?'say Test broadcast':'save-all flush','list']);}
     finally{await new Promise<void>(done=>server.close(()=>done()));}
   }
 });

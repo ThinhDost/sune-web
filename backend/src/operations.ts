@@ -83,7 +83,7 @@ export async function proposeOperation(pool:pg.Pool,config:Config,instanceId:str
     }
     const grant=(await client.query('SELECT * FROM agent_grants WHERE workspace_id=$1 AND id=$2',[props.workspaceId,props.grantId])).rows[0];
     const connector=(await client.query('SELECT * FROM connectors WHERE workspace_id=$1 AND connection_id=$2',[props.workspaceId,live.connection_id])).rows[0];
-    if(!connector || !grant.scopes.includes('mcp:write'))throw new ApiError(403,'WRITE_SCOPE_REQUIRED','Authorize mcp:write for a supported connector');
+    if(!grant || !connector || !grant.scopes.includes('mcp:write'))throw new ApiError(403,'WRITE_SCOPE_REQUIRED','Authorize mcp:write for a supported connector');
     // Expired proposals must not consume capacity just because no admin has
     // opened their history yet. Read/poll still reconciles their stored state.
     const limits=(await client.query("SELECT count(*) FILTER(WHERE state='executing' OR (state IN ('pending','approved') AND expires_at>clock_timestamp()))::int AS pending,count(*) FILTER(WHERE grant_id=$2 AND created_at>clock_timestamp()-interval '1 minute')::int AS recent FROM operations WHERE workspace_id=$1",[props.workspaceId,props.grantId])).rows[0];
@@ -145,6 +145,7 @@ async function machine<T>(pool:pg.Pool,id:string,credential:string,deploymentId:
   if(identity.deploymentId!==deploymentId)throw new ApiError(401,'CONNECTOR_UNAUTHORIZED','The deployment does not match');
   return transaction(pool,async client=>{
     const initial=(await client.query('SELECT workspace_id FROM connectors WHERE id=$1',[id])).rows[0];
+    if(!initial)throw new ApiError(401,'CONNECTOR_UNAUTHORIZED','Enroll an authorized connector');
     await client.query('SELECT id FROM workspaces WHERE id=$1 FOR NO KEY UPDATE',[initial.workspace_id]);
     const connector=await lockedConnector(client,id,credential);if(connector.deployment_id!==deploymentId)throw new ApiError(401,'CONNECTOR_UNAUTHORIZED','The deployment does not match');
     return run(client,connector);

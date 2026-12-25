@@ -298,8 +298,9 @@ export async function verifyServerBroadcastTag(rawChatLine, secret, demoDir = DE
         }
       }
       if (valid.length) {
+        const bucket = Math.floor(Date.now() / 15000);
         const extNonce = createHmac('sha256', 'sune-external-agent')
-          .update(body)
+          .update(`${body}:${bucket}`)
           .digest('hex')
           .slice(0, 10);
         return {

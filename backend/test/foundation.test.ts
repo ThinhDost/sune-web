@@ -191,6 +191,8 @@ test('Unavailable observations return null metrics rather than manufactured zero
   assert.equal(value.freshness.state,'unavailable'); assert.equal(value.serverState,'unknown'); assert.ok(Object.values(value.metrics).every(metric=>metric===null)); assert.equal(value.metricAvailability.tps,'no_sample');
 });
 test('Stale or unreachable hosts retain the last sample and do not imply Minecraft offline',async()=>{
+  await pool.query("UPDATE observations SET observed_at=now()+interval '2 seconds' WHERE server_id=$1",[ids.serverA]);
+  assert.equal((await get(server+'/snapshot')).json().data.freshness.state,'fresh');
   await pool.query("UPDATE observations SET observed_at=now()+interval '2 minutes' WHERE server_id=$1",[ids.serverA]);
   assert.equal((await get(server+'/snapshot')).json().data.freshness.state,'stale');
   await pool.query("UPDATE observations SET observed_at=now()-interval '2 minutes' WHERE server_id=$1",[ids.serverA]);

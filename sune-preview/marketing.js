@@ -251,7 +251,7 @@
             '{',
             '  "mcpServers": {',
             '    "sune": {',
-            '      "url": "https://sune-web-staging.pages.dev/mcp/your-server-id",',
+            '      "url": "https://sune-web.pages.dev/mcp/your-server-id",',
             '      "transport": "streamable-http"',
             '    }',
             '  }',
@@ -273,7 +273,7 @@
             '{',
             '  "mcpServers": {',
             '    "sune-panel": {',
-            '      "url": "https://sune-web-staging.pages.dev/mcp/your-panel-id",',
+            '      "url": "https://sune-web.pages.dev/mcp/your-panel-id",',
             '      "defaultScope": "read-only",',
             '      "approvalGate": "hanko"',
             '    }',
@@ -296,7 +296,7 @@
             '{',
             '  "connector": "sune-connector.mjs",',
             '  "rconHost": "127.0.0.1:25575",',
-            '  "mcpEndpoint": "https://sune-web-staging.pages.dev/mcp/your-vps-id",',
+            '  "mcpEndpoint": "https://sune-web.pages.dev/mcp/your-vps-id",',
             '  "auditLog": true',
             '}'
           ],
@@ -662,7 +662,7 @@
       }
       root.querySelector('[data-copy-config]')?.addEventListener('click', async () => {
         const guides = this._buildConnectorGuides?.(api.t);
-        const content = guides?.[activeConnector]?.code?.join('\n') || '{\n  "mcpServers": {\n    "sune": {\n      "url": "https://sune-web-staging.pages.dev/mcp/your-server-id"\n    }\n  }\n}';
+        const content = guides?.[activeConnector]?.code?.join('\n') || '{\n  "mcpServers": {\n    "sune": {\n      "url": "https://sune-web.pages.dev/mcp/your-server-id"\n    }\n  }\n}';
         try { await navigator.clipboard.writeText(content); api.toast(api.t('Example configuration copied.', 'Đã sao chép cấu hình mẫu.')); }
         catch { api.toast(api.t('Select the configuration text to copy it.', 'Chọn nội dung cấu hình để sao chép.'), 'info'); }
       });

@@ -36,7 +36,7 @@ export async function snapshot(pool: pg.Pool, config: Config, server: pg.QueryRe
   }
   const data = observation.payload;
   const age = Date.now()-observation.observed_at.getTime();
-  const fresh = observation.connection_state==='connected' && server.connection_state==='ready' && age>=0 && age<=30000;
+  const fresh = observation.connection_state==='connected' && server.connection_state==='ready' && age>=-5000 && age<=30000;
   const metrics = Object.fromEntries(metricNames.map(name => [name,data.metrics[name] ?? null]));
   const availability = Object.fromEntries(metricNames.filter(name => metrics[name]===null || !fresh).map(name => [name,metrics[name]===null ? 'unsupported' : 'stale']));
   return {

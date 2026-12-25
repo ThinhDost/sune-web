@@ -40,13 +40,14 @@ export async function executeRconOperation(options:{host:string;port:number;pass
         }
         else if(authenticated && id===3 && type===0) {
           try{parsePlayerList(frame.subarray(12,length+2).toString('utf8'));}catch{return uncertain();}
+          const normalized=reply.replace(/\r\n/g,'\n').replace(/\n+$/,'');
           const message=tool==='send_message'?(canonicalArguments(tool,args) as {message:string}).message:'';
           const saves=['Saved the game','Saving the game\nSaved the game','Saving the game (this may take a moment!)Saved the game','Saving the game (this may take a moment!)\nSaved the game'];
           // Vanilla say broadcasts to players/console, while its RCON completion
           // packet is empty. This confirms processing, never player delivery.
-          const success=tool==='save_world'?saves.includes(reply):['','[Server] '+message,'[Rcon] '+message].includes(reply);
+          const success=tool==='save_world'?saves.includes(normalized):['','[Server] '+message,'[Rcon] '+message].includes(normalized);
           if(success)return finish({state:'succeeded',code:'RCON_CONFIRMED'});
-          if(/Unknown or incomplete command|Incorrect argument|Unknown command|No player was found|not allowed|permission/i.test(reply))return finish({state:'failed',code:'RCON_REJECTED'});
+          if(/Unknown or incomplete command|Incorrect argument|Unknown command|No player was found|not allowed|permission/i.test(normalized))return finish({state:'failed',code:'RCON_REJECTED'});
           return uncertain(); // Unexpected/translated plugin output is not proof of success.
         }
       }

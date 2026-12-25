@@ -150,7 +150,7 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
       const { workspaceId,serverId } = request.params as ServerParams; const server = await serverAccess(pool,config,workspaceId,serverId,userId(request),'players');
       if(!server.capabilities.includes('get_online_players')) return data(request,{serverId,items:[],observedAt:null,freshness:'unavailable',availability:'unsupported',source:server.provenance});
       const observation = (await pool.query('SELECT * FROM observations WHERE workspace_id=$1 AND server_id=$2',[workspaceId,serverId])).rows[0];
-      const current = await snapshot(pool,config,server); return data(request,{ serverId,items: current.freshness.state==='unavailable' ? [] : observation.players, observedAt:current.observedAt,freshness:current.freshness.state,availability:current.freshness.state==='unavailable' ? 'unavailable' : 'available',source:current.source.kind });
+      const current = await snapshot(pool,config,server); return data(request,{ serverId,items: current.freshness.state==='unavailable' ? [] : observation?.players ?? [], observedAt:current.observedAt,freshness:current.freshness.state,availability:current.freshness.state==='unavailable' ? 'unavailable' : 'available',source:current.source.kind });
     });
     api.get('/workspaces/:workspaceId/servers/:serverId/policies', { schema: { ...secured, params: serverParams, response: responses(envelope(policySchema)) } }, async (request,reply) => {
       const { workspaceId,serverId } = request.params as ServerParams; const value=policyDTO(await serverAccess(pool,config,workspaceId,serverId,userId(request))); reply.header('ETag',`"${value.revision}"`); return data(request,value);
