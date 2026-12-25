@@ -5,9 +5,12 @@ import { transaction } from './db.js';
 import { token,hash,seal,unseal,ApiError } from './security.js';
 import { adminAccess,prior,record } from './lifecycle.js';
 import { VerificationError,type HostVerifier } from './host-verifier.js';
+import type { CommandTier,WriteTool } from './operation-contract.js';
+import type { ConnectorLogEntry } from './log-reader.js';
 
 export type ConnectorReport={version:1;sequence:string;deploymentId:string;connectionState:'connected'|'unreachable';observedAt:string|null;
-  sample:{playersOnline:number;maxPlayers:number;players:string[]|null}|null;writeTools?:('send_message'|'save_world')[]};
+  sample:{playersOnline:number;maxPlayers:number;players:string[]|null;tps?:number|null;mspt?:number|null;software?:string|null;plugins?:string[]|null;recentLogs?:ConnectorLogEntry[]|null}|null;
+  writeTools?:WriteTool[];commandTiers?:CommandTier[]};
 type Context={workspaceId:string;userId:string;requestId:string;method:string;path:string;key:string};
 const enrollmentKey=(config:Config)=>createHmac('sha256',config.flowKey).update('sune-connector-enrollment:v1').digest();
 const missing=()=>new ApiError(404,'NOT_FOUND','Resource not found');
@@ -98,6 +101,14 @@ export async function rotateCredential(pool:pg.Pool,id:string,credential:string,
     return identityDTO(updated);
   });
 }
+function reportedCapabilities(report:ConnectorReport) {
+  return [
+    'get_server_status',
+    ...(report.sample!.players===null?[]:['get_online_players']),
+    ...(Array.isArray(report.sample!.recentLogs)?['read_console_logs']:[]),
+    ...(report.writeTools ?? [])
+  ];
+}
 export async function ingestReport(pool:pg.Pool,id:string,credential:string,report:ConnectorReport):Promise<{hasPendingJobs:boolean}> {
   if(BigInt(report.sequence)>9223372036854775807n)throw new ApiError(400,'INVALID_SEQUENCE','Sequence exceeds the wire limit');
   if(report.connectionState==='connected' && (!report.sample || !report.observedAt))throw new ApiError(400,'SAMPLE_REQUIRED','A successful read requires a timestamp and sample');
@@ -121,13 +132,23 @@ export async function ingestReport(pool:pg.Pool,id:string,credential:string,repo
     )).rows[0]!;
     if(report.connectionState==='connected' && state.last_observed_at && observed! < state.last_observed_at.getTime())throw new ApiError(409,'OBSERVATION_REGRESSION','Observation time must not move backwards');
     if(report.connectionState==='connected') {
-      const nextCaps=['get_server_status',...(report.sample!.players===null?[]:['get_online_players']),...(report.writeTools ?? [])];
+      const nextCaps=reportedCapabilities(report);
       if(JSON.stringify(row.connection_capabilities)!==JSON.stringify(nextCaps)) {
         await client.query('UPDATE connections SET capabilities=$3 WHERE workspace_id=$1 AND id=$2',[row.workspace_id,row.connection_id,JSON.stringify(nextCaps)]);
       }
     }
     if(state.server_id && report.connectionState==='connected') {
-      const sample=report.sample!,payload={adapterVersion:'sune-rcon/1',serverState:'online',metrics:{playersOnline:sample.playersOnline,maxPlayers:sample.maxPlayers}};
+      const sample=report.sample!;
+      const metrics:Record<string,number>={playersOnline:sample.playersOnline,maxPlayers:sample.maxPlayers};
+      if(typeof sample.tps==='number' && Number.isFinite(sample.tps))metrics.tps=sample.tps;
+      const payload={
+        adapterVersion:'sune-rcon/1',serverState:'online',metrics,
+        ...(typeof sample.mspt==='number' && Number.isFinite(sample.mspt)?{mspt:sample.mspt}:{}),
+        ...(typeof sample.software==='string' && sample.software?{software:sample.software}:{}),
+        ...(Array.isArray(sample.plugins)?{plugins:sample.plugins}:{}),
+        ...(Array.isArray(sample.recentLogs)?{recentLogs:sample.recentLogs}:{}),
+        ...(Array.isArray(report.commandTiers)?{commandTiers:report.commandTiers}:{})
+      };
       const players=sample.players?.map(name=>({uuid:null,name,gameRole:null,sessionStartedAt:null,pingMs:null})) ?? [];
       await client.query(
         `WITH seq AS (UPDATE connectors SET sequence=$3 WHERE workspace_id=$1 AND id=$2),
@@ -172,6 +193,6 @@ export function connectorVerifier(pool:pg.Pool):HostVerifier {
     const identity='connector:'+row.deployment_id;
     const registered=(await pool.query('SELECT external_server_id FROM servers WHERE workspace_id=$1 AND connection_id=$2',[binding.workspaceId,binding.connectionId])).rows[0];
     if(registered && registered.external_server_id!==identity)throw new VerificationError('SERVER_BINDING_MISMATCH');
-    return {externalServerId:identity,capabilities:['get_server_status',...(report.sample.players===null?[]:['get_online_players']),...(report.writeTools ?? [])],provenance:'adapter'};
+    return {externalServerId:identity,capabilities:reportedCapabilities(report),provenance:'adapter'};
   };
 }

@@ -7,7 +7,7 @@ import { adminAccess,prior,record } from './lifecycle.js';
 import { serverAccess,policyDTO } from './reads.js';
 import { agentAccess,type AgentProps } from './agent-access.js';
 import { connectorIdentity,lockedConnector } from './connector.js';
-import { canonicalArguments,jobHash,operationGroup,uuidPattern,type WriteTool,type OperationJob } from './operation-contract.js';
+import { canonicalArguments,classifyMinecraftCommand,jobHash,operationGroup,uuidPattern,type WriteTool,type OperationJob } from './operation-contract.js';
 
 type Row=pg.QueryResultRow;
 type Context={workspaceId:string;userId:string;requestId:string;method:string;path:string;key:string};
@@ -58,14 +58,21 @@ async function authority(client:pg.PoolClient,row:Row,approved:boolean) {
   const connector=(await client.query('SELECT * FROM connectors WHERE workspace_id=$1 AND id=$2 FOR SHARE',[row.workspace_id,row.connector_id])).rows[0];
   const report=(await client.query('SELECT body,received_at FROM connector_reports WHERE workspace_id=$1 AND connector_id=$2',[row.workspace_id,row.connector_id])).rows[0];
   const now=(await client.query('SELECT clock_timestamp() AS now')).rows[0].now as Date;
+  let tierAllowed=true;
+  if(row.tool==='run_command') {
+    try {
+      const {tier}=classifyMinecraftCommand((row.arguments as {command?:unknown})?.command);
+      tierAllowed=Array.isArray(report?.body?.commandTiers) && report.body.commandTiers.includes(tier);
+    }catch{tierAllowed=false;}
+  }
   return Boolean(grant?.state==='active' && grant.expires_at>now && grant.revision===row.grant_revision && grant.scopes.includes('mcp:write') &&
     grant.user_id===row.requester_id && grant.client_id===row.client_id && grant.instance_id===row.instance_id && grant.binding_version===row.binding_version &&
     instance?.state==='ready' && instance.server_id===row.server_id && instance.binding_version===row.binding_version &&
-    policy?.revision===row.policy_revision && policy.rules[operationGroup(row.tool)]==='approval' && entitlement?.status==='active' &&
+    policy?.revision===row.policy_revision && policy.rules[operationGroup(row.tool,row.arguments)]==='approval' && entitlement?.status==='active' &&
     host?.state==='ready' && host.provenance==='adapter' && host.mode==='connector' && host.binding_version===row.binding_version && host.capabilities.includes(row.tool) &&
     host.external_server_id==='connector:'+row.deployment_id && connector?.state==='active' && connector.expires_at>now && connector.connection_id===row.connection_id &&
     connector.deployment_id===row.deployment_id && connector.binding_version===row.binding_version && report?.body.connectionState==='connected' &&
-    report.body.writeTools?.includes(row.tool) && report.received_at>new Date(now.getTime()-30000) &&
+    report.body.writeTools?.includes(row.tool) && tierAllowed && report.received_at>new Date(now.getTime()-30000) &&
     Date.parse(report.body.observedAt)>now.getTime()-30000 && Date.parse(report.body.observedAt)<=now.getTime()+5000 && row.expires_at>now &&
     (!approved || row.approval_hash===row.payload_hash));
 }
@@ -149,7 +156,7 @@ export async function decideOperation(pool:pg.Pool,config:Config,ctx:Context,ser
     await record(client,ctx,body,id,'operation.'+(decision==='approve'?'approved':'rejected'),'operation');return operationDTO(row);
   });
 }
-export async function updateApprovalPolicy(pool:pg.Pool,config:Config,ctx:Context,serverId:string,rules:{messages:'approval'|'block';commands:'approval'|'block'},revision:number) {
+export async function updateApprovalPolicy(pool:pg.Pool,config:Config,ctx:Context,serverId:string,rules:{messages:'approval'|'block';commands:'approval'|'block';moderate?:'approval'|'block'},revision:number) {
   const body={rules,revision};return transaction(pool,async client=>{
     await adminAccess(client,ctx.workspaceId,ctx.userId,true);const server=await serverAccess(client as unknown as pg.Pool,config,ctx.workspaceId,serverId,ctx.userId);
     if(await prior(client,ctx,body))return policyDTO(server);

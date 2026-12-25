@@ -13,7 +13,7 @@ export async function assertProductionBackupIdentity(client:pg.Client,expectedDa
   if(identity.database!==expectedDatabase)throw new OperationsError('DATABASE_TARGET_MISMATCH');
   if(identity.login!==productionBackupLogin || identity.session!==productionBackupLogin)throw new OperationsError('SAFE_OPERATIONS_ROLE_REQUIRED');
   const schema=await supportedSchema(client,expectedDatabase);
-  if(![4,8].includes(schema.history.length))throw new OperationsError('SUPPORTED_PRODUCTION_SCHEMA_REQUIRED');
+  if(![4,8,schema.manifest.length].includes(schema.history.length))throw new OperationsError('SUPPORTED_PRODUCTION_SCHEMA_REQUIRED');
   const roles=[productionBackupLogin,productionBackupProfile];
   const found=(await client.query('SELECT rolname,rolcanlogin,rolinherit,rolsuper,rolcreatedb,rolcreaterole,rolbypassrls,rolreplication FROM pg_roles WHERE rolname=ANY($1::text[])',[roles])).rows;
   if(found.length!==2 || found.some(role=>role.rolsuper || role.rolcreatedb || role.rolcreaterole || role.rolbypassrls || role.rolreplication || !role.rolinherit || role.rolcanlogin!==(role.rolname===productionBackupLogin)))throw new OperationsError('SAFE_OPERATIONS_ROLE_REQUIRED');

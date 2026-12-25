@@ -1444,12 +1444,25 @@
                   },
                   "writeTools": {
                     "type": "array",
-                    "maxItems": 2,
+                    "maxItems": 3,
                     "uniqueItems": true,
                     "items": {
                       "enum": [
                         "send_message",
-                        "save_world"
+                        "save_world",
+                        "run_command"
+                      ]
+                    }
+                  },
+                  "commandTiers": {
+                    "type": "array",
+                    "maxItems": 3,
+                    "uniqueItems": true,
+                    "items": {
+                      "enum": [
+                        "world",
+                        "moderation",
+                        "operator"
                       ]
                     }
                   },
@@ -1484,6 +1497,84 @@
                                 "items": {
                                   "type": "string",
                                   "pattern": "^[A-Za-z0-9_]{1,16}$"
+                                }
+                              }
+                            ]
+                          },
+                          "tps": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 20
+                          },
+                          "mspt": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 10000
+                          },
+                          "software": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 100
+                          },
+                          "plugins": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "array",
+                                "maxItems": 50,
+                                "uniqueItems": true,
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 60
+                                }
+                              }
+                            ]
+                          },
+                          "recentLogs": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "array",
+                                "maxItems": 30,
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "occurredAt": {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    },
+                                    "type": {
+                                      "enum": [
+                                        "INFO",
+                                        "WARNING",
+                                        "ERROR"
+                                      ]
+                                    },
+                                    "text": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 240
+                                    }
+                                  },
+                                  "required": [
+                                    "occurredAt",
+                                    "type",
+                                    "text"
+                                  ]
                                 }
                               }
                             ]
@@ -2126,7 +2217,8 @@
                         "tool": {
                           "enum": [
                             "send_message",
-                            "save_world"
+                            "save_world",
+                            "run_command"
                           ]
                         },
                         "arguments": {
@@ -7028,7 +7120,8 @@
                               "tool": {
                                 "enum": [
                                   "send_message",
-                                  "save_world"
+                                  "save_world",
+                                  "run_command"
                                 ]
                               },
                               "arguments": {
@@ -7317,7 +7410,8 @@
                         "tool": {
                           "enum": [
                             "send_message",
-                            "save_world"
+                            "save_world",
+                            "run_command"
                           ]
                         },
                         "arguments": {
@@ -7627,7 +7721,8 @@
                         "tool": {
                           "enum": [
                             "send_message",
-                            "save_world"
+                            "save_world",
+                            "run_command"
                           ]
                         },
                         "arguments": {
@@ -7863,6 +7958,12 @@
                     ]
                   },
                   "commands": {
+                    "enum": [
+                      "approval",
+                      "block"
+                    ]
+                  },
+                  "moderate": {
                     "enum": [
                       "approval",
                       "block"
@@ -9939,6 +10040,22 @@
                             "string"
                           ],
                           "format": "date-time"
+                        },
+                        "mspt": {
+                          "type": [
+                            "null",
+                            "number"
+                          ],
+                          "minimum": 0
+                        },
+                        "plugins": {
+                          "type": [
+                            "null",
+                            "array"
+                          ],
+                          "items": {
+                            "type": "string"
+                          }
                         },
                         "capabilities": {
                           "type": "array",

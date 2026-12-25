@@ -38,7 +38,7 @@ before(async()=>{
   await cluster.initialise();await cluster.start();await cluster.createDatabase(database);
   config=readConfig({NODE_ENV:'test',DATABASE_URL:`postgresql://sune_upgrade_admin:${password}@127.0.0.1:${port}/${database}`});
   pool=createPool(config);admin=await pool.connect();
-  const manifest=await migrationManifest();assert.equal(manifest.length,8);
+  const manifest=await migrationManifest();assert.equal(manifest.length,9);
   await admin.query('BEGIN');
   try{
     await admin.query('CREATE TABLE schema_migrations(name text PRIMARY KEY,checksum text NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())');
@@ -91,7 +91,7 @@ async function assertBaselinePreserved(){
     assert.deepEqual(rows,table.rows,'Upgrade preserves existing '+table.name+' rows');
   }
   const history=(await admin.query('SELECT name,checksum FROM schema_migrations ORDER BY name')).rows;
-  assert.deepEqual(history.slice(0,4),baseline.history);assert.equal(history.length,8);
+  assert.deepEqual(history.slice(0,4),baseline.history);assert.equal(history.length,9);
 }
 
 test('Release 004 saved encrypted snapshot restores and quarantines only the rehearsal target',async()=>{

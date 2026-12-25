@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import type pg from 'pg';
 import type { Config } from './config.js';
 import { ApiError } from './security.js';
 import { metricNames, policyDefaults, tools } from './registry.js';
+import { writeTools, type WriteTool } from './operation-contract.js';
 
 export async function workspaceAccess(pool: pg.Pool, workspaceId: string, userId: string) {
   const result = await pool.query('SELECT w.*,m.role FROM workspaces w JOIN memberships m ON m.workspace_id=w.id WHERE w.id=$1 AND m.user_id=$2',[workspaceId,userId]);
@@ -19,17 +21,42 @@ export async function serverAccess(pool: pg.Pool, config: Config, workspaceId: s
 export function workspaceDTO(row: pg.QueryResultRow) { return { id:row.id,name:row.name,revision:row.revision,createdAt:row.created_at.toISOString() }; }
 export function serverDTO(row: pg.QueryResultRow) { return { id:row.id,workspaceId:row.workspace_id,name:row.name,connectionId:row.connection_id,hostType:row.host_type,externalServerId:row.external_server_id,revision:row.revision,createdAt:row.created_at.toISOString() }; }
 export function capabilities(server:pg.QueryResultRow) { return tools.map(tool => {
+  const isWrite=writeTools.includes(tool.name as WriteTool);
   const supported=tool.name==='get_operation'?server.capabilities?.includes('get_server_status'):
-    (tool.readOnly || ['send_message','save_world'].includes(tool.name)) && server.capabilities?.includes(tool.name);
-  return {tool:tool.name,supported:Boolean(supported),reason:supported?null:['send_message','save_world'].includes(tool.name)?'HOST_WRITE_UNAVAILABLE':tool.readOnly?'UNSUPPORTED':'NOT_IMPLEMENTED',revision:server.binding_version,features:[]};
+    (tool.readOnly || isWrite) && server.capabilities?.includes(tool.name);
+  return {tool:tool.name,supported:Boolean(supported),reason:supported?null:isWrite?'HOST_WRITE_UNAVAILABLE':tool.readOnly?'UNSUPPORTED':'NOT_IMPLEMENTED',revision:server.binding_version,features:[]};
 }); }
+function deterministicEntryId(serverId: string, index: number, occurredAt: string, text: string) {
+  const hex = createHash('sha256').update(`${serverId}:${index}:${occurredAt}:${text}`).digest('hex');
+  return `${hex.slice(0,8)}-${hex.slice(8,12)}-4${hex.slice(13,16)}-a${hex.slice(17,20)}-${hex.slice(20,32)}`;
+}
+export function consoleEntriesFromObservation(serverId: string, observation: pg.QueryResultRow | undefined, limit = 50) {
+  const raw = observation?.payload?.recentLogs;
+  if (!Array.isArray(raw)) return [];
+  const slice = raw.slice(-Math.max(1, Math.min(limit, 100)));
+  return slice.map((entry: { occurredAt?: string; type?: string; text?: string }, index: number) => {
+    const occurredAt = typeof entry?.occurredAt === 'string' && Number.isFinite(Date.parse(entry.occurredAt))
+      ? new Date(entry.occurredAt).toISOString() : new Date().toISOString();
+    const type = entry?.type === 'WARNING' || entry?.type === 'ERROR' ? entry.type : 'INFO';
+    const text = typeof entry?.text === 'string' ? entry.text.slice(0, 240) : '';
+    return {
+      id: deterministicEntryId(serverId, index, occurredAt, text),
+      serverId,
+      sequence: String(index + 1),
+      occurredAt,
+      type,
+      text,
+      operationId: null
+    };
+  }).filter(item => item.text.length > 0);
+}
 export function snapshotFromObservation(config: Config, server: pg.QueryResultRow, observation: pg.QueryResultRow | undefined) {
   if (!observation || observation.binding_version!==server.binding_version || (!config.fixtures && observation.source_kind==='fixture')) {
     return {
       serverId:server.id, observedAt:null,receivedAt:null,source:{kind:server.provenance,connectionId:server.connection_id,adapterVersion:null},
       connectionState:server.connection_state==='revoked' ? 'revoked' : 'unreachable',serverState:'unknown',freshness:{state:'unavailable',maxAgeSeconds:30},
       metrics:Object.fromEntries(metricNames.map(name => [name,null])),metricAvailability:Object.fromEntries(metricNames.map(name => [name,'no_sample'])),
-      software:null,world:null,lastRestartAt:null,capabilities:capabilities(server)
+      software:null,world:null,lastRestartAt:null,mspt:null,plugins:null,capabilities:capabilities(server)
     };
   }
   const data = observation.payload;
@@ -42,7 +69,10 @@ export function snapshotFromObservation(config: Config, server: pg.QueryResultRo
     source:{kind:observation.source_kind,connectionId:server.connection_id,adapterVersion:data.adapterVersion ?? null},
     connectionState:server.connection_state==='revoked' ? 'revoked' : server.connection_state==='unreachable' ? 'unreachable' : observation.connection_state,
     serverState:data.serverState,freshness:{state:fresh ? 'fresh' : 'stale',maxAgeSeconds:30},metrics,metricAvailability:availability,
-    software:data.software ?? null,world:data.world ?? null,lastRestartAt:data.lastRestartAt ?? null,capabilities:capabilities(server)
+    software:data.software ?? null,world:data.world ?? null,lastRestartAt:data.lastRestartAt ?? null,
+    mspt:typeof data.mspt==='number' ? data.mspt : null,
+    plugins:Array.isArray(data.plugins) ? data.plugins : null,
+    capabilities:capabilities(server)
   };
 }
 export async function snapshot(pool: pg.Pool, config: Config, server: pg.QueryResultRow) {

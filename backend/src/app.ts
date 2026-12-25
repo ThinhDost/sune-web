@@ -11,7 +11,7 @@ import { ApiError, cursor, readCursor, hash } from './security.js';
 import { authenticate, csrf, cookieName, localLogin } from './sessions.js';
 import { registerOIDC } from './oidc.js';
 import { registerDiscord, type AuthFetch } from './discord.js';
-import { workspaceAccess, serverAccess, instanceAccess, workspaceDTO, serverDTO, instanceDTO, snapshot, snapshotFromObservation, policyDTO } from './reads.js';
+import { workspaceAccess, serverAccess, instanceAccess, workspaceDTO, serverDTO, instanceDTO, snapshot, snapshotFromObservation, consoleEntriesFromObservation, policyDTO } from './reads.js';
 import { createWorkspace, renameWorkspace } from './workspaces.js';
 import { object, uuid, text, listQuery, workspaceParams, serverParams, instanceParams, workspaceBody, errorSchema, envelope, workspaceSchema, serverSchema, instanceSchema, collection } from './schema.js';
 import { snapshotSchema, playerSchema } from './registry.js';
@@ -162,14 +162,14 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
       const selectedRow = (query.serverId ? serverRows.rows.find(row => row.id === query.serverId) : undefined) ?? serverRows.rows[0];
       let detail: Record<string, unknown> | null = null;
       if (selectedRow) {
-        const wantStatus = selectedRow.rules.status === 'allow', wantPlayers = selectedRow.rules.players === 'allow';
+        const wantStatus = selectedRow.rules.status === 'allow', wantPlayers = selectedRow.rules.players === 'allow', wantLogs = selectedRow.rules.logs === 'allow';
         const [observationResult, operationsResult] = await Promise.all([
-          wantStatus || wantPlayers ? pool.query('SELECT * FROM observations WHERE workspace_id=$1 AND server_id=$2', [workspaceId, selectedRow.id]) : Promise.resolve({ rows: [] }),
+          wantStatus || wantPlayers || wantLogs ? pool.query('SELECT * FROM observations WHERE workspace_id=$1 AND server_id=$2', [workspaceId, selectedRow.id]) : Promise.resolve({ rows: [] }),
           isAdmin ? listOperationsForServer(pool, workspaceId, selectedRow.id) : Promise.resolve(null)
         ]);
         const observation = observationResult.rows[0];
         const snap = wantStatus || wantPlayers ? snapshotFromObservation(config, selectedRow, observation) : null;
-        detail = { serverId: selectedRow.id, policies: policyDTO(selectedRow) };
+        detail = { serverId: selectedRow.id, policies: policyDTO(selectedRow), commandTiers: observation?.binding_version === selectedRow.binding_version && Array.isArray(observation?.payload?.commandTiers) ? observation.payload.commandTiers : [] };
         if (wantStatus) detail.snapshot = snap;
         else detail.snapshotError = 'POLICY_BLOCKED';
         if (wantPlayers) {
@@ -177,6 +177,9 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
             ? { serverId: selectedRow.id, items: [], observedAt: null, freshness: 'unavailable', availability: 'unsupported', source: selectedRow.provenance }
             : { serverId: selectedRow.id, items: snap!.freshness.state === 'unavailable' ? [] : observation?.players ?? [], observedAt: snap!.observedAt, freshness: snap!.freshness.state, availability: snap!.freshness.state === 'unavailable' ? 'unavailable' : 'available', source: snap!.source.kind };
         } else detail.playersError = 'POLICY_BLOCKED';
+        if (wantLogs && selectedRow.capabilities.includes('read_console_logs') && observation?.binding_version === selectedRow.binding_version && Array.isArray(observation?.payload?.recentLogs)) {
+          detail.console = { items: consoleEntriesFromObservation(selectedRow.id, observation, 30), nextCursor: null };
+        }
         if (isAdmin && operationsResult) detail.operations = operationsResult;
       }
       return data(request, {
@@ -221,7 +224,14 @@ export async function buildApp(pool: pg.Pool, config: Config, options: { logging
       const anchor = after ? (await pool.query('SELECT sequence FROM console_entries WHERE workspace_id=$1 AND server_id=$2 AND id=$3',[workspaceId,serverId,after])).rows[0] : null;
       if (after && !anchor) throw new ApiError(400,'INVALID_CURSOR','Console cursor is no longer available');
       const result = await pool.query('SELECT id,server_id,sequence,occurred_at,type,text FROM console_entries WHERE workspace_id=$1 AND server_id=$2 AND ($3::bigint IS NULL OR sequence>$3) ORDER BY sequence LIMIT $4',[workspaceId,serverId,anchor?.sequence ?? null,limit+1]);
-      const rows = result.rows.slice(0,limit); return data(request,{ items:rows.map(row => ({id:row.id,serverId:row.server_id,sequence:row.sequence,occurredAt:row.occurred_at.toISOString(),type:row.type,text:row.text,operationId:null})),nextCursor:result.rows.length>limit ? cursor(rows.at(-1)!.id,scope,config.cursorKey) : null });
+      const rows = result.rows.slice(0,limit);
+      if (!after && rows.length === 0) {
+        const observation = (await pool.query('SELECT payload,binding_version FROM observations WHERE workspace_id=$1 AND server_id=$2', [workspaceId, serverId])).rows[0];
+        if (observation?.binding_version === server.binding_version && Array.isArray(observation?.payload?.recentLogs)) {
+          return data(request, { items: consoleEntriesFromObservation(serverId, observation, limit), nextCursor: null });
+        }
+      }
+      return data(request,{ items:rows.map(row => ({id:row.id,serverId:row.server_id,sequence:row.sequence,occurredAt:row.occurred_at.toISOString(),type:row.type,text:row.text,operationId:null})),nextCursor:result.rows.length>limit ? cursor(rows.at(-1)!.id,scope,config.cursorKey) : null });
     });
     api.get('/workspaces/:workspaceId/entitlements', { schema: { ...secured, params:workspaceParams,response:responses(envelope(object({ workspaceId:uuid,instanceLimit:{type:'integer',minimum:0},planVersion:text,status:{enum:['active','suspended']} }))) } }, async request => {
       const { workspaceId } = request.params as WorkspaceParams; await workspaceAccess(pool,workspaceId,userId(request));

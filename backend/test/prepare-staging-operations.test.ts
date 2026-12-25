@@ -86,7 +86,7 @@ test('Private owned password precedes CREATE ROLE; effective reader can observe 
     ownedPassword=secret;await saveStagingOperationsEnvironment(directory,privateUrl(secret));
     const saved=parseEnv(await readFile(join(directory,'.local/releases/staging-operations.env'),'utf8'));assert.equal(saved.OPERATOR_PASSWORD,secret);
   }));
-  assert.equal(proof.deployReady,true);assert.equal(proof.migrationCount,8);assert.equal(proof.tableCount,30);assert.equal(proof.retentionApply,false);
+  assert.equal(proof.deployReady,true);assert.equal(proof.migrationCount,9);assert.equal(proof.tableCount,30);assert.equal(proof.retentionApply,false);
   assert.equal(JSON.stringify(proof).includes(ownedPassword),false);assert.equal(JSON.stringify(proof).includes('postgresql://'),false);
   const reader=await connect('sune_staging',login,ownedPassword);
   try {

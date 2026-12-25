@@ -6,6 +6,7 @@ export const tools = [
   { name: 'read_console_logs', group: 'logs', readOnly: true, input: object({ limit: { type: 'integer', minimum: 1, maximum: 100 } }, ['limit']) },
   { name: 'get_operation', group: 'status', readOnly: true, input: object({ operationId: uuid }) },
   { name: 'save_world', group: 'commands', readOnly: false, input: object({requestId:uuid}) },
+  { name: 'run_command', group: 'commands', readOnly: false, input: object({requestId:uuid,command:{type:'string',minLength:1,maxLength:250,pattern:'^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029;]+$'}}) },
   { name: 'start_server', group: 'restart', readOnly: false, input: object({}) },
   { name: 'restart_server', group: 'restart', readOnly: false, input: object({ requireEmpty: { type: 'boolean' } }) },
   { name: 'stop_server', group: 'stop', readOnly: false, input: object({}) },
@@ -14,8 +15,8 @@ export const tools = [
   { name: 'ban_player', group: 'moderate', readOnly: false, input: object({ uuid, reason: { type: 'string', maxLength: 300 } }, ['uuid']) },
   { name: 'whitelist_player', group: 'moderate', readOnly: false, input: object({ uuid }) }
 ] as const;
-// Only send_message and save_world have approved dispatch. Lifecycle, moderation,
-// arbitrary console, shell, file deletion and restore remain unsupported.
+// Only send_message, save_world and tier-allowlisted run_command have approved dispatch.
+// Lifecycle, arbitrary console, shell, file deletion and restore remain unsupported.
 export const metricNames = ['tps','memoryUsedBytes','memoryTotalBytes','cpuPercent','pingMs','uptimeSeconds','playersOnline','maxPlayers'] as const;
 export const metricsSchema = object(Object.fromEntries(metricNames.map(name => [name, { type: ['number','null'], minimum: 0, ...(name === 'tps' ? { maximum: 20 } : name === 'cpuPercent' ? { maximum: 100 } : {}) }])));
 export const snapshotSchema = object({
@@ -25,6 +26,8 @@ export const snapshotSchema = object({
   freshness: object({ state: { enum: ['fresh','stale','unavailable'] }, maxAgeSeconds: { type: 'integer' } }), metrics: metricsSchema,
   metricAvailability: { type: 'object', additionalProperties: { enum: ['unsupported','no_sample','stale'] } },
   software: { type: ['string','null'] }, world: { type: ['string','null'] }, lastRestartAt: { type: ['string','null'], format: 'date-time' },
+  mspt: { type: ['number','null'], minimum: 0 },
+  plugins: { type: ['array','null'], items: { type: 'string' } },
   capabilities: { type: 'array', items: object({ tool: { type: 'string' }, supported: { type: 'boolean' }, reason: { type: ['string','null'] }, revision: { type: 'integer' }, features: { type: 'array', items: { type: 'string' } } }) }
-});
+}, ['serverId','observedAt','receivedAt','source','connectionState','serverState','freshness','metrics','metricAvailability','software','world','lastRestartAt','capabilities']);
 export const playerSchema = object({ uuid: { type: ['string','null'], format: 'uuid' }, name: { type: 'string' }, gameRole: { type: ['string','null'] }, sessionStartedAt: { type: ['string','null'], format: 'date-time' }, pingMs: { type: ['number','null'], minimum: 0 } });

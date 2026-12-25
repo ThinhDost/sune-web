@@ -8,7 +8,18 @@ import { object,uuid,envelope,errorSchema } from './schema.js';
 
 const secret={type:'string',pattern:'^[A-Za-z0-9_-]{43}$'};
 const date={type:'string',format:'date-time'};
-const schema={version:{const:1},sequence:{type:'string',pattern:'^[1-9][0-9]{0,18}$'},deploymentId:uuid,connectionState:{enum:['connected','unreachable']},observedAt:{type:['string','null'],format:'date-time'},writeTools:{type:'array',maxItems:2,uniqueItems:true,items:{enum:['send_message','save_world']}},sample:{anyOf:[{type:'null'},object({playersOnline:{type:'integer',minimum:0,maximum:100000},maxPlayers:{type:'integer',minimum:1,maximum:100000},players:{anyOf:[{type:'null'},{type:'array',maxItems:100,uniqueItems:true,items:{type:'string',pattern:'^[A-Za-z0-9_]{1,16}$'}}]}})]}};
+const logEntrySchema=object({occurredAt:date,type:{enum:['INFO','WARNING','ERROR']},text:{type:'string',minLength:1,maxLength:240}});
+const sampleSchema=object({
+  playersOnline:{type:'integer',minimum:0,maximum:100000},
+  maxPlayers:{type:'integer',minimum:1,maximum:100000},
+  players:{anyOf:[{type:'null'},{type:'array',maxItems:100,uniqueItems:true,items:{type:'string',pattern:'^[A-Za-z0-9_]{1,16}$'}}]},
+  tps:{type:['number','null'],minimum:0,maximum:20},
+  mspt:{type:['number','null'],minimum:0,maximum:10000},
+  software:{type:['string','null'],maxLength:100},
+  plugins:{anyOf:[{type:'null'},{type:'array',maxItems:50,uniqueItems:true,items:{type:'string',minLength:1,maxLength:60}}]},
+  recentLogs:{anyOf:[{type:'null'},{type:'array',maxItems:30,items:logEntrySchema}]}
+},['playersOnline','maxPlayers','players']);
+const schema={version:{const:1},sequence:{type:'string',pattern:'^[1-9][0-9]{0,18}$'},deploymentId:uuid,connectionState:{enum:['connected','unreachable']},observedAt:{type:['string','null'],format:'date-time'},writeTools:{type:'array',maxItems:3,uniqueItems:true,items:{enum:['send_message','save_world','run_command']}},commandTiers:{type:'array',maxItems:3,uniqueItems:true,items:{enum:['world','moderation','operator']}},sample:{anyOf:[{type:'null'},sampleSchema]}};
 const failures={'4xx':errorSchema,'5xx':errorSchema};
 const identity={connectorId:uuid,connectionId:uuid,deploymentId:uuid,bindingVersion:{type:'integer',minimum:1},generation:{type:'integer',minimum:1},expiresAt:date,pollSeconds:{const:10}};
 function bearer(authorization:string|undefined) {
@@ -33,7 +44,7 @@ export function registerConnectorMachine(app:FastifyInstance,pool:pg.Pool,config
     try{return {data:await rotateCredential(pool,(request.params as {connectorId:string}).connectorId,bearer(request.headers.authorization),request.body as {rotationId:string;deploymentId:string;nextCredential:string}),meta:{requestId:request.id}};}
     catch(error){if(error instanceof ApiError && error.code==='ROTATION_RATE_LIMITED')reply.header('retry-after','60');throw error;}
   });
-  app.post('/api/v1/connectors/:connectorId/reports',{schema:{security:[{connector:[]}],params:object({connectorId:uuid}),body:object(schema,Object.keys(schema).filter(key=>key!=='writeTools')),response:{204:{type:'null'},...failures}}},async(request,reply)=>{
+  app.post('/api/v1/connectors/:connectorId/reports',{schema:{security:[{connector:[]}],params:object({connectorId:uuid}),body:object(schema,Object.keys(schema).filter(key=>!['writeTools','commandTiers'].includes(key))),response:{204:{type:'null'},...failures}}},async(request,reply)=>{
     const credential=bearer(request.headers.authorization);
     const result=await ingestReport(pool,(request.params as {connectorId:string}).connectorId,credential,request.body as ConnectorReport);
     reply.header('x-sune-has-jobs',result.hasPendingJobs?'1':'0');

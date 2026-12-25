@@ -6,7 +6,7 @@ import { ApiError } from './security.js';
 import { adminAccess,idempotencyKey,revisionHeader } from './lifecycle.js';
 import { listOperations,getOperation,decideOperation,updateApprovalPolicy,pollOperation,startOperation,finishOperation,type OperationOutcome } from './operations.js';
 
-export const operationSchema=object({id:uuid,serverId:uuid,instanceId:uuid,tool:{enum:['send_message','save_world']},arguments:{type:'object',additionalProperties:true},
+export const operationSchema=object({id:uuid,serverId:uuid,instanceId:uuid,tool:{enum:['send_message','save_world','run_command']},arguments:{type:'object',additionalProperties:true},
   payloadHash:{type:'string',pattern:'^[a-f0-9]{64}$'},bindingVersion:{type:'integer'},policyRevision:{type:'integer'},
   state:{enum:['pending','approved','rejected','canceled','executing','succeeded','failed','unknown','expired']},revision:{type:'integer'},
   requesterId:uuid,clientId:text,approverId:{type:['string','null'],format:'uuid'},createdAt:{type:'string',format:'date-time'},expiresAt:{type:'string',format:'date-time'},
@@ -28,9 +28,9 @@ export function registerOperationAdmin(api:FastifyInstance,pool:pg.Pool,config:C
     const value=await decideOperation(pool,config,{workspaceId,userId:request.principal!.userId,requestId:request.id,method:request.method,path:`/api/v1/workspaces/${workspaceId}/servers/${serverId}/operations/${operationId}/decision`,key:idempotencyKey(request.headers['idempotency-key'])},serverId,operationId,input.decision,input.payloadHash,revisionHeader(request.headers['if-match']));
     reply.header('ETag',`"${value.revision}"`);return data(request,value);
   });
-  api.patch('/workspaces/:workspaceId/servers/:serverId/policies',{schema:{security,params:serverParams,body:object({messages:{enum:['approval','block']},commands:{enum:['approval','block']}}),response:{200:envelope({type:'object',additionalProperties:true}),...failures}}},async(request,reply)=>{
+  api.patch('/workspaces/:workspaceId/servers/:serverId/policies',{schema:{security,params:serverParams,body:object({messages:{enum:['approval','block']},commands:{enum:['approval','block']},moderate:{enum:['approval','block']}},['messages','commands']),response:{200:envelope({type:'object',additionalProperties:true}),...failures}}},async(request,reply)=>{
     const {workspaceId,serverId}=request.params as Params;
-    const value=await updateApprovalPolicy(pool,config,{workspaceId,userId:request.principal!.userId,requestId:request.id,method:request.method,path:`/api/v1/workspaces/${workspaceId}/servers/${serverId}/policies`,key:idempotencyKey(request.headers['idempotency-key'])},serverId,request.body as {messages:'approval'|'block';commands:'approval'|'block'},revisionHeader(request.headers['if-match']));
+    const value=await updateApprovalPolicy(pool,config,{workspaceId,userId:request.principal!.userId,requestId:request.id,method:request.method,path:`/api/v1/workspaces/${workspaceId}/servers/${serverId}/policies`,key:idempotencyKey(request.headers['idempotency-key'])},serverId,request.body as {messages:'approval'|'block';commands:'approval'|'block';moderate?:'approval'|'block'},revisionHeader(request.headers['if-match']));
     reply.header('ETag',`"${value.revision}"`);return data(request,value);
   });
 }

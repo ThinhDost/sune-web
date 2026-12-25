@@ -50,7 +50,7 @@ test('Credential persistence precedes role creation; staging migration/grants le
     runtimePassword=secret;const url=`postgresql://sune_runtime_staging:${secret}@127.0.0.1:${port}/sune_staging`;
     await saveStagingEnvironment(directory,stagingValues({},url));
   }});
-  assert.equal(proof.tableCount,30);assert.equal(proof.migrationCount,8);assert.equal(proof.fixturesSeeded,false);assert.ok(!JSON.stringify(proof).includes(runtimePassword));
+  assert.equal(proof.tableCount,30);assert.equal(proof.migrationCount,9);assert.equal(proof.fixturesSeeded,false);assert.ok(!JSON.stringify(proof).includes(runtimePassword));
   const saved=parseEnv(await readFile(join(directory,'.env.staging'),'utf8'));assert.equal(saved.RUNTIME_PASSWORD,runtimePassword);assert.equal(saved.PUBLIC_ORIGIN,target.origin);
   const runtime=await connect('sune_staging',target.runtimeRole,runtimePassword),stage=await connect('sune_staging');
   try{
@@ -102,7 +102,7 @@ test('Wrong actual database, unrelated schema and unsafe credential file fail be
     await stage.query('CREATE SCHEMA unrelated; CREATE TABLE unrelated.keep_data(value int); INSERT INTO unrelated.keep_data VALUES(7)');
     await assert.rejects(prepareStagingDatabase(control,target,{...base,connectDatabase:connect}),/SCHEMA_UNSUPPORTED/);assert.equal(persisted,false);
     assert.equal((await stage.query('SELECT value FROM unrelated.keep_data')).rows[0].value,7);
-    assert.equal((await stage.query('SELECT count(*)::int n FROM schema_migrations')).rows[0].n,8);
+    assert.equal((await stage.query('SELECT count(*)::int n FROM schema_migrations')).rows[0].n,9);
   }finally{await stage.end();}
   const badRoot=await mkdtemp(join(tmpdir(),'sune-stage-file-refuse-'));await mkdir(join(badRoot,'.env.staging'));
   await assert.rejects(saveStagingEnvironment(badRoot,{RUNTIME_PASSWORD:'synthetic'}),/PRIVATE_FILE_REQUIRED/);

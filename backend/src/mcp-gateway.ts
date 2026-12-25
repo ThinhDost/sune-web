@@ -6,7 +6,7 @@ import { CfWorkerJsonSchemaValidator } from '@modelcontextprotocol/server/valida
 import { z } from 'zod';
 import type { Config } from './config.js';
 import { agentAccess, type AgentProps } from './agent-access.js';
-import { snapshot } from './reads.js';
+import { snapshot, consoleEntriesFromObservation } from './reads.js';
 import { ApiError } from './security.js';
 import { tools } from './registry.js';
 import { proposeOperation,getOperation } from './operations.js';
@@ -16,40 +16,58 @@ export async function mcpGateway(request:Request,pool:pg.Pool,config:Config,inst
   if(request.headers.has('origin') && request.headers.get('origin')!==config.origin) return Response.json({error:'Origin rejected'},{status:403});
   const current=await agentAccess(pool,config,instanceId,props,clientId);
   if(request.method==='POST' && !tokenScopes.includes('mcp:write')) {
-    let input;try{input=await request.clone().json() as {method?:string;params?:{name?:string}};}catch{/* SDK validates malformed JSON. */}
-    if(input?.method==='tools/call' && writeTools.includes(input.params?.name as WriteTool) && current.capabilities.includes(input.params!.name!) && current.rules[operationGroup(input.params!.name as WriteTool)]==='approval')return Response.json({error:'insufficient_scope'},
+    let input;try{input=await request.clone().json() as {method?:string;params?:{name?:string;arguments?:unknown}};}catch{/* SDK validates malformed JSON. */}
+    if(input?.method==='tools/call' && writeTools.includes(input.params?.name as WriteTool) && current.capabilities.includes(input.params!.name!) && current.rules[operationGroup(input.params!.name as WriteTool,input.params?.arguments)]==='approval')return Response.json({error:'insufficient_scope'},
       {status:403,headers:{'cache-control':'no-store','WWW-Authenticate':`Bearer error="insufficient_scope", scope="mcp:read mcp:write", resource_metadata="${config.origin}/.well-known/oauth-protected-resource/mcp/${instanceId}"`}});
   }
   const handler=createMcpHandler(()=>{
     const server=new McpServer({name:'Sune',version:'0.3.0'},{jsonSchemaValidator:new CfWorkerJsonSchemaValidator()});
     for(const tool of tools.filter(tool=>tool.readOnly || writeTools.includes(tool.name as WriteTool))) {
       const write=writeTools.includes(tool.name as WriteTool),operationRead=tool.name==='get_operation';
+      const policyAllowed=tool.name==='run_command'?(current.rules.commands==='approval' || current.rules.moderate==='approval'):current.rules[tool.group]===(write?'approval':'allow');
       if(operationRead?!current.capabilities.includes('get_server_status'):
-        !current.capabilities.includes(tool.name) || current.rules[tool.group]!== (write?'approval':'allow')) continue;
-      server.registerTool(tool.name,{description:write?'Propose '+tool.name+' for this server. Requires mcp:write. Returns an operation awaiting human approval on Sune; does not execute immediately. Supply a UUID requestId and reuse it only when retrying this exact proposal.':operationRead?'Read the state of your own operation. Unknown means it may have run; do not automatically propose it again.':tool.name==='get_server_status'?'Read the latest Minecraft observation, including freshness and unsupported metrics.':tool.name==='get_online_players'?'Read the latest available player observation.':'Read stored console history; this is not a console command interface.',
+        !current.capabilities.includes(tool.name) || !policyAllowed) continue;
+      const description=tool.name==='run_command'
+        ?'Propose a typed Minecraft command within the 3-tier safety allowlist (world: time/weather/difficulty/gamerule/save-all; moderation: kick/ban/pardon/whitelist; operator: gamemode/tp/give/summon/effect/enchant/xp/title/playsound/particle/setblock/fill<=4096). Dangerous commands (stop/op/deop/reload/execute) are always blocked. Requires mcp:write and human Hanko approval on Sune; supply a UUID requestId.'
+        :write?'Propose '+tool.name+' for this server. Requires mcp:write. Returns an operation awaiting human approval on Sune; does not execute immediately. Supply a UUID requestId and reuse it only when retrying this exact proposal.'
+        :operationRead?'Read the state of your own operation. Unknown means it may have run; do not automatically propose it again.'
+        :tool.name==='get_server_status'?'Read the latest Minecraft observation, including TPS, MSPT, software, plugins, freshness and unsupported metrics.'
+        :tool.name==='get_online_players'?'Read the latest available player observation.'
+        :'Read recent scrubbed server console logs (read-only diagnostics; not a console command interface).';
+      server.registerTool(tool.name,{description,
         inputSchema:tool.name==='read_console_logs'?z.strictObject({limit:z.number().int().min(1).max(100)}):operationRead?z.strictObject({operationId:z.uuid()}):
-          tool.name==='save_world'?z.strictObject({requestId:z.uuid()}):tool.name==='send_message'?z.strictObject({requestId:z.uuid(),message:z.string().min(1).max(300),target:z.strictObject({kind:z.literal('broadcast')})}):z.strictObject({}),
+          tool.name==='save_world'?z.strictObject({requestId:z.uuid()}):
+          tool.name==='run_command'?z.strictObject({requestId:z.uuid(),command:z.string().min(1).max(250)}):
+          tool.name==='send_message'?z.strictObject({requestId:z.uuid(),message:z.string().min(1).max(300),target:z.strictObject({kind:z.literal('broadcast')})}):z.strictObject({}),
         annotations:{readOnlyHint:tool.readOnly,destructiveHint:false,openWorldHint:false}},async(args)=>{
         let lease:CapacityLease|undefined;
         try {
           // Recheck grant/membership/binding/policy even after tools/list was cached by a client.
           const live=await agentAccess(pool,config,instanceId,props,clientId);
-          if(!operationRead && (!live.capabilities.includes(tool.name) || live.rules[tool.group]!== (write?'approval':'allow'))) throw new ApiError(403,'POLICY_BLOCKED','This tool is no longer permitted');
+          const requiredGroup=write?operationGroup(tool.name as WriteTool,args):tool.group;
+          if(!operationRead && (!live.capabilities.includes(tool.name) || live.rules[requiredGroup]!==(write?'approval':'allow'))) throw new ApiError(403,'POLICY_BLOCKED','This tool is no longer permitted');
           // Hold admission through the tool callback, including legacy SSE transport.
           lease=await acquireCapacity(pool,{kind:'mcp',workspaceId:live.workspace_id,instanceId});
           let value:unknown;
           if(write) {
-            const input=args as unknown as {requestId:string;message?:string;target?:{kind:'broadcast'}};
+            const input=args as unknown as {requestId:string;message?:string;target?:{kind:'broadcast'};command?:string};
             value=await proposeOperation(pool,config,instanceId,props,clientId,tokenScopes,tool.name as WriteTool,
-              tool.name==='save_world'?{}:{message:input.message,target:input.target},input.requestId);
+              tool.name==='save_world'?{}:tool.name==='run_command'?{command:input.command}:{message:input.message,target:input.target},input.requestId);
           }else if(operationRead)value=await getOperation(pool,config,live.workspace_id,live.id,props.userId,(args as unknown as {operationId:string}).operationId,props.grantId);
           else if(tool.name==='get_server_status') value=await snapshot(pool,config,live);
           else if(tool.name==='get_online_players') {
             const state=await snapshot(pool,config,live),observation=(await pool.query('SELECT players FROM observations WHERE workspace_id=$1 AND server_id=$2',[live.workspace_id,live.id])).rows[0];
             value={serverId:live.id,items:state.freshness.state==='unavailable'?[]:observation?.players ?? [],observedAt:state.observedAt,freshness:state.freshness.state,availability:state.freshness.state==='unavailable'?'unavailable':'available'};
           } else {
-            const rows=(await pool.query('SELECT id,sequence,occurred_at,type,text FROM console_entries WHERE workspace_id=$1 AND server_id=$2 ORDER BY sequence DESC LIMIT $3',[live.workspace_id,live.id,(args as unknown as {limit:number}).limit])).rows.reverse();
-            value={serverId:live.id,items:rows.map(row=>({id:row.id,sequence:row.sequence,occurredAt:row.occurred_at.toISOString(),type:row.type,text:row.text}))};
+            const limit=(args as unknown as {limit:number}).limit;
+            const rows=(await pool.query('SELECT id,sequence,occurred_at,type,text FROM console_entries WHERE workspace_id=$1 AND server_id=$2 ORDER BY sequence DESC LIMIT $3',[live.workspace_id,live.id,limit])).rows.reverse();
+            if(rows.length) {
+              value={serverId:live.id,items:rows.map(row=>({id:row.id,sequence:row.sequence,occurredAt:row.occurred_at.toISOString(),type:row.type,text:row.text}))};
+            } else {
+              const observation=(await pool.query('SELECT payload,binding_version FROM observations WHERE workspace_id=$1 AND server_id=$2',[live.workspace_id,live.id])).rows[0];
+              const liveLogs=observation?.binding_version===live.binding_version?consoleEntriesFromObservation(live.id,observation,limit):[];
+              value={serverId:live.id,items:liveLogs.map(({id,sequence,occurredAt,type,text})=>({id,sequence,occurredAt,type,text}))};
+            }
           }
           return {content:[{type:'text' as const,text:JSON.stringify(value)}]};
         }catch(error){return {isError:true,content:[{type:'text' as const,text:JSON.stringify({error:{code:error instanceof ApiError?error.code:'READ_FAILED',message:error instanceof ApiError?error.message:'The read could not be completed',...(error instanceof CapacityError?{retryable:true,retryAfterSeconds:error.retryAfter}:{})}})}]};}finally{await releaseCapacity(lease);}

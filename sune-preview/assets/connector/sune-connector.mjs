@@ -2,13 +2,16 @@
 import { resolve } from "node:path";
 
 // src/connector-client.ts
-import { readFile, rename, open, unlink, realpath, stat } from "node:fs/promises";
+import { readFile, rename, open as open2, unlink, realpath, stat } from "node:fs/promises";
 import { setTimeout as pause } from "node:timers/promises";
 import { dirname } from "node:path";
 import { randomUUID, randomBytes } from "node:crypto";
 
 // src/rcon-reader.ts
 import { createConnection, isIP } from "node:net";
+function stripMcFormatting(raw) {
+  return raw.replace(/§[0-9a-fk-orx]/gi, "");
+}
 function parsePlayerList(raw) {
   const match = /^There are (\d{1,6}) of a max of (\d{1,6}) players online:\s*([\s\S]*)$/.exec(raw);
   if (!match) throw new Error("RCON_RESPONSE_UNSUPPORTED");
@@ -17,6 +20,23 @@ function parsePlayerList(raw) {
   const names = match[3].trim() ? match[3].trim().split(/,\s*/) : [];
   const complete = playersOnline <= 100 && names.length === playersOnline && new Set(names).size === names.length && names.every((name) => /^[A-Za-z0-9_]{1,16}$/.test(name));
   return { playersOnline, maxPlayers, players: complete ? names : null };
+}
+function parseTickQuery(raw) {
+  const clean = stripMcFormatting(raw);
+  const match = /(?:Average time per tick|Mean tick time):\s*([0-9]+(?:\.[0-9]+)?)\s*ms/i.exec(clean);
+  if (!match) return null;
+  const mspt = Math.round(Number(match[1]) * 100) / 100;
+  if (!Number.isFinite(mspt) || mspt < 0 || mspt > 1e4) return null;
+  const tps = Math.min(20, Math.round(1e3 / Math.max(mspt, 50) * 100) / 100);
+  return { tps, mspt };
+}
+function parsePaperTps(raw) {
+  const clean = stripMcFormatting(raw);
+  const match = /TPS from last 1m, 5m, 15m:\s*\*?([0-9]+(?:\.[0-9]+)?)/i.exec(clean);
+  if (!match) return null;
+  const tps = Math.round(Number(match[1]) * 100) / 100;
+  if (!Number.isFinite(tps) || tps < 0) return null;
+  return Math.min(20, tps);
 }
 function privateAddress(host) {
   if (host === "::1") return true;
@@ -32,8 +52,11 @@ function packet(id, type, value) {
   body.copy(bytes, 12);
   return bytes;
 }
-async function readRconPlayers(options) {
+function validateRconOptions(options) {
   if (!privateAddress(options.host) || !Number.isInteger(options.port) || options.port < 1 || options.port > 65535 || !options.password || Buffer.byteLength(options.password) > 512 || /[\u0000\r\n]/.test(options.password)) throw new Error("RCON_CONFIGURATION_INVALID");
+}
+async function readRconPlayers(options) {
+  validateRconOptions(options);
   return new Promise((resolve2, reject) => {
     const socket = createConnection({ host: options.host, port: options.port });
     let buffer = Buffer.alloc(0), received = 0, authenticated = false, ended = false;
@@ -76,19 +99,212 @@ async function readRconPlayers(options) {
     });
   });
 }
+async function readRconObservation(options) {
+  if (!options.collectDiagnostics) return readRconPlayers(options);
+  validateRconOptions(options);
+  return new Promise((resolve2, reject) => {
+    const socket = createConnection({ host: options.host, port: options.port });
+    let buffer = Buffer.alloc(0), received = 0, authenticated = false, ended = false;
+    let base = null;
+    const finish = (error, value) => {
+      if (ended) return;
+      ended = true;
+      clearTimeout(timer);
+      socket.destroy();
+      if (error) reject(new Error(error));
+      else resolve2(value);
+    };
+    const fallbackOrFail = (code) => {
+      if (base) finish(void 0, base);
+      else finish(code);
+    };
+    const timer = setTimeout(() => fallbackOrFail("RCON_TIMEOUT"), options.timeoutMs ?? 5e3);
+    socket.on("error", () => fallbackOrFail("RCON_UNREACHABLE"));
+    socket.on("end", () => fallbackOrFail("RCON_UNREACHABLE"));
+    socket.on("connect", () => socket.write(packet(1, 3, options.password)));
+    socket.on("data", (chunk) => {
+      received += chunk.length;
+      if (received > 16384) return fallbackOrFail("RCON_RESPONSE_TOO_LARGE");
+      buffer = Buffer.concat([buffer, chunk]);
+      while (buffer.length >= 4) {
+        const length = buffer.readInt32LE(0);
+        if (length < 10 || length > 4096) return fallbackOrFail("RCON_INVALID_PACKET");
+        if (buffer.length < length + 4) return;
+        const frame = buffer.subarray(0, length + 4);
+        buffer = buffer.subarray(length + 4);
+        if (frame[length + 2] !== 0 || frame[length + 3] !== 0) return fallbackOrFail("RCON_INVALID_PACKET");
+        const id = frame.readInt32LE(4), type = frame.readInt32LE(8);
+        if (id === -1) return finish("RCON_UNAUTHORIZED");
+        const body = frame.subarray(12, length + 2).toString("utf8");
+        if (!authenticated && id === 1 && type === 2) {
+          authenticated = true;
+          socket.write(packet(2, 2, "list"));
+        } else if (authenticated && id === 2 && type === 0) {
+          try {
+            base = parsePlayerList(body);
+          } catch {
+            return finish("RCON_RESPONSE_UNSUPPORTED");
+          }
+          socket.write(packet(3, 2, "tick query"));
+        } else if (authenticated && id === 3 && type === 0 && base) {
+          const tick = parseTickQuery(body);
+          if (tick) return finish(void 0, { ...base, tps: tick.tps, mspt: tick.mspt });
+          socket.write(packet(4, 2, "tps"));
+        } else if (authenticated && id === 4 && type === 0 && base) {
+          const tps = parsePaperTps(body);
+          return finish(void 0, { ...base, tps, mspt: null });
+        }
+      }
+    });
+  });
+}
+
+// src/log-reader.ts
+import { open, readdir } from "node:fs/promises";
+var ipv4Pattern = /\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b/g;
+var ipv6BracketPattern = /\[[0-9a-fA-F:]{2,}\](?::\d{1,5})?/g;
+var mcColorPattern = /§[0-9a-fk-orx]/gi;
+var controlPattern = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
+var linePattern = /^\[(\d{2}):(\d{2}):(\d{2})\]\s+\[[^/\]]+\/([A-Z]+)\]:\s*(.*)$/;
+function scrubLogText(raw, maxLength = 240) {
+  const cleaned = raw.replace(mcColorPattern, "").replace(ipv6BracketPattern, "[redacted-ip]").replace(ipv4Pattern, "[redacted-ip]").replace(controlPattern, " ").replace(/\s+/g, " ").trim();
+  return [...cleaned].slice(0, maxLength).join("");
+}
+function mapLevel(level) {
+  if (level === "WARN" || level === "WARNING") return "WARNING";
+  if (level === "ERROR" || level === "FATAL" || level === "SEVERE") return "ERROR";
+  return "INFO";
+}
+function resolveLogTimestamp(hours, minutes, seconds, now) {
+  const candidate = new Date(now.getTime());
+  candidate.setHours(hours, minutes, seconds, 0);
+  if (candidate.getTime() > now.getTime() + 6e4) {
+    candidate.setDate(candidate.getDate() - 1);
+  }
+  return candidate.toISOString();
+}
+function parseLogLines(raw, maxLines = 30, now = /* @__PURE__ */ new Date()) {
+  const lines = raw.replace(/\r\n/g, "\n").split("\n");
+  const entries = [];
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const match = linePattern.exec(trimmed);
+    if (match) {
+      const text = scrubLogText(match[5] ?? "");
+      if (!text) continue;
+      entries.push({
+        occurredAt: resolveLogTimestamp(Number(match[1]), Number(match[2]), Number(match[3]), now),
+        type: mapLevel(match[4]),
+        text
+      });
+    } else if (entries.length > 0 && /^(\t|Caused by:|at |java\.|net\.|org\.)/.test(trimmed)) {
+      const text = scrubLogText(trimmed);
+      if (text) {
+        entries.push({ occurredAt: entries.at(-1).occurredAt, type: "ERROR", text });
+      }
+    }
+  }
+  return entries.slice(-maxLines);
+}
+async function readRecentLogs(logFilePath, maxLines = 30, maxBytes = 16384) {
+  try {
+    const handle = await open(logFilePath, "r");
+    try {
+      const info = await handle.stat();
+      if (!info.isFile()) return null;
+      const size = Math.min(info.size, maxBytes);
+      if (size === 0) return [];
+      const offset = Math.max(0, info.size - size);
+      const buffer = Buffer.alloc(size);
+      const { bytesRead } = await handle.read(buffer, 0, size, offset);
+      let text = buffer.subarray(0, bytesRead).toString("utf8");
+      if (offset > 0) {
+        const firstBreak = text.indexOf("\n");
+        text = firstBreak >= 0 ? text.slice(firstBreak + 1) : "";
+      }
+      return parseLogLines(text, maxLines);
+    } finally {
+      await handle.close();
+    }
+  } catch {
+    return null;
+  }
+}
+async function readPluginList(pluginsDir, maxItems = 50) {
+  try {
+    const entries = await readdir(pluginsDir, { withFileTypes: true });
+    const names = entries.filter((entry) => entry.isFile() && /\.jar$/i.test(entry.name)).map((entry) => entry.name.replace(/\.jar$/i, "").replace(controlPattern, "").trim().slice(0, 60)).filter(Boolean).sort((a, b) => a.localeCompare(b));
+    return [...new Set(names)].slice(0, maxItems);
+  } catch {
+    return null;
+  }
+}
 
 // src/rcon-writer.ts
 import { createConnection as createConnection2 } from "node:net";
 
 // src/operation-contract.ts
 import { createHash } from "node:crypto";
-var writeTools = ["send_message", "save_world"];
+var writeTools = ["send_message", "save_world", "run_command"];
+var commandTiers = ["world", "moderation", "operator"];
+var MAX_FILL_VOLUME = 4096;
+var tier1World = /* @__PURE__ */ new Set(["time", "weather", "difficulty", "gamerule", "save-all"]);
+var tier2Moderation = /* @__PURE__ */ new Set(["kick", "ban", "pardon", "whitelist"]);
+var tier3Operator = /* @__PURE__ */ new Set(["gamemode", "tp", "teleport", "give", "summon", "effect", "enchant", "xp", "experience", "title", "playsound", "particle", "setblock", "fill"]);
+var controlPattern2 = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+function parseCoord(token) {
+  if (token === "~") return { rel: true, value: 0 };
+  const rel = /^~(-?\d+)$/.exec(token);
+  if (rel) {
+    const n = Number(rel[1]);
+    return Number.isSafeInteger(n) && Math.abs(n) <= 3e7 ? { rel: true, value: n } : null;
+  }
+  if (/^-?\d+$/.test(token)) {
+    const n = Number(token);
+    return Number.isSafeInteger(n) && Math.abs(n) <= 3e7 ? { rel: false, value: n } : null;
+  }
+  return null;
+}
+function validateFillBounds(tokens) {
+  if (tokens.length < 8) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  const coords = tokens.slice(1, 7).map(parseCoord);
+  if (coords.some((c) => !c)) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  const [x1, y1, z1, x2, y2, z2] = coords;
+  if (x1.rel !== x2.rel || y1.rel !== y2.rel || z1.rel !== z2.rel) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  const dx = Math.abs(x2.value - x1.value) + 1, dy = Math.abs(y2.value - y1.value) + 1, dz = Math.abs(z2.value - z1.value) + 1;
+  if (dx > MAX_FILL_VOLUME || dy > MAX_FILL_VOLUME || dz > MAX_FILL_VOLUME || dx * dy * dz > MAX_FILL_VOLUME) throw new Error("OPERATION_ARGUMENTS_INVALID");
+}
+function classifyMinecraftCommand(raw) {
+  if (typeof raw !== "string" || controlPattern2.test(raw) || raw.includes(";")) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  let command = raw.trim();
+  if (command.startsWith("/")) command = command.slice(1).trim();
+  const length = [...command].length;
+  if (length < 1 || length > 250) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  const tokens = command.split(/\s+/);
+  const verb = tokens[0].toLowerCase();
+  if (!verb || verb.includes(":")) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  if (tier1World.has(verb)) return { tier: "world", command };
+  if (tier2Moderation.has(verb)) {
+    if ((verb === "kick" || verb === "ban") && (!tokens[1] || /^@[ae](\[|$)/i.test(tokens[1]))) throw new Error("OPERATION_ARGUMENTS_INVALID");
+    return { tier: "moderation", command };
+  }
+  if (tier3Operator.has(verb)) {
+    if (verb === "fill") validateFillBounds(tokens);
+    return { tier: "operator", command };
+  }
+  throw new Error("OPERATION_ARGUMENTS_INVALID");
+}
 var uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function canonicalArguments(tool, input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("OPERATION_ARGUMENTS_INVALID");
   const args = input;
   if (tool === "save_world" && Object.keys(args).length === 0) return {};
-  if (tool !== "send_message" || Object.keys(args).sort().join(",") !== "message,target" || typeof args.message !== "string" || [...args.message].length < 1 || [...args.message].length > 300 || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(args.message) || !args.target || typeof args.target !== "object" || Array.isArray(args.target) || Object.keys(args.target).join(",") !== "kind" || args.target.kind !== "broadcast") throw new Error("OPERATION_ARGUMENTS_INVALID");
+  if (tool === "run_command") {
+    if (Object.keys(args).join(",") !== "command") throw new Error("OPERATION_ARGUMENTS_INVALID");
+    return { command: classifyMinecraftCommand(args.command).command };
+  }
+  if (tool !== "send_message" || Object.keys(args).sort().join(",") !== "message,target" || typeof args.message !== "string" || [...args.message].length < 1 || [...args.message].length > 300 || controlPattern2.test(args.message) || !args.target || typeof args.target !== "object" || Array.isArray(args.target) || Object.keys(args.target).join(",") !== "kind" || args.target.kind !== "broadcast") throw new Error("OPERATION_ARGUMENTS_INVALID");
   return { message: args.message, target: { kind: "broadcast" } };
 }
 function jobHash(job) {
@@ -115,10 +331,16 @@ function validateJob(value, identity2) {
 // src/rcon-writer.ts
 function typedCommand(tool, args) {
   const value = canonicalArguments(tool, args);
-  return tool === "save_world" ? "save-all flush" : "say " + value.message;
+  if (tool === "save_world") return "save-all flush";
+  if (tool === "run_command") return value.command;
+  return "say " + value.message;
 }
-async function executeRconOperation(options, tool, args) {
+async function executeRconOperation(options, tool, args, allowedCommandTiers) {
   const command = typedCommand(tool, args);
+  if (tool === "run_command" && allowedCommandTiers) {
+    const { tier } = classifyMinecraftCommand(command);
+    if (!allowedCommandTiers.includes(tier)) return { state: "failed", code: "RCON_NOT_SENT" };
+  }
   if (!privateAddress(options.host) || !Number.isInteger(options.port) || options.port < 1 || options.port > 65535 || !options.password || Buffer.byteLength(options.password) > 512 || /[\u0000\r\n]/.test(options.password)) throw new Error("RCON_CONFIGURATION_INVALID");
   return new Promise((resolve2) => {
     const socket = createConnection2({ host: options.host, port: options.port });
@@ -164,13 +386,62 @@ async function executeRconOperation(options, tool, args) {
           } catch {
             return uncertain();
           }
-          const normalized = reply.replace(/\r\n/g, "\n").replace(/\n+$/, "");
+          const normalized = stripMcFormatting(reply).replace(/\r\n/g, "\n").replace(/\n+$/, "");
+          const rejected = /Unknown or incomplete command|Incorrect argument|Unknown command|No player was found|No entity was found|Nothing changed|Unable to|not allowed|permission|Expected|Invalid|Too many blocks|out of the world/i.test(normalized);
+          if (tool === "run_command") {
+            if (rejected) return finish({ state: "failed", code: "RCON_REJECTED" });
+            return finish({ state: "succeeded", code: "RCON_CONFIRMED" });
+          }
           const message = tool === "send_message" ? canonicalArguments(tool, args).message : "";
           const saves = ["Saved the game", "Saving the game\nSaved the game", "Saving the game (this may take a moment!)Saved the game", "Saving the game (this may take a moment!)\nSaved the game"];
           const success = tool === "save_world" ? saves.includes(normalized) : ["", "[Server] " + message, "[Rcon] " + message].includes(normalized);
           if (success) return finish({ state: "succeeded", code: "RCON_CONFIRMED" });
-          if (/Unknown or incomplete command|Incorrect argument|Unknown command|No player was found|not allowed|permission/i.test(normalized)) return finish({ state: "failed", code: "RCON_REJECTED" });
+          if (rejected) return finish({ state: "failed", code: "RCON_REJECTED" });
           return uncertain();
+        }
+      }
+    });
+  });
+}
+async function sendRconFeedback(options, label) {
+  if (!privateAddress(options.host) || !Number.isInteger(options.port) || options.port < 1 || options.port > 65535 || !options.password) return;
+  const safe = label.replace(/[\u0000-\u001f\u007f-\u009f"\\]/g, "").trim().slice(0, 60);
+  if (!safe) return;
+  const titleCmd = `title @a actionbar ${JSON.stringify({ text: "\u2726 Sune: " + safe, color: "gold" })}`;
+  const soundCmd = "playsound minecraft:block.note_block.chime master @a ~ ~ ~ 0.6 1.2";
+  return new Promise((resolve2) => {
+    const socket = createConnection2({ host: options.host, port: options.port });
+    let buffer = Buffer.alloc(0), authenticated = false, step = 0, ended = false;
+    const done = () => {
+      if (ended) return;
+      ended = true;
+      clearTimeout(timer);
+      socket.destroy();
+      resolve2();
+    };
+    const timer = setTimeout(done, options.timeoutMs ?? 2e3);
+    socket.on("error", done);
+    socket.on("end", done);
+    socket.on("connect", () => socket.write(packet(1, 3, options.password)));
+    socket.on("data", (chunk) => {
+      buffer = Buffer.concat([buffer, chunk]);
+      while (buffer.length >= 4) {
+        const length = buffer.readInt32LE(0);
+        if (length < 10 || length > 4096) return done();
+        if (buffer.length < length + 4) return;
+        const frame = buffer.subarray(0, length + 4);
+        buffer = buffer.subarray(length + 4);
+        const id = frame.readInt32LE(4), type = frame.readInt32LE(8);
+        if (id === -1) return done();
+        if (!authenticated && id === 1 && type === 2) {
+          authenticated = true;
+          step = 1;
+          socket.write(packet(2, 2, titleCmd));
+        } else if (authenticated && step === 1 && id === 2 && type === 0) {
+          step = 2;
+          socket.write(packet(3, 2, soundCmd));
+        } else if (authenticated && step === 2 && id === 3 && type === 0) {
+          return done();
         }
       }
     });
@@ -198,7 +469,7 @@ function retryDelay(failures, retryAfter = 0, random = Math.random) {
   return Math.max(Math.floor(ceiling * (0.5 + random() * 0.5)), Math.min(12e4, Math.max(0, retryAfter)));
 }
 async function save(file, settings) {
-  const temporary = file + "." + randomUUID() + ".tmp", handle = await open(temporary, "wx", 384);
+  const temporary = file + "." + randomUUID() + ".tmp", handle = await open2(temporary, "wx", 384);
   try {
     await handle.writeFile(JSON.stringify(settings, null, 2) + "\n");
     await handle.sync();
@@ -212,7 +483,7 @@ async function save(file, settings) {
     });
   }
   if (process.platform !== "win32") {
-    const directory = await open(dirname(file), "r");
+    const directory = await open2(dirname(file), "r");
     try {
       await directory.sync();
     } finally {
@@ -304,6 +575,11 @@ async function maintainCredential(file, settings, signal, refresh, forceRotate) 
   }
   return false;
 }
+function configuredCommandTiers(settings) {
+  if (settings.allowApprovedWrites !== true) return [];
+  if (settings.allowedCommandTiers === void 0) return ["world"];
+  return [...new Set(settings.allowedCommandTiers)];
+}
 async function load(file) {
   if ((await stat(file)).size > 65536) throw failure("CONNECTOR_SETTINGS_INVALID");
   const settings = JSON.parse(await readFile(file, "utf8"));
@@ -319,6 +595,11 @@ async function load(file) {
     await save(file, settings);
   }
   if (settings.allowApprovedWrites !== void 0 && typeof settings.allowApprovedWrites !== "boolean") throw failure("CONNECTOR_SETTINGS_INVALID");
+  if (settings.collectDiagnostics !== void 0 && typeof settings.collectDiagnostics !== "boolean") throw failure("CONNECTOR_SETTINGS_INVALID");
+  if (settings.inGameFeedback !== void 0 && typeof settings.inGameFeedback !== "boolean") throw failure("CONNECTOR_SETTINGS_INVALID");
+  if (settings.logFilePath !== void 0 && (typeof settings.logFilePath !== "string" || settings.logFilePath.length > 512)) throw failure("CONNECTOR_SETTINGS_INVALID");
+  if (settings.pluginsDir !== void 0 && (typeof settings.pluginsDir !== "string" || settings.pluginsDir.length > 512)) throw failure("CONNECTOR_SETTINGS_INVALID");
+  if (settings.allowedCommandTiers !== void 0 && (!Array.isArray(settings.allowedCommandTiers) || settings.allowedCommandTiers.some((tier) => !commandTiers.includes(tier)))) throw failure("CONNECTOR_SETTINGS_INVALID");
   if (settings.pendingOperation) {
     const pending = settings.pendingOperation;
     if (!settings.connectorId || !settings.connectionId || !settings.bindingVersion || !uuid.test(pending.executionId) || !["intent", "executing", "receipt"].includes(pending.phase) || pending.phase === "receipt" && (!pending.outcome || !["succeeded", "failed", "unknown"].includes(pending.outcome.state) || !["RCON_CONFIRMED", "RCON_REJECTED", "RCON_NOT_SENT", "RCON_OUTCOME_UNKNOWN", "CONNECTOR_RECOVERY_UNKNOWN"].includes(pending.outcome.code))) throw failure("CONNECTOR_SETTINGS_INVALID");
@@ -356,9 +637,15 @@ async function approvedOperation(file, settings, signal) {
     } else throw failure("OPERATION_PERMIT_INVALID");
   }
   if (pending.phase === "executing") {
-    pending.outcome = freshPermit && deadline > Date.now() && !signal.aborted ? await executeRconOperation({ host: settings.rconHost, port: settings.rconPort, password: settings.rconPassword }, pending.job.tool, pending.job.arguments) : { state: "unknown", code: "CONNECTOR_RECOVERY_UNKNOWN" };
+    const tiers = configuredCommandTiers(settings);
+    pending.outcome = freshPermit && deadline > Date.now() && !signal.aborted ? await executeRconOperation({ host: settings.rconHost, port: settings.rconPort, password: settings.rconPassword }, pending.job.tool, pending.job.arguments, tiers) : { state: "unknown", code: "CONNECTOR_RECOVERY_UNKNOWN" };
     pending.phase = "receipt";
     await save(file, settings);
+    if (settings.inGameFeedback === true && pending.outcome.state === "succeeded" && pending.job.tool !== "send_message") {
+      const label = pending.job.tool === "save_world" ? "save-all" : pending.job.arguments.command ?? pending.job.tool;
+      await sendRconFeedback({ host: settings.rconHost, port: settings.rconPort, password: settings.rconPassword }, label).catch(() => {
+      });
+    }
   }
   if (pending.phase === "receipt") {
     const result = await request(settings.origin, jobPath + "/result", signal, settings.credential, { deploymentId: settings.deploymentId, executionId: pending.executionId, outcome: pending.outcome });
@@ -394,7 +681,21 @@ async function run(file, options) {
       await save(file, settings);
       const report = { version: 1, sequence: settings.sequence, deploymentId: settings.deploymentId, connectionState: "unreachable", observedAt: null, sample: null };
       try {
-        report.sample = await readRconPlayers({ host: settings.rconHost, port: settings.rconPort, password: settings.rconPassword });
+        const obs = await readRconObservation({ host: settings.rconHost, port: settings.rconPort, password: settings.rconPassword, collectDiagnostics: settings.collectDiagnostics === true });
+        const [recentLogs, plugins] = await Promise.all([
+          settings.logFilePath ? readRecentLogs(settings.logFilePath, 30) : Promise.resolve(null),
+          settings.pluginsDir ? readPluginList(settings.pluginsDir, 50) : Promise.resolve(null)
+        ]);
+        report.sample = {
+          playersOnline: obs.playersOnline,
+          maxPlayers: obs.maxPlayers,
+          players: obs.players,
+          ...obs.tps !== void 0 ? { tps: obs.tps } : {},
+          ...obs.mspt !== void 0 ? { mspt: obs.mspt } : {},
+          ...obs.software !== void 0 ? { software: obs.software } : {},
+          ...plugins !== null ? { plugins } : {},
+          ...recentLogs !== null ? { recentLogs } : {}
+        };
         report.connectionState = "connected";
         report.observedAt = (/* @__PURE__ */ new Date()).toISOString();
       } catch (error) {
@@ -402,7 +703,11 @@ async function run(file, options) {
         console.log("Minecraft observation unavailable");
       }
       if (options.signal.aborted) break;
-      if (settings.allowApprovedWrites === true) report.writeTools = ["send_message", "save_world"];
+      if (settings.allowApprovedWrites === true) {
+        const tiers = configuredCommandTiers(settings);
+        report.writeTools = tiers.length ? ["send_message", "save_world", "run_command"] : ["send_message", "save_world"];
+        if (tiers.length) report.commandTiers = tiers;
+      }
       let hasJobs = null;
       await request(settings.origin, "/api/v1/connectors/" + settings.connectorId + "/reports", options.signal, settings.credential, report, (headers) => {
         hasJobs = headers.get("x-sune-has-jobs");
@@ -439,7 +744,7 @@ async function recover(lockPath) {
 async function runLockedConnector(settingsPath, options) {
   const file = await realpath(settingsPath), lockPath = file + ".lock";
   if (options.recoverLock) {
-    const guard = await open(lockPath + ".recovery", "wx", 384);
+    const guard = await open2(lockPath + ".recovery", "wx", 384);
     try {
       await guard.writeFile(String(process.pid));
       try {
@@ -452,7 +757,7 @@ async function runLockedConnector(settingsPath, options) {
       await unlink(lockPath + ".recovery");
     }
   }
-  const lock = await open(lockPath, "wx", 384);
+  const lock = await open2(lockPath, "wx", 384);
   try {
     await lock.writeFile(JSON.stringify({ pid: process.pid, nonce: randomUUID() }));
     await lock.sync();

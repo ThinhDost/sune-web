@@ -183,7 +183,7 @@ test('Maintenance skips a concurrent run and locked workspace without waiting be
 });
 test('Operator status is aggregate-only, detects delayed/unavailable work and emits no source secrets/identities',async()=>{
   await client.query("UPDATE connector_reports SET received_at=clock_timestamp()-interval '1 minute' WHERE connector_id=$1",[kid]);
-  const value=await operationsStatus(client,database),text=JSON.stringify(value);assert.equal(value.status,'degraded');assert.equal(value.counts.staleConnectors,1);assert.equal(value.migrations,8);
+  const value=await operationsStatus(client,database),text=JSON.stringify(value);assert.equal(value.status,'degraded');assert.equal(value.counts.staleConnectors,1);assert.equal(value.migrations,9);
   for(const secret of [marker,rawSession,machineSecret,ids.ownerA,ids.workspaceA,kid,gid,config.databaseUrl])assert.equal(text.includes(secret),false);
   await assert.rejects(operationsStatus(client,'wrong_database'),/DATABASE_TARGET_MISMATCH/);await assert.rejects(maintenanceRun(client,database,true,1001),/MAINTENANCE_BATCH_INVALID/);
 });

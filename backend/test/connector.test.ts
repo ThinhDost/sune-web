@@ -83,7 +83,8 @@ test('Reports reject wrong credentials, binding, sequence, sample shape, timesta
   assert.equal((await upload(a,report(a,'9223372036854775808'))).statusCode,400);
   assert.equal((await upload(a,report(a,'2',{observedAt:new Date(Date.now()+60000).toISOString()}))).statusCode,400);
   assert.equal((await upload(a,report(a,'2',{sample:{playersOnline:2,maxPlayers:20,players:['Steve']}}))).statusCode,400);
-  assert.equal((await upload(a,report(a,'2',{sample:{playersOnline:0,maxPlayers:20,players:[],tps:20}}))).statusCode,400);
+  assert.equal((await upload(a,report(a,'2',{sample:{playersOnline:0,maxPlayers:20,players:[],unknownMetric:1}}))).statusCode,400);
+  assert.equal((await upload(a,report(a,'2',{sample:{playersOnline:0,maxPlayers:20,players:[],tps:25}}))).statusCode,400);
   assert.equal((await app.inject({method:'POST',url:'/api/v1/connectors/'+a.connectorId+'/reports',headers:{cookie},payload:report(a,'2')})).statusCode,401);
   const revoked=await write(a.path+'/revoke',{},1);assert.equal(revoked.statusCode,200,revoked.body);assert.equal((await upload(a,report(a,'2'))).statusCode,401);
   await pool.query('UPDATE connectors SET expires_at=now() WHERE id=$1',[b.connectorId]);assert.equal((await upload(b)).statusCode,401);
@@ -106,7 +107,7 @@ test('Rotation upgrades existing identities without losing their credential, seq
     await db.query("INSERT INTO connectors(workspace_id,connection_id,id,deployment_id,binding_version,credential_hash,state,sequence) VALUES($1,$2,$3,$4,1,$5,'active',42)",[wid,cid,kid,deployment,hash(credential)]);
     const before=(await db.query('SELECT * FROM connectors WHERE id=$1',[kid])).rows[0];await migrate(db);
     const after=(await db.query('SELECT * FROM connectors WHERE id=$1',[kid])).rows[0];assert.equal(after.credential_generation,1);assert.equal(after.credential_rotated_at,null);
-    for(const key of Object.keys(before))assert.deepEqual(after[key],before[key]);assert.equal((await db.query('SELECT count(*)::int n FROM schema_migrations')).rows[0].n,8);
+    for(const key of Object.keys(before))assert.deepEqual(after[key],before[key]);assert.equal((await db.query('SELECT count(*)::int n FROM schema_migrations')).rows[0].n,9);
   }finally{await db.end();}
 });
 
