@@ -17,6 +17,7 @@
     "openapi": "node dist/scripts/openapi.js",
     "dev:local": "npm run build && node dist/scripts/dev-local.js",
     "dev:discord": "npm run build && node dist/scripts/dev-discord.js",
+    "dev:studio": "npm run build && node dist/scripts/dev-studio.js",
     "worker:schemas": "npm run build && node scripts/build-worker-schemas.mjs",
     "worker:build": "wrangler deploy --dry-run --outdir .local/worker-bundle",
     "worker:test": "npm run worker:build && node --test test/worker.test.mjs",
