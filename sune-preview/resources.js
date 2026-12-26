@@ -11,15 +11,15 @@
 
   function breadcrumbs(api, label, docs) {
     const t = api.t;
-    return `<nav class="resource-breadcrumbs" aria-label="${t('Breadcrumb','Đường dẫn trang')}"><a href="#/">${t('Home','Trang chủ')}</a><span aria-hidden="true">/</span>${docs ? `<a href="#/docs">${t('Docs','Tài liệu')}</a><span aria-hidden="true">/</span>` : ''}<span aria-current="page">${label}</span></nav>`;
+    return `<nav class="resource-breadcrumbs" aria-label="${t('Breadcrumb', 'Đường dẫn trang')}"><a href="#/">${t('Home', 'Trang chủ')}</a><span aria-hidden="true">/</span>${docs ? `<a href="#/docs">${t('Docs', 'Tài liệu')}</a><span aria-hidden="true">/</span>` : ''}<span aria-current="page">${label}</span></nav>`;
   }
 
   function snippet(api, id, title, code, note) {
     const t = api.t;
-    return `<div class="resource-code"><div class="resource-code-head"><span>${title}</span><button type="button" data-resource-copy="${id}" aria-label="${t('Copy example','Sao chép ví dụ')}">${api.icon('copy', 15)}${t('Copy','Sao chép')}</button></div><pre><code id="${id}" tabindex="0">${api.escape(code)}</code></pre><p>${note || t('Illustrative example only. Tool names and configuration depend on the adapter you implement.','Chỉ là ví dụ minh họa. Tên công cụ và cấu hình phụ thuộc adapter bạn triển khai.')}</p></div>`;
+    return `<div class="resource-code"><div class="resource-code-head"><span>${title}</span><button type="button" data-resource-copy="${id}" aria-label="${t('Copy snippet', 'Sao chép đoạn cấu hình')}">${api.icon('copy', 15)}${t('Copy', 'Sao chép')}</button></div><pre><code id="${id}" tabindex="0">${api.escape(code)}</code></pre>${note ? `<p>${note}</p>` : ''}</div>`;
   }
 
-  function faq(api, entries) {
+  function faq(entries) {
     return `<div class="resource-faq">${entries.map(([question, answer]) => `<details><summary>${question}<span aria-hidden="true">+</span></summary><div class="resource-faq-answer">${answer}</div></details>`).join('')}</div>`;
   }
 
@@ -27,108 +27,535 @@
     return `<aside class="resource-next"><div><h2>${title}</h2><p>${description}</p></div>${link(api, href, label, 'button secondary')}</aside>`;
   }
 
+  function resourceState(state) {
+    if (!state.resourcesUi) state.resourcesUi = { client: 'antigravity', tier: 'all' };
+    return state.resourcesUi;
+  }
+
+  function tierBadgeClass(tier) {
+    if (tier === 'read') return 'is-read';
+    if (tier === 'world') return 'is-world';
+    if (tier === 'moderation') return 'is-mod';
+    if (tier === 'operator') return 'is-op';
+    return 'is-sealed';
+  }
+
   function overview(api) {
     const t = api.t;
-    if(!api.demoMode())return heading(api,t('QUICK START','BẮT ĐẦU'),t('Your Minecraft workspace.','Không gian Minecraft của bạn.'),t('Sign in to connect your hosts and authorize your AI client, or explore the sample workspace first.','Đăng nhập để kết nối host và cấp quyền AI client, hoặc xem trước không gian mẫu.'))+`<section class="resource-section"><h2>${t('Start with read access','Bắt đầu với quyền đọc')}</h2><p>${t('The Sune connector reads private RCON and sends observations over HTTPS. Status and players use the host data; unsupported metrics remain unavailable. Your AI client needs separate OAuth consent for its MCP instance.','Connector Sune đọc RCON private và gửi dữ liệu qua HTTPS. Status và players dùng dữ liệu host; chỉ số chưa hỗ trợ vẫn chưa khả dụng. AI client cần đồng ý OAuth riêng cho MCP instance của nó.')}</p><div class="resource-actions">${link(api,'/docs/connect',t('Connection guide','Hướng dẫn kết nối'),'button primary')}${link(api,'/dashboard/overview',t('Open your workspace','Mở không gian làm việc'),'button secondary')}${link(api,'/dashboard/overview?demo=1',t('Explore the demo','Khám phá demo'),'button secondary')}</div></section>`;
     const steps = [
-      [t('Try one task in the demo','Thử một tác vụ trong demo'), t('Open the sample workspace. Inspect a server, try a console command, and see how an action is recorded. No account or real server is needed.','Mở không gian mẫu. Xem máy chủ, thử lệnh console và xem thao tác được ghi lại. Không cần tài khoản hay máy chủ thật.'), '/dashboard/overview', t('Open demo workspace','Mở không gian mẫu')],
-      [t('Choose how your server is hosted','Chọn cách host máy chủ'), t('Compare a VPS, a host panel, and a restricted console bridge. Each exposes a different scope of access.','So sánh VPS, panel host và cầu nối console có giới hạn. Mỗi cách cho phép một phạm vi truy cập khác nhau.'), '/docs/connect', t('Read the connection guide','Đọc hướng dẫn kết nối')],
-      [t('Practice the connection check','Thử bước kiểm tra kết nối'), t('Use the connection walkthrough to preview success and failure. It tests a simulated connection and never contacts your host.','Dùng hướng dẫn từng bước để xem trạng thái thành công và thất bại. Đây là kiểm tra mô phỏng, không truy cập host của bạn.'), '/connect', t('Start the walkthrough','Bắt đầu hướng dẫn')],
-      [t('Review what AI can do','Kiểm tra quyền của AI'), t('Begin with read-only tools. Put disruptive operations behind approval and keep sensitive file actions blocked.','Bắt đầu với công cụ chỉ đọc. Đặt thao tác gây gián đoạn sau bước phê duyệt và chặn thao tác tệp nhạy cảm.'), '/docs/permissions', t('Review permissions','Xem quyền truy cập')],
-      [t('Explore the workspace','Khám phá không gian làm việc'), t('Console, server status, players, and audit history work together in the frontend demo. Real MCP execution needs a separate implementation.','Console, tình trạng, người chơi và nhật ký được kết nối trong demo frontend. Thực thi MCP thật cần triển khai riêng.'), '/dashboard/overview', t('Go to the workspace','Đến không gian làm việc')]
+      [
+        t('Run the outbound connector beside Minecraft', 'Chạy connector chủ động ngay cạnh Minecraft'),
+        t('Download sune-connector.mjs and connect it to local private RCON (127.0.0.1:25575). No port forwarding, no public RCON port, and no Minecraft mods required.', 'Tải sune-connector.mjs và nối vào RCON cục bộ (127.0.0.1:25575). Không mở port, không phơi RCON ra internet và không cần cài mod Minecraft.'),
+        '/docs/connect',
+        t('Read the connection guide', 'Đọc hướng dẫn kết nối')
+      ],
+      [
+        t('Enable AI Eyes diagnostics', 'Bật bộ mắt AI Eyes đọc log và hiệu năng'),
+        t('Optionally point the connector at logs/latest.log and plugins/. Sune reads TPS/MSPT, installed plugins, and console warnings while automatically replacing player IPs with [redacted-ip].', 'Tùy chọn trỏ connector tới logs/latest.log và plugins/. Sune đọc TPS/MSPT, danh sách plugin và cảnh báo console đồng thời tự động ẩn IP người chơi thành [redacted-ip].'),
+        '/docs/connect',
+        t('See connector settings.json', 'Xem mẫu settings.json')
+      ],
+      [
+        t('Authorize your own AI client (BYO-AI)', 'Cấp quyền cho AI client sẵn có của bạn (BYO-AI)'),
+        t('Plug your scoped /mcp/&lt;instance-id&gt; endpoint into Antigravity, Claude, Codex, or Cursor using OAuth 2.1. You use the AI plan you already pay for with $0 AI markup from Sune.', 'Gắn endpoint /mcp/&lt;instance-id&gt; vào Antigravity, Claude, Codex hoặc Cursor qua OAuth 2.1. Bạn dùng chính gói AI mình đã có với $0 phụ phí AI từ Sune.'),
+        '/integrations',
+        t('Copy client MCP configs', 'Sao chép cấu hình AI client')
+      ],
+      [
+        t('Approve commands with 3-tier Hanko control', 'Duyệt lệnh với con dấu Hanko 3 tầng'),
+        t('Read tools run freely. World, Moderation, and bounded Operator commands wait for your SHA-256 Hanko approval (or optional Tier-1 Auto-Approve). Destructive commands stay permanently sealed.', 'Công cụ đọc chạy tự do. Các lệnh Thế giới, Kiểm duyệt và Vận hành giới hạn chờ dấu duyệt SHA-256 Hanko (hoặc Tự động duyệt tầng 1). Lệnh phá hoại luôn bị niêm phong vĩnh viễn.'),
+        '/docs/permissions',
+        t('Review the 3-tier policy', 'Xem chính sách 3 tầng')
+      ]
     ];
-    return `${heading(api, t('QUICK START','BẮT ĐẦU'), t('Get to know Sune.','Làm quen với Sune.'), t('A short path from a sample server to the connection model. Learn the workflow before handing any tools to AI.','Từ máy chủ mẫu đến mô hình kết nối. Hiểu quy trình trước khi cấp công cụ cho AI.'))}<div class="resource-notice">${api.icon('activity', 18)}<p>${t('This site is an interactive frontend preview. Connections, tool calls, account screens, and server data are simulated.','Trang này là bản xem trước frontend tương tác. Kết nối, lời gọi công cụ, màn hình tài khoản và dữ liệu máy chủ đều được mô phỏng.')}</p></div><section class="resource-section"><h2>${t('Five steps, one clear workflow.','Năm bước, một quy trình rõ ràng.')}</h2><ol class="resource-steps">${steps.map(([title, description, href, label], index) => `<li><span class="resource-step-number" aria-hidden="true">0${index + 1}</span><div><h3>${title}</h3><p>${description}</p>${link(api, href, label)}</div></li>`).join('')}</ol></section><section class="resource-section"><h2>${t('The three pieces of a real connection','Ba phần của một kết nối thật')}</h2><dl class="resource-definitions"><div><dt>${t('AI client','AI client')}</dt><dd>${t('The assistant you use to request tools and review their results.','Trợ lý bạn dùng để yêu cầu công cụ và xem kết quả.')}</dd></div><div><dt>Sune / MCP</dt><dd>${t('A SaaS platform providing a scoped MCP endpoint for each connected Minecraft server, with client authorization, tool policies, approvals and audit history.','Nền tảng SaaS cung cấp endpoint MCP riêng cho từng máy chủ Minecraft đã kết nối, với phân quyền client, chính sách công cụ, phê duyệt và nhật ký.')}</dd></div><div><dt>${t('Host adapter','Host adapter')}</dt><dd>${t('An implementation close to your host that exposes only the server operations you choose. This frontend does not install one.','Thành phần gần host của bạn, cung cấp riêng các thao tác máy chủ bạn chọn. Frontend này không cài adapter.')}</dd></div></dl></section>${next(api, t('Choose your connection path.','Chọn cách kết nối.'), t('Start with the capabilities your host actually exposes.','Bắt đầu từ khả năng host của bạn thực sự cung cấp.'), '/docs/connect', t('Connection guide','Hướng dẫn kết nối'))}`;
+    return `${heading(
+      api,
+      t('QUICK START', 'BẮT ĐẦU'),
+      t('Connect your AI to Minecraft without giving up control.', 'Đưa AI vào Minecraft mà không đánh mất quyền kiểm soát.'),
+      t('Sune gives each Minecraft server a scoped MCP endpoint, outbound RCON bridge, IP-scrubbed AI Eyes telemetry, and SHA-256 Hanko command approval.', 'Sune cấp cho mỗi máy chủ Minecraft một endpoint MCP giới hạn quyền, cầu nối RCON chủ động, mắt đọc AI Eyes tự ẩn IP và cơ chế đóng dấu duyệt SHA-256 Hanko.'),
+      link(api, '/connect', t('Connect a host', 'Kết nối host'), 'button primary') +
+      link(api, '/dashboard/overview?demo=1', t('Open interactive demo', 'Mở không gian demo'), 'button secondary')
+    )}
+    <section class="resource-section">
+      <h2>${t('Four steps from local server to governed AI.', 'Bốn bước từ máy chủ nội bộ tới AI có rào chắn.')}</h2>
+      <ol class="resource-steps">${steps.map(([title, description, href, label], index) => `<li><span class="resource-step-number" aria-hidden="true">0${index + 1}</span><div><h3>${title}</h3><p>${description}</p>${link(api, href, label)}</div></li>`).join('')}</ol>
+    </section>
+    <section class="resource-section">
+      <h2>${t('How the three layers stay isolated', 'Ba lớp kiến trúc tách biệt hoàn toàn')}</h2>
+      <dl class="resource-definitions">
+        <div>
+          <dt>${t('Your AI client (BYO-AI)', 'AI client của bạn (BYO-AI)')}</dt>
+          <dd>${t('Antigravity, Claude, Codex, or Cursor. It holds only an OAuth 2.1 access token scoped to one server, never your RCON password.', 'Antigravity, Claude, Codex hoặc Cursor. Client chỉ giữ OAuth 2.1 token giới hạn cho một máy chủ, tuyệt đối không biết mật khẩu RCON.')}</dd>
+        </div>
+        <div>
+          <dt>${t('Sune MCP control plane', 'Lớp điều khiển Sune MCP')}</dt>
+          <dd>${t('Routes JSON-RPC tools, classifies commands into 3 tiers, seals forbidden verbs, binds pending operations to a SHA-256 payload hash, and revokes tokens with instant 401 enforcement.', 'Điều phối công cụ JSON-RPC, phân loại lệnh thành 3 tầng, niêm phong lệnh cấm, ràng buộc thao tác chờ duyệt bằng mã băm SHA-256 và thu hồi quyền 401 tức thì.')}</dd>
+        </div>
+        <div>
+          <dt>${t('Host-side outbound connector', 'Connector chủ động phía host')}</dt>
+          <dd>${t('Runs on Node.js 24 beside Minecraft, talks to localhost RCON, tails logs/latest.log locally with IP redaction, and re-enforces allowedCommandTiers before executing any command.', 'Chạy trên Node.js 24 cạnh Minecraft, giao tiếp RCON nội bộ, đọc logs/latest.log kèm ẩn IP tại máy chủ và kiểm tra lại allowedCommandTiers trước khi chạy lệnh.')}</dd>
+        </div>
+      </dl>
+    </section>
+    ${next(api, t('Try ready-made Minecraft prompts.', 'Thử ngay bộ prompt mẫu cho Minecraft.'), t('Copy tested prompts for TPS diagnosis, weather events, moderation, and bounded builds.', 'Sao chép câu lệnh mẫu để soi lag TPS, đổi thời tiết, kiểm duyệt và dựng công trình an toàn.'), '/docs/playbooks', t('Open Prompt Playbooks', 'Mở bộ Prompt mẫu'))}`;
   }
 
   function connectionDocs(api) {
     const t = api.t;
-    if(!api.demoMode())return liveConnectionDocs(api);
-    const paths = [
-      [t('VPS / dedicated host','VPS / host riêng'), t('You control the host and can run a scoped adapter near Minecraft. Give its service account access to the selected server, then separate monitoring from administrative tools.','Bạn quản lý host và có thể chạy adapter giới hạn gần Minecraft. Chỉ cấp tài khoản dịch vụ quyền với máy chủ đã chọn, rồi tách theo dõi khỏi quản trị.'), t('Confirm: ability to run the adapter, available server access, and a protected connection path.','Xác nhận: khả năng chạy adapter, quyền truy cập máy chủ và đường kết nối được bảo vệ.')],
-      [t('Panel-managed host','Host quản lý bằng panel'), t('An adapter must use the operations your panel exposes. A panel label alone does not establish compatibility; authentication and server identifiers depend on that implementation.','Adapter phải dùng các thao tác panel cung cấp. Có panel không có nghĩa là tự động tương thích; xác thực và định danh máy chủ phụ thuộc triển khai.'), t('Confirm: panel API or bridge access, supported operations, and credentials scoped to one server.','Xác nhận: quyền API hoặc bridge của panel, thao tác được hỗ trợ và quyền giới hạn cho một máy chủ.')],
-      [t('Restricted console / RCON','Console / RCON giới hạn'), t('A command bridge can expose an allowlist of console commands. Console access by itself does not provide every host or file operation.','Cầu nối lệnh có thể cung cấp danh sách lệnh console được phép. Riêng quyền console không cung cấp mọi thao tác host hoặc tệp.'), t('Confirm: a private connection path, a small allowlist, and approval for disruptive commands.','Xác nhận: đường kết nối riêng, danh sách lệnh nhỏ và phê duyệt với lệnh gây gián đoạn.')]
+    const settingsExample = JSON.stringify({
+      origin: 'https://sune-web.pages.dev',
+      rconHost: '127.0.0.1',
+      rconPort: 25575,
+      rconPassword: 'YOUR_PRIVATE_RCON_PASSWORD',
+      enrollmentCode: 'PASTE_ONE_TIME_CODE_FROM_CONNECT_PAGE',
+      collectDiagnostics: true,
+      logFilePath: './logs/latest.log',
+      pluginsDir: './plugins',
+      allowApprovedWrites: true,
+      allowedCommandTiers: ['world', 'moderation'],
+      inGameFeedback: true
+    }, null, 2);
+
+    const steps = [
+      [
+        t('Enable private RCON on your Minecraft host', 'Bật RCON nội bộ trên máy chủ Minecraft'),
+        t('In server.properties, set enable-rcon=true, rcon.port=25575, and a strong rcon.password. Bind RCON to localhost (127.0.0.1) so it is never exposed to the public internet. Works on local Paper/Spigot/Vanilla 1.20.3+ worlds and VPS hosts.', 'Trong server.properties, đặt enable-rcon=true, rcon.port=25575 và một rcon.password mạnh. Giữ RCON ở nội bộ (127.0.0.1) để không bao giờ lộ ra internet. Chạy tốt trên máy chủ Paper/Spigot/Vanilla 1.20.3+ tại máy cá nhân hoặc VPS.')
+      ],
+      [
+        t('Create a connector draft and enroll', 'Tạo bản nháp connector và đăng ký'),
+        t('Sign in with Discord on the Connect page, download sune-connector.mjs, and generate a short-lived one-time enrollment code. Save settings.json in a private directory outside Git.', 'Đăng nhập Discord tại trang Kết nối, tải sune-connector.mjs và cấp mã đăng ký một lần ngắn hạn. Lưu settings.json trong thư mục riêng ngoài Git.')
+      ],
+      [
+        t('Start the connector with Node.js 24', 'Chạy connector bằng Node.js 24'),
+        t('Run the connector once with your settings path. It exchanges the enrollment code for a rotating machine credential, sends heartbeats plus AI Eyes telemetry over outbound HTTPS, and registers the server.', 'Chạy connector với đường dẫn tệp settings. Connector tự đổi mã đăng ký lấy chứng thực máy có gia hạn tự động, gửi dữ liệu AI Eyes qua HTTPS chiều ra và hoàn tất đăng ký máy chủ.')
+      ],
+      [
+        t('Activate a scoped MCP instance', 'Kích hoạt MCP instance riêng cho máy chủ'),
+        t('Open MCP Servers in your workspace, activate the endpoint for that server, copy the client config for Antigravity, Claude, Codex, or Cursor, and approve the OAuth 2.1 consent prompt.', 'Mở mục MCP Servers trong không gian làm việc, kích hoạt endpoint cho máy chủ đó, sao chép cấu hình cho Antigravity, Claude, Codex hoặc Cursor rồi xác nhận màn hình OAuth 2.1.')
+      ]
     ];
-    return `${heading(api, t('CONNECTION GUIDE','HƯỚNG DẪN KẾT NỐI'), t('Start with your host.','Bắt đầu từ host của bạn.'), t('The adapter defines what can be connected. Choose a path, check its boundaries, then begin with read-only access.','Adapter quyết định phạm vi kết nối. Chọn một cách, kiểm tra giới hạn rồi bắt đầu với quyền chỉ đọc.'), link(api, '/connect', t('Try the connection walkthrough','Thử hướng dẫn kết nối'), 'button primary'))}<section class="resource-section"><h2>${t('Choose the path you control','Chọn cách bạn có thể quản lý')}</h2><div class="resource-host-list">${paths.map(([name, description, checks], index) => `<article><span class="resource-row-number">0${index + 1}</span><div><h3>${name}</h3><p>${description}</p><p class="resource-check">${checks}</p></div></article>`).join('')}</div></section><section class="resource-section"><h2>${t('Two addresses, two roles', 'Hai địa chỉ, hai vai trò')}</h2><p>${t('The host connector or existing MCP address belongs to your host connection. The Sune MCP endpoint is the address you share with an authorized AI client. Host credentials stay out of client configuration.', 'Địa chỉ connector hoặc MCP có sẵn thuộc kết nối phía host. Endpoint MCP của Sune là địa chỉ bạn cung cấp cho AI client đã được cấp quyền. Cấu hình client không chứa thông tin đăng nhập host.')}</p>${link(api, '/dashboard/mcp', t('Explore sample MCP endpoints', 'Xem endpoint MCP mẫu'))}</section><section class="resource-section"><h2>${t('Test a small request first','Thử một yêu cầu nhỏ trước')}</h2><p>${t('In a real deployment, confirm the selected server, request its state, and inspect the returned result before enabling write tools. The current walkthrough shows those steps using sample outcomes.','Khi triển khai thật, xác nhận máy chủ đã chọn, yêu cầu trạng thái và kiểm tra kết quả trước khi bật công cụ ghi. Hướng dẫn hiện tại trình bày các bước này bằng kết quả mẫu.')}</p>${snippet(api, 'resource-read-tools', t('Read-only tool examples','Ví dụ công cụ chỉ đọc'), 'get_server_status()\nget_online_players()\nread_console_logs(limit: 20)')}<p>${t('Keep actual credentials in your host-side implementation. The frontend walkthrough does not need a host password or API token.','Giữ thông tin truy cập thật trong triển khai phía host. Hướng dẫn frontend không cần mật khẩu host hay API token.')}</p></section><section class="resource-section"><h2>${t('Before enabling administrative tools','Trước khi bật công cụ quản trị')}</h2><ul class="resource-list"><li>${t('Verify that the adapter limits access to the intended server.','Xác nhận adapter giới hạn quyền cho đúng máy chủ.')}</li><li>${t('Read the active player state before requesting a disruptive operation.','Đọc tình trạng người chơi trước khi yêu cầu thao tác gây gián đoạn.')}</li><li>${t('Require an explicit approval step and keep a record of the request and result.','Yêu cầu phê duyệt rõ ràng và ghi lại yêu cầu cùng kết quả.')}</li></ul></section>${next(api, t('Set the boundaries before the tools.','Đặt giới hạn trước khi cấp công cụ.'), t('Review the permission model and practice it in the demo.','Xem mô hình quyền và thực hành trong demo.'), '/docs/permissions', t('Permission guide','Hướng dẫn quyền truy cập'))}`;
+
+    return `${heading(
+      api,
+      t('CONNECTION GUIDE', 'HƯỚNG DẪN KẾT NỐI'),
+      t('Outbound connector. Zero open ports.', 'Connector chủ động. Không mở port.'),
+      t('Your Minecraft server connects outward to Sune over HTTPS. Private RCON credentials stay on your host and machine credentials rotate automatically before their 7-day expiry.', 'Máy chủ Minecraft kết nối ra Sune qua HTTPS. Mật khẩu RCON ở nguyên tại host của bạn và chứng thực máy tự động xoay vòng gia hạn trước hạn 7 ngày.'),
+      link(api, '/connect', t('Start host enrollment', 'Bắt đầu đăng ký host'), 'button primary') +
+      link(api, '/integrations', t('AI client configs', 'Cấu hình AI client'), 'button secondary')
+    )}
+    <section class="resource-section">
+      <h2>${t('Enrollment steps', 'Các bước đăng ký host')}</h2>
+      <ol class="resource-steps">${steps.map(([title, description], n) => `<li><span class="resource-step-number" aria-hidden="true">0${n + 1}</span><div><h3>${title}</h3><p>${description}</p></div></li>`).join('')}</ol>
+    </section>
+    <section class="resource-section">
+      <h2>${t('Connector settings.json (AI Eyes + 3-tier safety)', 'Cấu hình settings.json (AI Eyes + an toàn 3 tầng)')}</h2>
+      <p>${t('The connector enforces allowedCommandTiers locally as defense in depth, even if a workspace policy changes on the web. Turn on inGameFeedback to display gold Actionbar confirmations and a note-block chime when approved commands execute.', 'Connector kiểm tra lại allowedCommandTiers ngay tại máy chủ như lớp phòng thủ thứ hai, ngay cả khi chính sách trên web thay đổi. Bật inGameFeedback để hiện thanh Actionbar vàng kèm tiếng chuông mỗi khi lệnh được duyệt thực thi.')}</p>
+      ${snippet(api, 'resource-connector-settings', 'settings.json', settingsExample, t('Keep settings.json outside Git and web storage. After enrollment, sune-connector.mjs saves its rotating credential automatically.', 'Giữ settings.json ngoài Git và bộ nhớ trình duyệt. Sau khi đăng ký, sune-connector.mjs tự động lưu và xoay vòng chứng thực.'))}
+      ${snippet(api, 'resource-connector-run', t('Start command (Node.js 24+)', 'Lệnh khởi chạy (Node.js 24+)'), 'node sune-connector.mjs .local/connector/settings.json', t('Works on Windows PowerShell, macOS, and Linux without Docker.', 'Chạy trực tiếp trên Windows PowerShell, macOS và Linux không cần Docker.'))}
+    </section>
+    <section class="resource-section">
+      <h2>${t('Automatic credential rotation and privacy', 'Tự động gia hạn chứng thực và bảo mật')}</h2>
+      <ul class="resource-list">
+        <li>${t('Machine credentials automatically rotate via the signed rotation endpoint before their 7-day window expires; revoking a connection immediately invalidates active credentials.', 'Chứng thực máy tự động xoay vòng qua endpoint gia hạn có chữ ký trước khi hết hạn 7 ngày; thu hồi kết nối sẽ vô hiệu hóa ngay lập tức.')}</li>
+        <li>${t('Console log tails are capped at 16 KiB per report and scrubbed on-host so IPv4 and IPv6 addresses are replaced with [redacted-ip] before leaving your machine.', 'Đoạn đọc log console giới hạn 16 KiB mỗi lần gửi và được lọc ngay tại host để thay toàn bộ địa chỉ IPv4/IPv6 thành [redacted-ip] trước khi rời máy.')}</li>
+        <li>${t('Diagnostics (TPS/MSPT via Vanilla tick query or Paper tps) and plugin inventory are opt-in via collectDiagnostics and pluginsDir.', 'Chẩn đoán hiệu năng (TPS/MSPT qua Vanilla tick query hoặc Paper tps) và danh sách plugin chỉ bật khi bạn khai báo collectDiagnostics và pluginsDir.')}</li>
+      </ul>
+    </section>
+    ${next(api, t('Understand the 3-tier command gate.', 'Nắm rõ cơ chế kiểm soát lệnh 3 tầng.'), t('See exactly which commands run freely, which require Hanko approval, and which are permanently sealed.', 'Xem chính xác lệnh nào chạy tự do, lệnh nào cần đóng dấu Hanko và lệnh nào bị niêm phong vĩnh viễn.'), '/docs/permissions', t('Tool permissions', 'Quyền công cụ'))}`;
   }
 
-  function liveConnectionDocs(api){
-    const t=api.t;
-    const steps=[
-      [t('Prepare the host','Chuẩn bị host'),t('You need permission to run Node.js 24 next to Minecraft and configure private RCON. A game address or SFTP account alone is insufficient; ask the host operator when needed.','Bạn cần quyền chạy Node.js 24 cạnh Minecraft và cấu hình RCON private. Riêng địa chỉ vào chơi hoặc SFTP chưa đủ; hãy trao đổi với người vận hành host khi cần.')],
-      [t('Create and enroll a connector','Tạo và đăng ký connector'),t('Sign in with Discord, choose a workspace and create a connector draft. Download the connector, then issue a short-lived enrollment code. Save settings in a protected directory on the host; the RCON password stays there.','Đăng nhập Discord, chọn không gian làm việc và tạo bản nháp connector. Tải connector rồi cấp mã đăng ký ngắn hạn. Lưu settings trong thư mục được bảo vệ trên host; mật khẩu RCON chỉ nằm ở đó.')],
-      [t('Verify and register Minecraft','Xác minh và đăng ký Minecraft'),t('Run the downloaded file with Node.js and your private settings path. Check the connector in Sune and register your server after a recent successful observation. Missing TPS, memory or logs remain unavailable.','Chạy file đã tải bằng Node.js và đường dẫn settings riêng. Kiểm tra connector trong Sune và đăng ký máy chủ khi có dữ liệu mới thành công. TPS, bộ nhớ hoặc log thiếu nguồn vẫn hiển thị chưa khả dụng.')],
-      [t('Authorize your AI client','Cấp quyền AI client'),t('Create and activate a scoped MCP instance. Add its Sune endpoint to your client and approve its OAuth request. Discord sign-in does not automatically grant the Agent access. Start by reading status and players; admin commands are not enabled yet.','Tạo và kích hoạt MCP instance có phạm vi riêng. Thêm endpoint Sune vào client và đồng ý yêu cầu OAuth của nó. Đăng nhập Discord không tự cấp quyền cho Agent. Bắt đầu bằng status và players; lệnh quản trị chưa được bật.')]
-    ];
-    return heading(api,t('CONNECTION GUIDE','HƯỚNG DẪN KẾT NỐI'),t('Connect with a Sune connector.','Kết nối bằng connector Sune.'),t('Private RCON at the host, outbound HTTPS to Sune.','RCON private phía host, HTTPS đi ra Sune.'),link(api,'/connect',t('Connect a host','Kết nối host'),'button primary'))+`<section class="resource-section"><ol class="resource-steps">${steps.map(([title,description],n)=>`<li><span class="resource-step-number">0${n+1}</span><div><h3>${title}</h3><p>${description}</p></div></li>`).join('')}</ol></section><section class="resource-section"><h2>${t('Keep secrets private','Giữ kín thông tin truy cập')}</h2><p>${t('Never open RCON to the public internet or send credentials in chat. Use an account and directory restricted to the connector. Settings contain a machine credential after enrollment, so keep them out of Git and browser storage. The current credential expires after seven days; renewal is not available yet.','Không mở RCON ra internet công khai hoặc gửi credential trong chat. Dùng tài khoản và thư mục giới hạn cho connector. Settings chứa machine credential sau enrollment, nên giữ ngoài Git và browser storage. Credential hiện hết hạn sau bảy ngày; chưa có tính năng gia hạn.')}</p><p>${t('An existing host MCP needs a verified secure adapter. The current connector does not require PikaMC, Docker or a public MCP port on your Minecraft host.','MCP phía host có sẵn cần adapter bảo mật đã xác minh. Connector hiện không yêu cầu PikaMC, Docker hoặc cổng MCP public trên host Minecraft.')}</p></section>`;
-  }
   function permissionDocs(api) {
     const t = api.t;
     const rows = [
-      [t('Read-only','Chỉ đọc'), t('Status, players, console logs','Trạng thái, người chơi, nhật ký console'), t('Allowed','Cho phép'), t('Inspect the server before proposing changes.','Kiểm tra máy chủ trước khi đề xuất thay đổi.')],
-      [t('Standard','Thông thường'), t('Messages and allowlisted commands','Tin nhắn và lệnh được cho phép'), t('Blocked for new connections; approval when enabled','Kết nối mới: chặn; cần phê duyệt khi bật'), t('Choose the scope for each server. Writes require approval when enabled, including on the sample servers.','Chọn phạm vi cho từng máy chủ. Thao tác ghi cần phê duyệt khi bật, kể cả trên máy chủ mẫu.')],
-      [t('Administrative','Quản trị'), t('Restart, kick, ban','Khởi động lại, kick, ban'), t('Approval required','Cần phê duyệt'), t('Show the requested action and current server state before execution.','Hiển thị thao tác yêu cầu và tình trạng máy chủ trước khi chạy.')],
-      [t('Sensitive','Nhạy cảm'), t('Delete server files','Xóa tệp máy chủ'), t('Blocked','Chặn'), t('Keep destructive file access outside the demo tool scope.','Giữ quyền xóa tệp ngoài phạm vi công cụ demo.')]
+      [
+        t('Read-only (AI Eyes)', 'Chỉ đọc (AI Eyes)'),
+        'get_server_status, get_online_players, read_console_logs, get_operation',
+        t('Allowed by default', 'Cho phép mặc định'),
+        t('Reads TPS/MSPT, players, plugins, and IP-scrubbed console logs without mutating the world.', 'Đọc TPS/MSPT, người chơi, plugin và log console đã ẩn IP mà không thay đổi thế giới.')
+      ],
+      [
+        t('Tier 1 · World', 'Tầng 1 · Thế giới'),
+        'send_message, save_world, /time, /weather, /difficulty, /gamerule',
+        t('Hanko approval (or Auto-Approve)', 'Cần dấu Hanko (hoặc Tự động duyệt)'),
+        t('Low-risk world atmosphere and announcements. Fires gold Actionbar + chime feedback when enabled.', 'Đổi bầu trời, thời tiết, thông báo và lưu thế giới. Gửi Actionbar vàng và tiếng chuông khi bật phản hồi.')
+      ],
+      [
+        t('Tier 2 · Moderation', 'Tầng 2 · Kiểm duyệt'),
+        '/kick, /ban, /pardon, /whitelist',
+        t('Hanko approval required', 'Bắt buộc duyệt Hanko'),
+        t('Requires explicit single-player target. Mass selectors (@a, @e) are permanently rejected.', 'Bắt buộc chỉ định từng người chơi. Bộ chọn hàng loạt (@a, @e) bị chặn vĩnh viễn.')
+      ],
+      [
+        t('Tier 3 · Operator', 'Tầng 3 · Vận hành'),
+        '/gamemode, /tp, /give, /summon, /effect, /setblock, /fill',
+        t('Hanko approval + host opt-in', 'Duyệt Hanko + bật tại host'),
+        t('Requires operator in connector allowedCommandTiers. /fill is strictly capped at 4,096 blocks with integer coordinates.', 'Cần khai báo operator trong allowedCommandTiers tại host. /fill bị khóa trần 4.096 block và chỉ nhận tọa độ nguyên.')
+      ],
+      [
+        t('Sealed (封印)', 'Niêm phong (封印)'),
+        '/stop, /restart, /op, /deop, /reload, /execute, /kill, minecraft:*, ; chaining, file deletion',
+        t('Permanently blocked', 'Chặn vĩnh viễn'),
+        t('Rejected at both the Sune MCP gateway and local connector before touching RCON.', 'Bị từ chối ở cả Sune MCP gateway lẫn connector cục bộ trước khi chạm tới RCON.')
+      ]
     ];
-    const labels = [t('Category','Nhóm'), t('Examples','Ví dụ'), t('Demo policy','Quyền trong demo'), t('Review point','Điểm cần kiểm tra')];
-    return `${heading(api, t('TOOL PERMISSIONS','QUYỀN CÔNG CỤ'), t('You choose the boundaries.','Bạn chọn giới hạn.'), t('A tool being available does not mean every request should run. Separate reading, allowed commands, approval, and blocked actions.','Công cụ có sẵn không có nghĩa mọi yêu cầu đều nên chạy. Tách riêng chỉ đọc, lệnh cho phép, phê duyệt và thao tác bị chặn.'))}<section class="resource-section"><h2>${t('The permission model in this demo','Mô hình quyền trong demo này')}</h2><table class="resource-permission-table"><caption>${t('Illustrative permissions. A real service must enforce these rules on the server side.','Quyền minh họa. Dịch vụ thật phải thực thi các quy tắc này phía server.')}</caption><thead><tr>${labels.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map((value, index) => index === 0 ? `<th scope="row" data-label="${labels[index]}">${value}</th>` : `<td data-label="${labels[index]}">${value}</td>`).join('')}</tr>`).join('')}</tbody></table></section><section class="resource-section"><h2>${t('What a useful approval shows','Một bước phê duyệt hữu ích cần gì')}</h2><ol class="resource-list"><li>${t('The exact operation being requested and the selected server.','Thao tác cụ thể đang được yêu cầu và máy chủ được chọn.')}</li><li>${t('The relevant state, such as whether players are still online.','Trạng thái liên quan, chẳng hạn có người chơi trực tuyến hay không.')}</li><li>${t('The choice to approve or decline before an operation proceeds.','Lựa chọn phê duyệt hoặc từ chối trước khi thao tác tiếp tục.')}</li><li>${t('An audit entry showing the decision and resulting outcome.','Nhật ký thể hiện quyết định và kết quả sau đó.')}</li></ol></section><section class="resource-section"><h2>${t('Common questions','Câu hỏi thường gặp')}</h2>${faq(api, [[t('Does changing the UI enforce real host permissions?','Đổi quyền trên giao diện có bảo vệ host thật không?'), t('No. This frontend demonstrates the decisions and states. Actual enforcement belongs in the MCP service and host adapter you implement.','Không. Frontend thể hiện quyết định và trạng thái. Thực thi quyền thật thuộc dịch vụ MCP và host adapter bạn triển khai.')], [t('Can I decline a proposed operation?','Tôi có thể từ chối thao tác được đề xuất không?'), t('Yes, the demo includes approval and decline paths. A declined operation should remain unexecuted and have a clear audit record.','Có, demo có luồng phê duyệt và từ chối. Thao tác bị từ chối cần giữ trạng thái chưa chạy và có nhật ký rõ ràng.')], [t('Where can I practice this?','Tôi có thể thử ở đâu?'), `${t('Explore the sample tool policy in the workspace.','Xem chính sách công cụ mẫu trong không gian làm việc.')} ${link(api, '/dashboard/permissions', t('Open demo permissions','Mở quyền trong demo'))}`]])}</section>${next(api, t('Practice with sample permissions.','Thử với quyền mẫu.'), t('See the difference between allowed, approval-required, and blocked tools.','Xem sự khác nhau giữa cho phép, cần phê duyệt và bị chặn.'), '/dashboard/permissions', t('Open permissions','Mở quyền truy cập'))}`;
+    const labels = [
+      t('Tier', 'Tầng'),
+      t('Tools & Commands', 'Công cụ & Lệnh'),
+      t('Default Policy', 'Chính sách mặc định'),
+      t('Safety Boundary', 'Rào chắn bảo vệ')
+    ];
+
+    return `${heading(
+      api,
+      t('TOOL PERMISSIONS', 'QUYỀN CÔNG CỤ'),
+      t('Read freely. Stamp every write.', 'Đọc tự do. Đóng dấu mọi lệnh ghi.'),
+      t('Sune enforces command classification in code at both the MCP gateway and the host connector. Prompt injection cannot bypass sealed verbs or volume caps.', 'Sune phân loại lệnh bằng mã nguồn ở cả MCP gateway lẫn connector tại host. Prompt injection không thể vượt qua lệnh niêm phong hay giới hạn thể tích.')
+    )}
+    <section class="resource-section">
+      <h2>${t('Three-tier command matrix', 'Ma trận kiểm soát lệnh 3 tầng')}</h2>
+      <table class="resource-permission-table">
+        <caption>${t('Enforced on every tools/call request in backend/src/operation-contract.ts and mirrored in sune-connector.mjs.', 'Được thực thi cho mọi yêu cầu tools/call trong backend/src/operation-contract.ts và đối chiếu lại trong sune-connector.mjs.')}</caption>
+        <thead><tr>${labels.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead>
+        <tbody>${rows.map(row => `<tr>${row.map((value, index) => index === 0 ? `<th scope="row" data-label="${labels[index]}">${value}</th>` : `<td data-label="${labels[index]}">${value}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table>
+    </section>
+    <section class="resource-section">
+      <h2>${t('How SHA-256 Hanko approval works', 'Cơ chế đóng dấu duyệt SHA-256 Hanko')}</h2>
+      <ol class="resource-list">
+        <li>${t('The AI proposes a write tool call. Sune hashes the exact tool name, normalized command, and policy revision into a SHA-256 payload digest.', 'AI đề xuất một lệnh ghi. Sune băm chính xác tên công cụ, lệnh đã chuẩn hóa và phiên bản chính sách thành mã băm SHA-256.')}</li>
+        <li>${t('The pending card appears in your dashboard with its tier badge and expiration time. Clicking Approve submits that exact payload hash so the request cannot mutate between review and execution.', 'Thẻ chờ duyệt hiện trên bảng điều khiển cùng nhãn tầng và hạn hết hiệu lực. Nút Duyệt gửi kèm đúng mã băm đó để lệnh không thể bị tráo đổi giữa lúc xem và lúc chạy.')}</li>
+        <li>${t('Need instant revocation? Click Revoke on any agent grant and Sune immediately rejects further MCP requests with HTTP 401 while keeping your Minecraft server online.', 'Cần khóa khẩn cấp? Bấm Thu hồi trên bất kỳ quyền Agent nào để Sune trả HTTP 401 tức thì mà không phải tắt máy chủ Minecraft.')}</li>
+      </ol>
+    </section>
+    <section class="resource-section">
+      <h2>${t('Permission questions', 'Câu hỏi về phân quyền')}</h2>
+      ${faq([
+        [
+          t('What happens if an AI asks for /fill with 500,000 blocks of TNT?', 'Điều gì xảy ra nếu AI đòi chạy /fill 500.000 block TNT?'),
+          t('Sune parses all six coordinates, rejects non-integers or mixed relative (~) and absolute axes, computes exact block volume, and immediately blocks anything above 4,096 blocks before creating a pending operation.', 'Sune phân tích cả 6 tọa độ, chặn số thập phân hoặc trộn tọa độ tương đối (~) với tuyệt đối, tính chính xác thể tích và từ chối ngay mọi lệnh vượt 4.096 block trước cả khi tạo thẻ chờ duyệt.')
+        ],
+        [
+          t('Can I enable Auto-Approve for fast local demos?', 'Tôi có thể bật Tự động duyệt khi demo nhanh tại máy không?'),
+          t('Yes. Workspace owners and admins can toggle Auto-Approve in Live Permissions for allowed write tiers, while permanently sealed commands (/stop, /op, /execute, /fill > 4,096) remain blocked no matter what.', 'Có. Chủ sở hữu hoặc admin có thể bật Tự động duyệt trong trang Quyền cho các tầng được phép, trong khi các lệnh niêm phong vĩnh viễn (/stop, /op, /execute, /fill > 4.096) vẫn bị chặn trong mọi chế độ.')
+        ],
+        [
+          t('Does Sune ever see my RCON password or player IP addresses?', 'Sune có thấy mật khẩu RCON hoặc IP người chơi không?'),
+          t('No. RCON credentials stay in your local settings.json and never leave your host. When logFilePath is enabled, the connector replaces IPv4 and IPv6 addresses with [redacted-ip] before uploading console lines.', 'Không. Mật khẩu RCON nằm nguyên trong tệp settings.json tại máy chủ. Khi bật logFilePath, connector tự động thay toàn bộ IPv4 và IPv6 thành [redacted-ip] trước khi gửi log lên.')
+        ]
+      ])}
+    </section>
+    ${next(api, t('Test the 3-tier gate right now.', 'Thử ngay rào chắn 3 tầng.'), t('Run allowed, approval-gated, and sealed commands inside the interactive Demo Workspace.', 'Thử gõ lệnh thường, lệnh cần duyệt Hanko và lệnh niêm phong ngay trong không gian demo.'), '/dashboard/console?demo=1', t('Open Demo Console', 'Mở Console demo'))}`;
+  }
+
+  function playbooksDocs(api, state) {
+    const t = api.t;
+    const e = api.escape;
+    const ui = resourceState(state);
+    const catalog = window.SunePlaybooks;
+    const filters = [
+      ['all', t('All playbooks', 'Tất cả'), catalog.playbooks.length],
+      ['read', t('Read-only', 'Chỉ đọc'), catalog.playbooks.filter(p => p.tier === 'read').length],
+      ['world', t('Tier 1 · World', 'Tầng 1 · Thế giới'), catalog.playbooks.filter(p => p.tier === 'world').length],
+      ['moderation', t('Tier 2 · Moderation', 'Tầng 2 · Kiểm duyệt'), catalog.playbooks.filter(p => p.tier === 'moderation').length],
+      ['operator', t('Tier 3 · Operator', 'Tầng 3 · Vận hành'), catalog.playbooks.filter(p => p.tier === 'operator').length],
+      ['sealed', t('Sealed test', 'Thử rào chắn'), catalog.playbooks.filter(p => p.tier === 'sealed').length]
+    ];
+    const items = ui.tier === 'all' ? catalog.playbooks : catalog.playbooks.filter(item => item.tier === ui.tier);
+
+    return `${heading(
+      api,
+      t('PROMPT PLAYBOOKS', 'BỘ PROMPT MẪU'),
+      t('Ready prompts for your AI client.', 'Prompt mẫu dùng ngay cho AI của bạn.'),
+      t('Copy any prompt below into Antigravity, Claude, Codex, or Cursor once your Sune MCP endpoint is connected, or test its target command directly in the Demo Console.', 'Sao chép bất kỳ prompt nào bên dưới để dán thẳng vào Antigravity, Claude, Codex hoặc Cursor sau khi nối MCP Sune, hoặc thử trực tiếp lệnh tương ứng trong Console demo.')
+    )}
+    <section class="resource-section">
+      <div class="resource-filter-bar" role="group" aria-label="${t('Filter playbooks by command tier', 'Lọc bộ prompt theo tầng lệnh')}">
+        ${filters.map(([key, label, count]) => `<button type="button" class="resource-filter-btn ${ui.tier === key ? 'is-active' : ''}" data-playbook-tier="${key}" aria-pressed="${ui.tier === key}"><span>${label}</span><small>${count}</small></button>`).join('')}
+      </div>
+      <div class="resource-playbook-grid">
+        ${items.map(item => {
+          const promptText = t(item.promptEn, item.promptVi);
+          const demoHref = `#/dashboard/console?demo=1&cmd=${encodeURIComponent(item.sampleCommand)}`;
+          return `<article class="resource-playbook-card">
+            <div class="resource-playbook-head">
+              <span class="resource-tier-pill ${tierBadgeClass(item.tier)}">${t(item.tierLabelEn, item.tierLabelVi)}</span>
+              <code class="resource-playbook-cmd">${e(item.sampleCommand)}</code>
+            </div>
+            <h2>${t(item.titleEn, item.titleVi)}</h2>
+            <p class="resource-playbook-summary">${t(item.summaryEn, item.summaryVi)}</p>
+            <div class="resource-playbook-prompt"><pre><code id="playbook-prompt-${e(item.id)}" tabindex="0">${e(promptText)}</code></pre></div>
+            <div class="resource-playbook-tools"><span>${t('MCP tools:', 'Công cụ MCP:')}</span>${item.tools.map(tool => `<code>${e(tool)}</code>`).join('')}</div>
+            <div class="resource-playbook-actions">
+              <button type="button" class="button secondary" data-resource-copy="playbook-prompt-${e(item.id)}">${api.icon('copy', 15)}${t('Copy prompt', 'Sao chép prompt')}</button>
+              <a class="button ghost" href="${demoHref}">${api.icon('terminal', 15)}${t('Try in Demo Console', 'Thử trong Console demo')}</a>
+            </div>
+          </article>`;
+        }).join('')}
+      </div>
+    </section>
+    ${next(api, t('Configure your AI client.', 'Cấu hình AI client của bạn.'), t('Copy the OAuth 2.1 MCP snippet for Antigravity, Claude, Codex, or Cursor.', 'Sao chép cấu hình MCP OAuth 2.1 cho Antigravity, Claude, Codex hoặc Cursor.'), '/integrations', t('Open Connections', 'Mở trang Kết nối'))}`;
   }
 
   function troubleshooting(api) {
     const t = api.t;
     const issues = [
-      [t('The localhost preview will not open','Không mở được bản preview localhost'), t('A local preview needs its server process running on your own computer. A GitHub repository stores the files; it does not start that process. If the browser reports connection refused, restart the preview with the project launcher and keep it running.','Preview local cần tiến trình server đang chạy trên máy của bạn. Repo GitHub lưu tệp nhưng không khởi động tiến trình đó. Nếu trình duyệt báo từ chối kết nối, chạy lại launcher của dự án và giữ nó hoạt động.'), snippet(api, 'resource-preview-command', t('Local preview · from repository root','Preview local · từ thư mục gốc repo'), '.\\sune-preview\\Start-Preview.ps1', t('Run in PowerShell from the repository root and keep the preview process running.','Chạy trong PowerShell từ thư mục gốc repo và giữ tiến trình preview hoạt động.'))],
-      [t('The connection walkthrough reports a failure','Hướng dẫn kết nối báo thất bại'), t('The walkthrough intentionally includes sample failure states. Read the message, adjust the simulated selection, and retry. It has not contacted a real host.','Hướng dẫn có các trạng thái thất bại mẫu. Đọc thông báo, điều chỉnh lựa chọn mô phỏng và thử lại. Nó chưa truy cập host thật.'), link(api, '/connect', t('Retry the walkthrough','Thử lại hướng dẫn'))],
-      [t('I can use console, but cannot manage files or restart','Tôi dùng console được nhưng không quản lý tệp hoặc khởi động lại được'), t('These capabilities depend on the adapter. A console-only bridge does not establish host lifecycle or filesystem access. Review the supported tools and permission scope.','Các khả năng này phụ thuộc adapter. Cầu nối chỉ có console không đảm bảo quyền vòng đời host hay hệ thống tệp. Kiểm tra công cụ được hỗ trợ và phạm vi quyền.'), link(api, '/docs/connect', t('Review connection boundaries','Xem giới hạn kết nối'))],
-      [t('An action is waiting for approval','Thao tác đang chờ phê duyệt'), t('Read the operation and current player state. Approve only the intended action, or decline it. A waiting action is not a completed operation.','Đọc thao tác và trạng thái người chơi hiện tại. Chỉ phê duyệt thao tác mong muốn hoặc từ chối. Thao tác đang chờ không phải thao tác đã hoàn tất.'), link(api, '/docs/permissions', t('Read the approval model','Đọc mô hình phê duyệt'))],
-      [t('Music or visual effects seem paused','Nhạc hoặc hiệu ứng có vẻ đang dừng'), t('Music starts after you choose to play it. The visual-motion control does not pause music. Effects pause outside the visible section, in a hidden tab, or when your device requests reduced motion.','Nhạc bắt đầu sau khi bạn chọn phát. Nút điều khiển hiệu ứng không dừng nhạc. Hiệu ứng dừng khi section ra ngoài vùng nhìn, tab bị ẩn hoặc thiết bị yêu cầu giảm chuyển động.'), link(api, '/', t('Return to the landing page','Về trang chủ'))]
+      [
+        t('Connector reports RCON connection refused', 'Connector báo từ chối kết nối RCON'),
+        t('Confirm Minecraft is running, enable-rcon=true is set in server.properties, and rconPort plus rconPassword in settings.json match exactly. Restart the Minecraft server after changing server.properties.', 'Xác nhận Minecraft đang chạy, đã bật enable-rcon=true trong server.properties, đồng thời rconPort và rconPassword trong settings.json khớp hoàn toàn. Cần khởi động lại server Minecraft sau khi sửa server.properties.'),
+        link(api, '/docs/connect', t('Check settings.json example', 'Xem lại mẫu settings.json'))
+      ],
+      [
+        t('AI receives COMMAND_NOT_ALLOWED or policy rejection', 'AI nhận mã từ chối COMMAND_NOT_ALLOWED'),
+        t('Two checks protect writes: workspace tool policy on Sune Web and allowedCommandTiers in your local settings.json. Permanently sealed verbs (/stop, /op, /execute, namespaces, ; chaining) and /fill above 4,096 blocks cannot be overridden.', 'Có hai lớp kiểm tra lệnh ghi: chính sách công cụ trên Sune Web và mảng allowedCommandTiers trong settings.json tại host. Các lệnh niêm phong vĩnh viễn (/stop, /op, /execute, tiền tố namespace, ghép lệnh ;) và /fill trên 4.096 block không thể mở khóa.'),
+        link(api, '/docs/permissions', t('Inspect the 3-tier rules', 'Xem bảng quy tắc 3 tầng'))
+      ],
+      [
+        t('AI client gets HTTP 401 Unauthorized', 'AI client báo lỗi HTTP 401 Unauthorized'),
+        t('Either the agent grant was revoked from the Permissions page, the MCP instance was suspended, or the OAuth token expired. Re-authorize from your AI client after ensuring the MCP instance is active.', 'Quyền Agent đã bị thu hồi ở trang Quyền, MCP instance đang tạm dừng, hoặc OAuth token đã hết hạn. Hãy kiểm tra trạng thái kích hoạt của MCP instance rồi cấp quyền lại từ AI client.'),
+        link(api, '/integrations', t('Review client setup', 'Xem lại cấu hình client'))
+      ],
+      [
+        t('Dashboard shows Stale observation or missing TPS/logs', 'Bảng điều khiển báo dữ liệu cũ hoặc thiếu TPS/log'),
+        t('Ensure node sune-connector.mjs is still running and can reach outbound HTTPS. TPS/MSPT and console logs require collectDiagnostics: true and a valid logFilePath pointing to logs/latest.log.', 'Đảm bảo tiến trình node sune-connector.mjs vẫn đang chạy và kết nối được HTTPS chiều ra. Dữ liệu TPS/MSPT và log console yêu cầu bật collectDiagnostics: true và trỏ đúng logFilePath tới logs/latest.log.'),
+        link(api, '/docs/connect', t('Review AI Eyes config', 'Xem cấu hình AI Eyes'))
+      ],
+      [
+        t('Running the local frontend preview', 'Chạy bản xem trước frontend tại máy'),
+        t('Use the repository launcher script from the project root and keep the PowerShell window open while testing locally.', 'Chạy script khởi động của dự án từ thư mục gốc và giữ cửa sổ PowerShell mở trong lúc kiểm tra cục bộ.'),
+        snippet(api, 'resource-preview-command', t('Local preview · from repository root', 'Preview cục bộ · từ thư mục gốc repo'), '.\\sune-preview\\Start-Preview.ps1', t('Serves static files locally on localhost for development verification.', 'Phục vụ tệp tĩnh tại localhost để kiểm tra khi phát triển.'))
+      ]
     ];
-    return `${heading(api, t('TROUBLESHOOTING','XỬ LÝ SỰ CỐ'), t('Find the next useful step.','Tìm bước xử lý tiếp theo.'), t('Separate a local preview issue from a simulated connection state or a future adapter limitation.','Phân biệt lỗi preview local, trạng thái kết nối mô phỏng và giới hạn adapter khi triển khai thật.'))}<div class="resource-troubleshooting">${issues.map(([title, description, action]) => `<section class="resource-section"><h2>${title}</h2><p>${description}</p>${action}</section>`).join('')}</div>${next(api, t('Still exploring? Start from the workflow.','Vẫn đang tìm hiểu? Bắt đầu từ quy trình.'), t('The quick start connects the pages into a single path.','Hướng dẫn bắt đầu nối các trang thành một hành trình.'), '/docs', t('Back to quick start','Về hướng dẫn bắt đầu'))}`;
+
+    return `${heading(
+      api,
+      t('TROUBLESHOOTING', 'XỬ LÝ SỰ CỐ'),
+      t('Pinpoint the layer that blocked the call.', 'Xác định nhanh lớp đang chặn yêu cầu.'),
+      t('Every failure in Sune comes from one of three boundaries: local RCON, connector heartbeat, or MCP policy enforcement.', 'Mọi lỗi trong Sune đều nằm ở một trong ba ranh giới: RCON nội bộ, nhịp gửi connector hoặc chính sách MCP.')
+    )}
+    <div class="resource-troubleshooting">${issues.map(([title, description, action]) => `<section class="resource-section"><h2>${title}</h2><p>${description}</p>${action}</section>`).join('')}</div>
+    ${next(api, t('Back to the quick start path.', 'Quay lại lộ trình bắt đầu nhanh.'), t('Review all four setup steps from connector to OAuth.', 'Xem lại đủ bốn bước từ connector tới OAuth.'), '/docs', t('Back to quick start', 'Về hướng dẫn bắt đầu'))}`;
   }
 
   function pricing(api) {
     const t = api.t;
-    return `${heading(api, t('PRICING','GIÁ DỊCH VỤ'), t('Explore the demo.<br>Pricing comes later.','Khám phá demo.<br>Giá sẽ công bố sau.'), t('Sune is currently a frontend preview. Try the product flow without a paid plan, checkout, or a real server connection.','Sune hiện là bản xem trước frontend. Thử trải nghiệm sản phẩm không cần gói trả phí, thanh toán hay kết nối máy chủ thật.'), link(api, '/dashboard/overview', t('Explore the demo','Khám phá demo'), 'button primary') + link(api, '/connect', t('Preview connection','Xem kết nối mẫu'), 'button secondary'))}<div class="resource-pricing-layout"><section class="resource-section"><div class="eyebrow">${t('AVAILABLE NOW','HIỆN CÓ')}</div><h2>${t('The frontend preview','Bản xem trước frontend')}</h2><p>${t('Free to explore. Every server and operation in this preview uses sample data.','Bạn có thể khám phá miễn phí. Mọi máy chủ và thao tác trong bản xem trước đều dùng dữ liệu mẫu.')}</p><dl class="resource-definitions"><div><dt>${t('Sample workspace','Không gian mẫu')}</dt><dd>${t('Console, server health, player management, and audit history.','Console, tình trạng máy chủ, quản lý người chơi và nhật ký.')}</dd></div><div><dt>${t('Guided workflows','Quy trình có hướng dẫn')}</dt><dd>${t('AI investigation, approval decisions, and a simulated connection walkthrough.','Kiểm tra bằng AI, quyết định phê duyệt và hướng dẫn kết nối mô phỏng.')}</dd></div><div><dt>${t('A companion experience','Trải nghiệm cùng mascot')}</dt><dd>${t('Anime visuals, optional music, EN / VI, themes, and reduced motion.','Hình ảnh anime, nhạc tùy chọn, EN / VI, theme và giảm chuyển động.')}</dd></div></dl></section><aside class="resource-availability"><div class="eyebrow">${t('COMMERCIAL SERVICE','DỊCH VỤ THƯƠNG MẠI')}</div><h2>${t('Not yet available.','Chưa mở dịch vụ.')}</h2><p>${t('Pricing has not been announced. This website does not sell subscriptions or provide hosted MCP execution.','Giá chưa được công bố. Website này chưa bán gói đăng ký hay cung cấp thực thi MCP được host.')}</p><p>${t('Any future offer should clearly describe connected-server limits, MCP tool-call quotas, host responsibilities, and support before you choose a plan.','Gói dịch vụ tương lai cần mô tả rõ giới hạn máy chủ kết nối, hạn mức gọi công cụ MCP, trách nhiệm host và hỗ trợ trước khi bạn chọn mua.')}</p>${link(api, '/about', t('Read what Sune is building','Xem định hướng Sune'))}</aside></div><section class="resource-section"><h2>${t('Before there is a paid plan','Trước khi có gói trả phí')}</h2>${faq(api, [[t('Will the demo charge me?','Demo có tính phí tôi không?'), t('No payment is collected here. Demo actions are frontend interactions with sample state.','Trang này không thu tiền. Thao tác demo là tương tác frontend với trạng thái mẫu.')], [t('Does the demo include hosting or an AI subscription?','Demo có gồm hosting hay thuê bao AI không?'), t('No hosting or AI subscription is supplied by this frontend. Requirements for a real deployment depend on the service and adapter implementation.','Frontend không cung cấp hosting hay thuê bao AI. Yêu cầu triển khai thật phụ thuộc dịch vụ và adapter.')], [t('Can I buy a commercial plan now?','Tôi có thể mua gói dịch vụ bây giờ không?'), t('Commercial service is not available yet and no plans or prices have been published. There is no billing flow on this site.','Dịch vụ thương mại chưa mở và chưa công bố gói hay giá. Trang này không có luồng thanh toán.')], [t('How can I evaluate the product today?','Tôi có thể đánh giá sản phẩm bằng cách nào?'), `${t('Try a sample workflow, review permissions, and use the connection walkthrough.','Thử quy trình mẫu, xem quyền và dùng hướng dẫn kết nối.')} ${link(api, '/docs', t('Start with the quick guide','Bắt đầu với hướng dẫn ngắn'))}`]])}</section>`;
+    const compareRows = [
+      [
+        t('AI model & token billing', 'Chi phí mô hình AI & token'),
+        t('$0 AI markup. Plug in your existing Antigravity, Claude, Codex, or Cursor subscription via OAuth 2.1 MCP.', '$0 phụ phí AI. Cắm thẳng gói Antigravity, Claude, Codex hoặc Cursor bạn đang dùng qua OAuth 2.1 MCP.'),
+        t('Monthly token bundles or marked-up per-command credits on top of your existing AI tools.', 'Bán gói token hàng tháng hoặc tính credit theo từng lệnh chồng lên gói AI bạn đã mua.')
+      ],
+      [
+        t('RCON password handling', 'Quản lý mật khẩu RCON'),
+        t('Stays inside your local settings.json. Connector initiates outbound HTTPS only.', 'Ở nguyên trong settings.json trên host. Connector chỉ kết nối HTTPS chiều ra.'),
+        t('Often requires pasting RCON host, port, and password into a third-party cloud panel.', 'Thường yêu cầu nhập địa chỉ, cổng và mật khẩu RCON lên máy chủ bên thứ ba.')
+      ],
+      [
+        t('Destructive command guard', 'Chắn lệnh phá hoại'),
+        t('3-tier classifier + 4,096-block /fill cap + SHA-256 Hanko approval + permanent seal on /stop, /op, /execute.', 'Phân loại 3 tầng + khóa trần /fill 4.096 block + dấu SHA-256 Hanko + niêm phong /stop, /op, /execute.'),
+        t('Raw console passthrough or basic string blocklist that misses namespaces and mass selectors.', 'Chuyển thẳng lệnh vào console hoặc danh sách chặn sơ sài dễ bị lách bằng namespace hay @a.')
+      ],
+      [
+        t('Player IP privacy in logs', 'Bảo vệ IP người chơi trong log'),
+        t('On-host scrubbing replaces IPv4/IPv6 with [redacted-ip] before logs reach the AI.', 'Lọc ngay tại máy chủ, thay IPv4/IPv6 thành [redacted-ip] trước khi AI đọc log.'),
+        t('Unfiltered console logs forwarded straight to hosted LLM prompts.', 'Đẩy nguyên văn log console chứa IP người chơi thẳng vào prompt LLM.')
+      ],
+      [
+        t('Emergency kill switch', 'Khóa khẩn cấp khi AI lệch hướng'),
+        t('One-click Revoke returns HTTP 401 instantly without restarting Minecraft.', 'Thu hồi một chạm trả HTTP 401 tức thì mà không phải tắt máy chủ Minecraft.'),
+        t('Requires rotating API keys or disabling the bot plugin and reloading the server.', 'Phải đổi khóa API hoặc tắt plugin bot rồi tải lại máy chủ.')
+      ]
+    ];
+    const compareLabels = [
+      t('Dimension', 'Tiêu chí'),
+      t('Sune (BYO-AI MCP)', 'Sune (BYO-AI MCP)'),
+      t('Typical hosted AI bot SaaS', 'Bot AI SaaS thuê ngoài thông thường')
+    ];
+
+    return `${heading(
+      api,
+      t('BYO-AI COST MODEL', 'MÔ HÌNH CHI PHÍ BYO-AI'),
+      t('Bring your own AI.<br>Zero token markup.', 'Dùng gói AI của bạn.<br>Không thu phí token.'),
+      t('Sune never sits in the middle of your LLM bill. Connect the AI assistant you already pay for over OAuth 2.1 MCP while Sune handles security boundaries, RCON bridging, and Hanko approvals.', 'Sune không bán lại token hay tính chồng thêm một gói AI thứ hai. Bạn nối trợ lý AI sẵn có qua OAuth 2.1 MCP, còn Sune lo trọn lớp bảo mật, cầu nối RCON và dấu duyệt Hanko.'),
+      link(api, '/connect', t('Connect your server', 'Kết nối máy chủ'), 'button primary') +
+      link(api, '/dashboard/overview?demo=1', t('Try interactive demo', 'Thử không gian demo'), 'button secondary')
+    )}
+    <div class="resource-pricing-layout">
+      <section class="resource-section">
+        <div class="eyebrow">${t('AVAILABLE TODAY', 'HIỆN CÓ NGAY')}</div>
+        <h2>${t('Free during preview & self-host', 'Miễn phí bản preview & tự triển khai')}</h2>
+        <p>${t('No checkout, no credit card, and no AI usage markup. Everything built in Sune today is open to test on local worlds, VPS hosts, or the interactive demo workspace.', 'Không yêu cầu thẻ thanh toán và không thu thêm phí AI. Toàn bộ tính năng hiện tại của Sune đều dùng thử miễn phí trên thế giới cá nhân, VPS hoặc không gian demo.')}</p>
+        <dl class="resource-definitions">
+          <div>
+            <dt>${t('Your AI cost', 'Chi phí AI của bạn')}</dt>
+            <dd>${t('$0 paid to Sune. Runs directly through your existing Antigravity, Claude, Codex, or Cursor subscription.', '$0 trả cho Sune. Chạy thẳng bằng gói Antigravity, Claude, Codex hoặc Cursor bạn đang dùng.')}</dd>
+          </div>
+          <div>
+            <dt>${t('Included capabilities', 'Tính năng đi kèm')}</dt>
+            <dd>${t('Discord OAuth sign-in, outbound Node.js connector with auto-rotating credentials, AI Eyes telemetry (TPS/MSPT, plugins, IP-scrubbed logs), 3-tier typed commands, and SHA-256 Hanko approvals.', 'Đăng nhập Discord OAuth, connector Node.js tự xoay vòng chứng thực, AI Eyes (TPS/MSPT, plugin, log ẩn IP), lệnh phân 3 tầng và duyệt SHA-256 Hanko.')}</dd>
+          </div>
+          <div>
+            <dt>${t('Interactive demo', 'Không gian demo tương tác')}</dt>
+            <dd>${t('Try the 3-tier command gate, sealed /fill protection, and AI Eyes console without creating an account or connecting a host.', 'Thử rào chắn 3 tầng, chặn /fill phá map và console AI Eyes ngay trên trình duyệt không cần tài khoản.')}</dd>
+          </div>
+        </dl>
+      </section>
+      <aside class="resource-availability">
+        <div class="eyebrow">${t('FUTURE HOSTED TIERS', 'GÓI HOSTED TRONG TƯƠNG LAI')}</div>
+        <h2>${t('Control-plane hosting only.', 'Chỉ tính hạ tầng điều khiển.')}</h2>
+        <p>${t('Commercial team plans are not open yet and no billing flow is active on this site. When multi-server hosted plans launch, pricing will cover control-plane limits (connected hosts, audit retention, team roles) and will publish exact limits before any charge.', 'Gói thương mại cho đội nhóm chưa mở bán và trang này chưa thu phí. Khi ra mắt gói hosted nhiều máy chủ, mức phí chỉ áp dụng cho hạ tầng lớp điều khiển (số host kết nối, lưu trữ nhật ký, phân quyền nhóm) và sẽ công bố rõ giới hạn trước khi thu tiền.')}</p>
+        <p>${t('Your LLM subscription always stays yours.', 'Gói AI của bạn luôn thuộc quyền chủ động của bạn.')}</p>
+        ${link(api, '/integrations', t('See supported AI clients', 'Xem danh sách AI client'))}
+      </aside>
+    </div>
+    <section class="resource-section">
+      <h2>${t('Why BYO-AI MCP beats a hosted AI bot', 'Vì sao BYO-AI MCP lợi thế hơn bot AI SaaS')}</h2>
+      <table class="resource-permission-table resource-compare-table">
+        <caption>${t('Architectural comparison based on Sune’s shipped backend and connector implementation.', 'So sánh kiến trúc dựa trên hạ tầng backend và connector thực tế đã triển khai của Sune.')}</caption>
+        <thead><tr>${compareLabels.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead>
+        <tbody>${compareRows.map(row => `<tr>${row.map((value, index) => index === 0 ? `<th scope="row" data-label="${compareLabels[index]}">${value}</th>` : `<td data-label="${compareLabels[index]}">${value}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table>
+    </section>
+    <section class="resource-section">
+      <h2>${t('Pricing questions', 'Câu hỏi về chi phí')}</h2>
+      ${faq([
+        [
+          t('Does Sune include an AI subscription or Minecraft hosting?', 'Sune có bao gồm gói AI hay máy chủ lưu trữ Minecraft không?'),
+          t('No. You bring your existing Minecraft host (local machine, LAN world, or VPS) and your existing AI client plan. Sune provides the MCP control plane and safety boundary between them.', 'Không. Bạn dùng máy chủ Minecraft sẵn có (máy cá nhân, thế giới nội bộ hoặc VPS) cùng gói AI sẵn có. Sune cung cấp lớp điều khiển MCP và rào chắn an toàn ở giữa.')
+        ],
+        [
+          t('Why does Sune avoid charging per AI command?', 'Vì sao Sune không tính tiền theo từng lệnh AI?'),
+          t('Players and developers already pay for Antigravity, Claude, ChatGPT/Codex, or Cursor. Routing through MCP lets you reuse that reasoning budget with zero double-billing.', 'Người chơi và lập trình viên vốn đã trả tiền cho Antigravity, Claude, ChatGPT/Codex hoặc Cursor. Đi qua chuẩn MCP giúp tái sử dụng trọn gói đó mà không bị tính tiền hai lần.')
+        ],
+        [
+          t('Can I evaluate Sune right now without a credit card?', 'Tôi có thể trải nghiệm Sune ngay bây giờ mà không cần thẻ không?'),
+          `${t('Yes. Try the interactive world stage on the home page, open the demo workspace, or enroll a local Minecraft server via Discord OAuth.', 'Có. Bạn có thể thử ngay sân khấu thế giới ở trang chủ, mở không gian demo hoặc đăng ký một máy chủ Minecraft cục bộ qua Discord OAuth.')} ${link(api, '/docs', t('Read the quick start', 'Đọc hướng dẫn bắt đầu'))}`
+        ]
+      ])}
+    </section>`;
   }
 
-  function integrations(api) {
+  function integrations(api, state) {
     const t = api.t;
-    const entries = [
-      ['server', t('VPS and dedicated hosts','VPS và host riêng'), t('An adapter near your server can expose monitoring and selected host operations. The actual capabilities come from your implementation and service-account permissions.','Adapter gần máy chủ có thể cung cấp theo dõi và các thao tác host được chọn. Khả năng thực tế đến từ triển khai và quyền của tài khoản dịch vụ.'), t('You need control over the host-side adapter.','Bạn cần quản lý được adapter phía host.')],
-      ['settings', t('Panel-managed servers','Máy chủ quản lý bằng panel'), t('A panel API or bridge may provide server operations. Sune’s frontend illustrates the connection model; it does not certify any host provider or panel integration.','API hoặc bridge của panel có thể cung cấp thao tác máy chủ. Frontend Sune minh họa mô hình kết nối, chưa xác nhận tích hợp với nhà cung cấp host hay panel nào.'), t('Compatibility must be checked against the adapter and panel.','Cần kiểm tra tương thích giữa adapter và panel.')],
-      ['terminal', t('Restricted console and RCON','Console và RCON giới hạn'), t('A command bridge can offer approved Minecraft commands. Use an explicit allowlist and do not assume it includes filesystem or host lifecycle tools.','Cầu nối lệnh có thể cung cấp lệnh Minecraft được cho phép. Dùng danh sách rõ ràng và kiểm tra riêng công cụ tệp hoặc vòng đời host.'), t('Console scope is different from full host access.','Phạm vi console khác với quyền quản lý host đầy đủ.')],
-      ['zap', t('MCP-capable AI clients','AI client có hỗ trợ MCP'), t('The intended client asks for tools, reads structured results, and presents approval decisions. Authentication, transport, and exact client setup depend on the eventual MCP implementation.','Client dự kiến yêu cầu công cụ, đọc kết quả có cấu trúc và trình bày quyết định phê duyệt. Xác thực, transport và cấu hình cụ thể phụ thuộc triển khai MCP sau này.'), t('No client-specific compatibility claim is made by this preview.','Bản xem trước chưa xác nhận tương thích với client cụ thể.')]
+    const e = api.escape;
+    const ui = resourceState(state);
+    const catalog = window.SunePlaybooks;
+    const activeClient = catalog.getClient(ui.client);
+    const configText = activeClient.config(catalog.DEFAULT_ENDPOINT);
+
+    const hosts = [
+      [
+        'server',
+        t('Local machine & Single-player LAN / Paper', 'Máy cá nhân & Paper / Vanilla cục bộ'),
+        t('Run Paper, Spigot, or Vanilla 1.20.3+ on Windows, macOS, or Linux alongside Node.js 24. Ideal for live demos and private friend worlds without renting a VPS.', 'Chạy Paper, Spigot hoặc Vanilla 1.20.3+ trên Windows, macOS hoặc Linux cạnh Node.js 24. Rất gọn để demo trực tiếp hoặc chơi cùng bạn bè mà không cần thuê VPS.'),
+        t('Requirements: private RCON on 127.0.0.1:25575 and outbound HTTPS.', 'Yêu cầu: RCON nội bộ ở 127.0.0.1:25575 và kết nối HTTPS chiều ra.')
+      ],
+      [
+        'terminal',
+        t('VPS & Dedicated Linux hosts', 'VPS & máy chủ Linux riêng'),
+        t('Run sune-connector.mjs as a restricted service user next to your Minecraft directory, with logFilePath and pluginsDir enabled for full AI Eyes telemetry.', 'Chạy sune-connector.mjs bằng tài khoản dịch vụ giới hạn cạnh thư mục Minecraft, bật logFilePath và pluginsDir để mở đầy đủ AI Eyes.'),
+        t('Requirements: private loopback RCON; firewall ports remain closed.', 'Yêu cầu: RCON loopback nội bộ; không cần mở thêm cổng tường lửa.')
+      ],
+      [
+        'settings',
+        t('Panel-managed hosts with private RCON', 'Host quản lý bằng panel có RCON riêng'),
+        t('Works whenever your host allows running a companion Node.js process (or adjacent VM) that can reach your server’s private RCON port. Host filesystem features depend on local log/plugin paths.', 'Hoạt động khi host cho chạy tiến trình Node.js đi kèm (hoặc VM cùng mạng nội bộ) kết nối được tới cổng RCON riêng. Khả năng đọc log/plugin phụ thuộc đường dẫn tệp nội bộ.'),
+        t('Requirements: confirm private RCON access with your host before enabling writes.', 'Yêu cầu: xác nhận quyền truy cập RCON riêng với nhà cung cấp host trước khi bật lệnh ghi.')
+      ]
     ];
-    return `${heading(api, t('INTEGRATIONS','TÍCH HỢP'), t('Your host.<br>A deliberate connection.','Host của bạn.<br>Kết nối có kiểm soát.'), t('Explore the adapter paths Sune is designed around. Availability depends on what your host and chosen implementation expose.','Tìm hiểu các hướng adapter Sune dự kiến sử dụng. Khả năng triển khai phụ thuộc những gì host và adapter của bạn cung cấp.'), link(api, '/connect', t('Choose a demo connection','Chọn kết nối mẫu'), 'button primary') + link(api, '/docs/connect', t('Read the guide','Đọc hướng dẫn'), 'button secondary'))}<div class="resource-integrations">${entries.map(([icon, title, description, boundary], index) => `<article><div class="resource-integration-mark"><span>0${index + 1}</span>${api.icon(icon, 27)}</div><div><h2>${title}</h2><p>${description}</p><p class="resource-check">${boundary}</p></div></article>`).join('')}</div><section class="resource-section"><h2>${t('What the frontend can show today','Frontend có thể cho bạn xem gì')}</h2><p>${t('Choose a host type, simulate a check, review the permission scope, and enter the sample workspace. This is a way to evaluate the journey before real authentication and tool execution exist.','Chọn loại host, mô phỏng kiểm tra, xem phạm vi quyền và vào không gian mẫu. Đây là cách đánh giá hành trình trước khi có xác thực và thực thi công cụ thật.')}</p></section>${next(api, t('Start with read-only access.','Bắt đầu với quyền chỉ đọc.'), t('The connection guide explains the boundaries of each path.','Hướng dẫn kết nối giải thích giới hạn của từng cách.'), '/docs/connect', t('Read connection docs','Đọc tài liệu kết nối'))}`;
+
+    return `${heading(
+      api,
+      t('CONNECTIONS & INTEGRATIONS', 'KẾT NỐI & TÍCH HỢP'),
+      t('Plug in any MCP client.<br>Keep your host private.', 'Cắm mọi MCP client.<br>Giữ kín máy chủ của bạn.'),
+      t('Select your AI assistant below to copy its OAuth 2.1 MCP configuration. Replace &lt;instance-id&gt; with the scoped endpoint created in your workspace.', 'Chọn trợ lý AI bạn đang dùng bên dưới để sao chép cấu hình MCP OAuth 2.1. Thay &lt;instance-id&gt; bằng endpoint riêng tạo trong không gian làm việc của bạn.'),
+      link(api, '/connect', t('Enroll a host', 'Đăng ký host'), 'button primary') +
+      link(api, '/docs/playbooks', t('Browse prompt playbooks', 'Xem bộ Prompt mẫu'), 'button secondary')
+    )}
+    <section class="resource-section" aria-labelledby="integrations-byo-title">
+      <h2 id="integrations-byo-title">${t('BYO-AI client configurations', 'Cấu hình cho từng AI client (BYO-AI)')}</h2>
+      <p>${t('All four clients authenticate with OAuth 2.1 PKCE. No bearer token or RCON password ever appears in your local config file.', 'Cả bốn client đều xác thực qua OAuth 2.1 PKCE. Không có bearer token hay mật khẩu RCON nào nằm trong tệp cấu hình cục bộ.')}</p>
+      <div class="resource-client-tabs" role="tablist" aria-label="${t('AI client selection', 'Chọn AI client')}">
+        ${catalog.clients.map(client => `<button type="button" role="tab" aria-selected="${client.id === activeClient.id}" class="resource-client-tab ${client.id === activeClient.id ? 'is-active' : ''}" data-resource-client="${e(client.id)}"><strong>${e(client.label)}</strong><small>${t(client.planEn, client.planVi)}</small></button>`).join('')}
+      </div>
+      <div class="resource-client-panel" role="tabpanel">
+        <div class="resource-client-meta">
+          <span>${t(activeClient.transportEn, activeClient.transportVi)}</span>
+          <span class="resource-tier-pill is-read">${t('$0 AI markup', '$0 phụ phí AI')}</span>
+        </div>
+        ${snippet(api, 'resource-client-config-code', t(activeClient.fileEn, activeClient.fileVi), configText, t(activeClient.noteEn, activeClient.noteVi))}
+      </div>
+    </section>
+    <section class="resource-section">
+      <h2>${t('Supported Minecraft host environments', 'Môi trường host Minecraft được hỗ trợ')}</h2>
+      <div class="resource-integrations">
+        ${hosts.map(([icon, title, description, boundary], index) => `<article><div class="resource-integration-mark"><span>0${index + 1}</span>${api.icon(icon, 27)}</div><div><h3>${title}</h3><p>${description}</p><p class="resource-check">${boundary}</p></div></article>`).join('')}
+      </div>
+    </section>
+    ${next(api, t('Ready to enroll your host?', 'Sẵn sàng đăng ký máy chủ của bạn?'), t('Follow the 4-step outbound connector guide with settings.json included.', 'Làm theo hướng dẫn 4 bước cài connector kèm mẫu settings.json.'), '/docs/connect', t('Read connection guide', 'Đọc hướng dẫn kết nối'))}`;
   }
 
   function about(api) {
     const t = api.t;
-    return `${heading(api, t('ABOUT SUNE','VỀ SUNE'), t('MCP servers for<br>your Minecraft hosts.','MCP Server cho<br>các host Minecraft của bạn.'), t('Sune is a control layer for Minecraft hosts: scoped MCP endpoints, Discord OAuth sign-in, outbound RCON connectors, and operations that stay under your approval.','Sune là lớp điều khiển MCP cho các host Minecraft: endpoint MCP giới hạn quyền, đăng nhập Discord OAuth, connector RCON chủ động và mọi thao tác luôn nằm trong tầm kiểm soát của bạn.'), link(api, '/dashboard/overview', t('Open workspace','Mở không gian làm việc'), 'button primary'))}<section class="resource-about-statement"><div class="eyebrow">${t('THE IDEA','Ý TƯỞNG')}</div><h2>${t('Let AI help.<br>Keep the final say.','Để AI hỗ trợ.<br>Giữ quyền quyết định.')}</h2><div><p>${t('Server care includes reading logs, checking players, preparing maintenance, and understanding the result of a command. Sune brings these pieces into one product story.','Chăm sóc máy chủ gồm đọc nhật ký, kiểm tra người chơi, chuẩn bị bảo trì và hiểu kết quả của lệnh. Sune nối những phần này trong một trải nghiệm sản phẩm.')}</p><p>${t('The anime companion gives that story a warmer identity. Its role is to help explain what is happening; the permission model still determines what can run.','Mascot anime tạo cảm giác gần gũi cho trải nghiệm đó. Nhân vật giúp giải thích diễn biến; mô hình quyền vẫn quyết định thao tác nào được chạy.')}</p></div></section><section class="resource-section"><h2>${t('Three principles behind the experience','Ba nguyên tắc của trải nghiệm')}</h2><dl class="resource-definitions"><div><dt>${t('Context before action','Ngữ cảnh trước thao tác')}</dt><dd>${t('Show the server state and tool request before asking for a decision.','Hiển thị tình trạng máy chủ và yêu cầu công cụ trước khi hỏi quyết định.')}</dd></div><div><dt>${t('Approval for disruption','Phê duyệt khi có gián đoạn')}</dt><dd>${t('Administrative work should have a clear point where the owner can approve or decline.','Thao tác quản trị cần có bước rõ ràng để chủ máy chủ phê duyệt hoặc từ chối.')}</dd></div><div><dt>${t('An understandable record','Nhật ký dễ hiểu')}</dt><dd>${t('Keep the request, decision, and outcome visible together.','Giữ yêu cầu, quyết định và kết quả ở cùng một nơi dễ xem.')}</dd></div></dl></section><section class="resource-section"><h2>${t('Where the project is today','Dự án đang ở giai đoạn nào')}</h2><p>${t('Sune supports live Discord OAuth sign-in, outbound RCON server enrollment, per-server scoped MCP endpoints, manual approval or Auto-Approve mode, plus an interactive demo workspace you can explore without signing in.','Sune đã hỗ trợ đăng nhập Discord OAuth thật, kết nối máy chủ qua RCON chủ động, endpoint MCP giới hạn theo từng máy chủ, duyệt thủ công hoặc chế độ Tự động Duyệt, kèm không gian demo để trải nghiệm ngay không cần đăng nhập.')}</p><p>${t('Connect a local or VPS Minecraft server to test real MCP tool calls, or start in demo mode first. Commercial plans have not been announced yet.','Hãy kết nối máy chủ Minecraft cá nhân hoặc VPS để thử lệnh MCP thật, hoặc trải nghiệm bản demo trước. Các gói thương mại sẽ được công bố sau.')}</p></section>${next(api, t('See the workflow for yourself.','Tự trải nghiệm quy trình.'), t('Start with the quick guide or open your workspace.','Bắt đầu với hướng dẫn ngắn hoặc mở không gian làm việc.'), '/docs', t('Read the quick start','Đọc hướng dẫn bắt đầu'))}`;
+    return `${heading(
+      api,
+      t('ABOUT SUNE', 'VỀ SUNE'),
+      t('Scoped MCP governance for Minecraft worlds.', 'Lớp quản trị MCP giới hạn quyền cho thế giới Minecraft.'),
+      t('Sune lets Minecraft owners connect the AI assistants they already use without exposing RCON ports, leaking player IPs, or risking destructive commands.', 'Sune giúp chủ máy chủ Minecraft kết nối chính trợ lý AI họ đang dùng mà không phải mở cổng RCON, không lộ IP người chơi và không đánh cược an toàn thế giới.'),
+      link(api, '/dashboard/overview?demo=1', t('Open demo workspace', 'Mở không gian demo'), 'button primary') +
+      link(api, '/pricing', t('Read the BYO-AI model', 'Xem mô hình BYO-AI'), 'button secondary')
+    )}
+    <section class="resource-about-statement">
+      <div class="eyebrow">${t('THE IDEA', 'Ý TƯỞNG')}</div>
+      <h2>${t('Let AI observe.<br>Keep the stamp.', 'Để AI quan sát.<br>Bạn giữ con dấu.')}</h2>
+      <div>
+        <p>${t('Running a Minecraft server means checking TPS spikes, reading noisy logs, coordinating events, and stopping griefers. Sune turns those tasks into structured MCP tools with explicit safety boundaries.', 'Vận hành máy chủ Minecraft gồm soi tụt TPS, đọc log dày đặc, chỉnh thời tiết sự kiện và xử lý phá rối. Sune chuyển các tác vụ đó thành công cụ MCP có cấu trúc và rào chắn rõ ràng.')}</p>
+        <p>${t('The anime shrine-keeper visual language keeps that control panel approachable for players while the backend enforces strict SHA-256 Hanko approvals and command sealing.', 'Phong cách đồng hành anime giúp bảng điều khiển gần gũi với người chơi, trong khi backend thực thi nghiêm ngặt cơ chế đóng dấu SHA-256 Hanko và niêm phong lệnh cấm.')}</p>
+      </div>
+    </section>
+    <section class="resource-section">
+      <h2>${t('Three principles behind Sune', 'Ba nguyên tắc cốt lõi của Sune')}</h2>
+      <dl class="resource-definitions">
+        <div>
+          <dt>${t('BYO-AI, zero lock-in', 'BYO-AI, không khóa nền tảng')}</dt>
+          <dd>${t('Connect Antigravity, Claude, Codex, or Cursor over standard OAuth 2.1 MCP without paying Sune a second AI subscription.', 'Nối Antigravity, Claude, Codex hoặc Cursor qua chuẩn OAuth 2.1 MCP mà không phải trả thêm gói AI thứ hai cho Sune.')}</dd>
+        </div>
+        <div>
+          <dt>${t('Defense in depth', 'Phòng thủ hai lớp')}</dt>
+          <dd>${t('Both the cloud gateway and the host-side connector classify commands, enforce the 4,096-block /fill cap, scrub player IPs, and block sealed verbs.', 'Cả gateway trên cloud lẫn connector phía host đều phân loại lệnh, khóa trần /fill 4.096 block, ẩn IP người chơi và chặn lệnh niêm phong.')}</dd>
+        </div>
+        <div>
+          <dt>${t('Instant revocation', 'Thu hồi quyền tức thì')}</dt>
+          <dd>${t('Every operation is logged with its payload hash and outcome. Revoking an agent grant returns HTTP 401 immediately while the game world keeps running.', 'Mọi thao tác đều lưu kèm mã băm nội dung và kết quả. Thu hồi quyền Agent trả HTTP 401 ngay lập tức trong khi thế giới vẫn vận hành bình thường.')}</dd>
+        </div>
+      </dl>
+    </section>
+    ${next(api, t('Try the live command gate.', 'Thử ngay rào chắn lệnh.'), t('Explore the interactive Demo Workspace or connect your own local Minecraft server.', 'Khám phá không gian demo tương tác hoặc kết nối máy chủ Minecraft cục bộ của bạn.'), '/docs', t('Read the quick start', 'Đọc hướng dẫn bắt đầu'))}`;
   }
 
   window.SuneResources = {
     render(state, api) {
       const t = api.t;
       const docs = [
-        ['/docs', t('Quick start','Bắt đầu'), overview],
-        ['/docs/connect', t('Connection guide','Hướng dẫn kết nối'), connectionDocs],
-        ['/docs/permissions', t('Tool permissions','Quyền công cụ'), permissionDocs],
-        ['/docs/troubleshooting', t('Troubleshooting','Xử lý sự cố'), troubleshooting]
+        ['/docs', t('Quick start', 'Bắt đầu'), overview],
+        ['/docs/connect', t('Connection guide', 'Hướng dẫn kết nối'), connectionDocs],
+        ['/docs/permissions', t('Tool permissions', 'Quyền công cụ'), permissionDocs],
+        ['/docs/playbooks', t('Prompt playbooks', 'Bộ Prompt mẫu'), playbooksDocs],
+        ['/docs/troubleshooting', t('Troubleshooting', 'Xử lý sự cố'), troubleshooting]
       ];
       const documentPage = docs.find(([route]) => route === state.route);
       let content;
       let active;
       if (documentPage) {
         active = 'docs';
-        content = `<div class="wrap resources-main resources-docs">${breadcrumbs(api, documentPage[1], state.route !== '/docs')}<div class="resource-docs-layout"><aside class="resource-docs-sidebar"><div class="eyebrow">${t('DOCUMENTATION','TÀI LIỆU')}</div><nav aria-label="${t('Documentation pages','Các trang tài liệu')}">${docs.map(([route, label]) => `<a href="#${route}" ${route === state.route ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav><p>${t('Live workspace<br>& interactive demo','Kết nối thật<br>& không gian demo')}</p></aside><article class="resource-docs-article">${documentPage[2](api)}</article></div></div>`;
+        content = `<div class="wrap resources-main resources-docs">${breadcrumbs(api, documentPage[1], state.route !== '/docs')}<div class="resource-docs-layout"><aside class="resource-docs-sidebar"><div class="eyebrow">${t('DOCUMENTATION', 'TÀI LIỆU')}</div><nav aria-label="${t('Documentation pages', 'Các trang tài liệu')}">${docs.map(([route, label]) => `<a href="#${route}" ${route === state.route ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav><p>${t('BYO-AI MCP · 3-tier Hanko<br>Live & interactive demo', 'BYO-AI MCP · Hanko 3 tầng<br>Kết nối thật & demo')}</p></aside><article class="resource-docs-article">${documentPage[2](api, state)}</article></div></div>`;
       } else {
         const page = {
-          '/pricing': ['pricing', t('Pricing','Giá dịch vụ'), pricing],
-          '/integrations': ['integrations', t('Integrations','Tích hợp'), integrations],
-          '/about': ['about', t('About Sune','Về Sune'), about]
-        }[state.route] || ['docs', t('Quick start','Bắt đầu'), overview];
+          '/pricing': ['pricing', t('Pricing', 'Chi phí'), pricing],
+          '/integrations': ['integrations', t('Connections', 'Kết nối'), integrations],
+          '/about': ['about', t('About Sune', 'Về Sune'), about]
+        }[state.route] || ['docs', t('Quick start', 'Bắt đầu'), overview];
         active = page[0];
-        content = `<div class="wrap resources-main">${breadcrumbs(api, page[1], false)}${page[2](api)}</div>`;
+        content = `<div class="wrap resources-main">${breadcrumbs(api, page[1], false)}${page[2](api, state)}</div>`;
       }
       return window.SunePublic.page(state, api, { active, className: 'resources-page', content });
     },
@@ -136,29 +563,35 @@
     bind(root, state, api) {
       const publicCleanup = window.SunePublic.bind(root, state, api);
       let disposed = false;
-      const copy = async event => {
-        const button = event.target.closest('[data-resource-copy]');
-        if (!button) return;
-        const code = root.querySelector(`#${button.dataset.resourceCopy}`);
-        if (!code) return;
-        try {
-          if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
-          await navigator.clipboard.writeText(code.textContent);
-          if (!disposed) api.toast(api.t('Illustrative example copied.','Đã sao chép ví dụ minh họa.'));
-        } catch (_) {
-          if (disposed || !code.isConnected) return;
-          const range = document.createRange();
-          range.selectNodeContents(code);
-          const selection = window.getSelection();
-          selection?.removeAllRanges();
-          selection?.addRange(range);
-          api.toast(api.t('Example text selected. Use your browser’s Copy action.','Đã chọn nội dung ví dụ. Dùng thao tác Sao chép của trình duyệt.'), 'info');
+      const onClick = async event => {
+        const clientBtn = event.target.closest('[data-resource-client]');
+        if (clientBtn && root.contains(clientBtn)) {
+          resourceState(state).client = clientBtn.dataset.resourceClient;
+          api.rerender();
+          return;
         }
+        const tierBtn = event.target.closest('[data-playbook-tier]');
+        if (tierBtn && root.contains(tierBtn)) {
+          resourceState(state).tier = tierBtn.dataset.playbookTier;
+          api.rerender();
+          return;
+        }
+        const copyBtn = event.target.closest('[data-resource-copy]');
+        if (!copyBtn || !root.contains(copyBtn)) return;
+        const code = root.querySelector(`#${copyBtn.dataset.resourceCopy}`);
+        if (!code || disposed) return;
+        await window.SunePlaybooks.copyText(
+          code.textContent || '',
+          code,
+          api,
+          'Copied to clipboard.',
+          'Đã sao chép vào khay nhớ tạm.'
+        );
       };
-      root.addEventListener('click', copy);
+      root.addEventListener('click', onClick);
       return () => {
         disposed = true;
-        root.removeEventListener('click', copy);
+        root.removeEventListener('click', onClick);
         publicCleanup?.();
       };
     }

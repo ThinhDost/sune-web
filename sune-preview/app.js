@@ -116,12 +116,12 @@
     }
   };
   const accountRoutes = ['/signin','/create','/forgot','/design','/states'];
-  const resourceRoutes = ['/docs','/docs/connect','/docs/permissions','/docs/troubleshooting','/pricing','/integrations','/about'];
+  const resourceRoutes = ['/docs','/docs/connect','/docs/permissions','/docs/playbooks','/docs/troubleshooting','/pricing','/integrations','/about'];
   const dashboardRoutes = ['overview','servers','mcp','console','status','players','automations','permissions','logs','settings'].map(name=>'/dashboard/'+name);
   const pageAssets = {
     connect:{key:'SuneConnect',files:['connect.css','dashboard.css','live-workspace.js','connect.js']},
-    resources:{key:'SuneResources',files:['resources.css','resources.js']},
-    dashboard:{key:'SuneDashboard',files:['dashboard.css','live-workspace.js','mcp-preview.js','dashboard.js']},
+    resources:{key:'SuneResources',files:['resources.css','playbooks.js','resources.js']},
+    dashboard:{key:'SuneDashboard',files:['dashboard.css','playbooks.js','live-workspace.js','mcp-preview.js','dashboard.js']},
     account:{key:'SuneAuth',files:['auth.css','account-view.js','auth.js']}
   };
   const assetLoads = new Map();
