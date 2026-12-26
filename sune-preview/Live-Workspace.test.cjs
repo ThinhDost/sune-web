@@ -41,7 +41,8 @@ test('Live workspace browser: scoped reads, genuine empty/null/stale, mutations,
         if(p.endsWith('/mcp-instances')){instance={id:I,workspaceId:W,serverId:A,state:'draft',revision:1,endpoint:base+'/mcp/'+I};return send(instance,201);}
         if(p==='/api/v1/mcp-instances/'+I){assert.equal(headers['if-match'],'"'+instance.revision+'"');instance={...instance,state:body.state,revision:instance.revision+1};return send(instance);}
         if(p.includes('/connections/') && p.endsWith('/revoke')){assert.equal(headers['if-match'],'"'+connection.revision+'"');connection={...connection,state:'revoked',revision:connection.revision+1};if(instance)instance={...instance,state:'suspended',revision:instance.revision+1};return send(connection);}
-        if(p.endsWith('/revoke')){grant={...grant,state:'revoked',revision:2};return send(grant);}
+        if(p.includes('/agent-grants/') && method==='PATCH'){assert.equal(headers['if-match'],'"'+grant.revision+'"');grant={...grant,agentName:body.agentName,allowedTiers:body.allowedTiers,role:body.allowedTiers.includes('operator')?'builder':'steward',revision:grant.revision+1};return send(grant);}
+        if(p.endsWith('/revoke')){grant={...grant,state:'revoked',revision:grant.revision+1};return send(grant);}
         return send('NOT_FOUND',404);
       }
       if(p==='/api/v1/workspaces')return send({items:workspaces(),nextCursor:null});
@@ -53,6 +54,7 @@ test('Live workspace browser: scoped reads, genuine empty/null/stale, mutations,
       if(p.endsWith('/snapshot')){if(slowA&&p.includes(A))await pause(500);return send(snapshot(p.includes(A)?A:B));}
       if(p.endsWith('/players'))return send(playerData(p.includes(A)?A:B));
       if(p.endsWith('/policies'))return send({serverId:A,revision:1,effectiveTools:[{tool:'get_server_status',mode:'allow',supported:true,reason:null},{tool:'restart_server',mode:'approval',supported:false,reason:'NOT_IMPLEMENTED'}]});
+      if(p.endsWith('/operations'))return send({items:[{id:'70000000-0000-4000-8000-000000000001',serverId:A,instanceId:I,tool:'run_command',arguments:{command:'time set night'},payloadHash:'a'.repeat(64),bindingVersion:1,policyRevision:1,state:'pending',revision:1,requesterId:'60000000-0000-4000-8000-000000000001',clientId:'sora-client',actorLabel:'Sora',approverId:null,createdAt:new Date().toISOString(),expiresAt:new Date(Date.now()+600000).toISOString(),approvedAt:null,finishedAt:null,resultCode:null}]});
       if(p.endsWith('/client-config'))return send({client:'antigravity',authorization:'oauth2',configuration:{mcpServers:{sune:{serverUrl:instance.endpoint}}}});
       return send('NOT_FOUND',404);
     });
@@ -71,13 +73,19 @@ test('Live workspace browser: scoped reads, genuine empty/null/stale, mutations,
     await page.locator('[data-live-action="register"]').click();await page.waitForFunction(()=>!!SunePreview.state.live.connect.serverId && !SunePreview.state.live.pending);
     await navigate('/dashboard/mcp');await page.locator('[data-live-action="create-instance"]').click();await page.waitForSelector('[data-live-action="activate"]');await page.waitForFunction(()=>!SunePreview.state.live.pending);await page.locator('[data-live-action="activate"]').click();await page.waitForSelector('[data-live-action="profile"]');await page.waitForFunction(()=>!SunePreview.state.live.pending);await page.locator('[data-live-action="profile"]').click();await page.waitForSelector('.mcp-client-config pre');assert.ok(!(await page.locator('main').textContent()).includes('Bearer'));
     await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>Promise.reject(new Error('denied'))}}));await page.locator('[data-live-action="copy-profile"]').click();await page.waitForFunction(()=>getSelection().toString().includes('mcpServers'));
-    await navigate('/dashboard/permissions');await page.locator('[data-live-action="revoke-grant"]').click();await page.locator('#confirmation [data-confirm]').click();await page.waitForFunction(()=>SunePreview.state.live.grants[0]?.state==='revoked');
+    await navigate('/dashboard/permissions');
+    assert.match(await page.locator('.live-actor-badge').first().textContent(),/Sora/);
+    await page.locator(`#live-grant-name-${G}`).fill('Sora');
+    await page.locator(`#live-grant-role-${G}`).selectOption('builder');
+    await page.locator('[data-live-form="update-grant"] button[type="submit"]').click();
+    await page.waitForFunction(()=>SunePreview.state.live.grants[0]?.agentName==='Sora' && SunePreview.state.live.grants[0]?.role==='builder' && !SunePreview.state.live.pending);
+    await page.locator('[data-live-action="revoke-grant"]').click();await page.locator('#confirmation [data-confirm]').click();await page.waitForFunction(()=>SunePreview.state.live.grants[0]?.state==='revoked');
     for(const width of [1440,390])for(const lang of ['en','vi'])for(const theme of ['light','dark']){
       await page.setViewportSize({width,height:width===390?844:900});await page.evaluate(({lang,theme})=>{SunePreview.api.setLang(lang);SunePreview.api.setTheme(theme);},{lang,theme});
       for(const target of ['/dashboard/overview','/dashboard/mcp','/dashboard/permissions','/dashboard/servers','/connect','/docs','/docs/connect']){
         await navigate(target);const dom=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,h1:document.querySelectorAll('main h1').length,main:document.querySelectorAll('main').length,duplicate:[...document.querySelectorAll('[id]')].map(el=>el.id).filter((v,n,a)=>a.indexOf(v)!==n)}));assert.ok(dom.scroll<=dom.width+1,JSON.stringify({target,width,lang,theme,dom}));assert.equal(dom.h1,1);assert.equal(dom.main,1);assert.deepEqual(dom.duplicate,[]);
       }
-      await navigate('/dashboard/mcp');await page.screenshot({path:path.join(out,`mcp-${width}-${lang}-${theme}.png`),fullPage:true});
+      await navigate('/dashboard/permissions');await page.screenshot({path:path.join(out,`permissions-${width}-${lang}-${theme}.png`),fullPage:true});
     }
     await page.setViewportSize({width:390,height:844});await page.locator('.dash-menu-button[data-live-action="menu"]').click();await page.keyboard.press('Escape');assert.equal(await page.locator('.dash-mobile-open').count(),0);
     await navigate('/dashboard/servers');await page.locator('[data-live-action="revoke-connection"]').first().click();await page.locator('#confirmation [data-confirm]').click();await page.waitForFunction(()=>SunePreview.state.live.connections[0]?.state==='revoked' && !SunePreview.state.live.pending);await navigate('/dashboard/mcp');assert.equal(await page.locator('[data-live-action="activate"]').count(),1);

@@ -450,4 +450,63 @@ html[data-theme="dark"] #app .dash-quick-cmd.is-sealed span{
   }
 }
 
+/* Multi-agent per-grant role editor cards & Hanko actor attribution */
+:root #app .live-grant-card{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  padding:14px 16px;
+  margin-top:12px;
+  border:1px solid var(--dash-border);
+  border-radius:6px;
+  background:var(--dash-surface);
+}
+:root #app .live-grant-card.is-revoked{
+  opacity:.72;
+}
+:root #app .live-grant-head{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+}
+:root #app .live-grant-head small{
+  display:block;
+  margin-top:4px;
+  color:var(--dash-muted);
+  overflow-wrap:anywhere;
+}
+:root #app .live-grant-form{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) auto;
+  gap:10px;
+  align-items:end;
+  padding-top:10px;
+  border-top:1px solid var(--dash-border);
+}
+:root #app .live-grant-form .field{
+  margin:0;
+}
+:root #app .live-grant-form button{
+  min-height:42px;
+}
+:root #app .live-actor-badge{
+  padding:2px 8px;
+  border:1px solid color-mix(in srgb,var(--dash-action) 45%,var(--dash-border));
+  border-radius:4px;
+  color:var(--dash-action);
+  background:color-mix(in srgb,var(--dash-action) 12%,var(--dash-surface));
+}
+@media (max-width: 760px){
+  :root #app .live-grant-form{
+    grid-template-columns:1fr;
+  }
+  :root #app .live-grant-form button{
+    width:100%;
+    min-height:44px;
+  }
+}
+
+
 
