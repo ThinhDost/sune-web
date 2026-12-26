@@ -129,7 +129,7 @@
       let timeline = null;
       let manualTween = null;
       let configuration = '';
-      let manualOverride = null; // null = scroll driven, 'approved' | 'reset'
+      let manualOverride = null; // null = scroll driven, 'approved' | 'reset' | 'sandbox'
       let lastBeat = null;
       let lastManual = null;
       const cursor = { progress: options.initialApproved ? 1 : 0.64 };
@@ -137,24 +137,14 @@
       const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
       function paintSky(p) {
-        if (!theaterSky) return;
-        const twilight = clamp01((p - 0.18) / 0.30);
+        if (!theaterSky || manualOverride === 'sandbox') return;
         const night = clamp01((p - 0.56) / 0.28);
-        const stars = 0.14 + clamp01((p - 0.22) / 0.60) * 0.86;
-        const sunFade = 1 - clamp01((p - 0.20) / 0.42);
-        const sunDrop = clamp01((p - 0.15) / 0.48) * 28;
-        const moonRise = clamp01((p - 0.52) / 0.34);
-        theaterSky.style.setProperty('--sky-twilight', twilight.toFixed(3));
-        theaterSky.style.setProperty('--sky-night', night.toFixed(3));
-        theaterSky.style.setProperty('--sky-stars', stars.toFixed(3));
-        theaterSky.style.setProperty('--sun-o', sunFade.toFixed(3));
-        theaterSky.style.setProperty('--sun-y', `${sunDrop.toFixed(1)}px`);
-        theaterSky.style.setProperty('--moon-o', moonRise.toFixed(3));
-        theaterSky.style.setProperty('--moon-y', `${((1 - moonRise) * 24).toFixed(1)}px`);
+        theaterSky.style.setProperty('--world-night-o', night.toFixed(3));
+        theaterSky.dataset.scene = night >= 0.72 ? 'night' : 'day';
       }
 
       function applyTheaterBeat(beat, fromManual) {
-        if (!theater) return;
+        if (!theater || manualOverride === 'sandbox') return;
         if (lastBeat === beat && lastManual === fromManual) return;
         lastBeat = beat;
         lastManual = fromManual;
@@ -164,7 +154,7 @@
         theaterStamp?.classList.toggle('is-stamped', stamped);
         if (theaterTime) {
           theaterTime.textContent = beat === 1
-            ? 'TIME: 11800 · DUSK'
+            ? 'TIME: 1000 · DAY'
             : beat === 2
               ? 'TIME: 12100 · GATE HOLD'
               : 'TIME: 13000 · NIGHT';
@@ -194,7 +184,7 @@
       }
 
       function paintProgress(p) {
-        if (!hasConsole) return;
+        if (!hasConsole || manualOverride === 'sandbox') return;
         const clamped = clamp01(p);
         const total = rows.length;
         const lineFloat = clamped * total;
@@ -541,8 +531,16 @@
         buildPhase2();
       }
 
+      function enterSandbox() {
+        manualOverride = 'sandbox';
+        manualTween?.kill();
+        manualTween = null;
+        panel?.classList.remove('console-scroll-ready');
+        theaterSky?.style.removeProperty('--world-night-o');
+      }
+
       function setApproved(approved) {
-        if (!hasConsole || disposed) return;
+        if (!hasConsole || disposed || manualOverride === 'sandbox') return;
         manualOverride = approved ? 'approved' : null;
         const motionActive = panel.classList.contains('console-scroll-ready') && window.gsap && !reduced.matches;
         if (!motionActive) {
@@ -572,6 +570,7 @@
       rebuildAll();
 
       return {
+        enterSandbox,
         setApproved,
         replaySetupCode,
         jumpTo,

@@ -818,13 +818,378 @@ html:has(.end-motion-ready){
   flex-wrap:wrap;
 }
 
+/* ---------- Gói B: BYO-AI Bar, Try-it-Live Presets, Sandbox Form & Real World Viewport ---------- */
+.byo-ai-strip{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:10px 20px;
+  border-bottom:1px solid var(--border);
+  background:color-mix(in srgb,var(--ice) 55%,var(--surface));
+  flex-wrap:wrap;
+}
+html[data-theme="dark"] .byo-ai-strip{
+  background:rgba(16,32,48,.78);
+}
+.byo-ai-left{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.byo-ai-tag{
+  display:inline-flex;
+  align-items:center;
+  padding:3px 8px;
+  border-radius:4px;
+  background:var(--action);
+  color:#FFFFFF;
+  font:700 10px/1.2 var(--numbers);
+  letter-spacing:.1em;
+}
+.byo-ai-label{
+  font:600 12px/1.4 var(--sans);
+  color:var(--ink);
+}
+.byo-ai-pills{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  flex-wrap:wrap;
+}
+.byo-ai-pill{
+  padding:5px 11px;
+  border-radius:6px;
+  border:1px solid var(--border);
+  background:var(--surface);
+  color:var(--muted);
+  font:700 12px/1.2 var(--numbers);
+  cursor:pointer;
+  transition:border-color .15s ease,color .15s ease,background-color .15s ease;
+}
+.byo-ai-pill:hover{
+  color:var(--ink);
+  border-color:color-mix(in srgb,var(--action) 50%,var(--border));
+}
+.byo-ai-pill.is-active{
+  color:var(--action);
+  border-color:var(--action);
+  background:var(--ice);
+}
+html[data-theme="dark"] .byo-ai-pill.is-active{
+  color:#7AE7FF;
+  border-color:#7AE7FF;
+  background:rgba(122,231,255,.12);
+}
+
+.try-preset-bar{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:10px 14px;
+  border-bottom:1px solid #1B2E41;
+  background:#0B1724;
+  flex-wrap:wrap;
+}
+.try-preset-btn{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:5px 9px;
+  border-radius:5px;
+  border:1px solid #243A4E;
+  background:#112233;
+  color:#D2E4F2;
+  font:600 11.5px/1.25 var(--sans);
+  cursor:pointer;
+  transition:border-color .15s ease,background-color .15s ease,color .15s ease;
+}
+.try-preset-btn small{
+  font:700 9.5px/1.1 var(--numbers);
+  letter-spacing:.05em;
+  padding:2px 5px;
+  border-radius:3px;
+  background:rgba(122,231,255,.14);
+  color:#7AE7FF;
+}
+.try-preset-btn.is-danger small{
+  background:rgba(242,123,104,.2);
+  color:#FFADA0;
+}
+.try-preset-btn:hover{
+  border-color:#7AE7FF;
+  color:#FFFFFF;
+}
+.try-preset-btn.is-active{
+  border-color:#7AE7FF;
+  background:#17324A;
+  color:#FFFFFF;
+}
+.try-preset-btn.is-danger.is-active{
+  border-color:#F27B68;
+  background:#34191A;
+}
+
+.sandbox-cmd-form{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:9px 14px;
+  border-top:1px solid #1E3245;
+  background:#07111B;
+}
+.sandbox-cmd-slash{
+  font:700 15px/1 var(--mono);
+  color:#7AE7FF;
+  user-select:none;
+}
+.sandbox-cmd-input{
+  flex:1;
+  min-width:0;
+  border:0;
+  outline:0;
+  background:transparent;
+  color:#F0F7FC;
+  font:500 12.5px/1.4 var(--mono);
+}
+.sandbox-cmd-input::placeholder{
+  color:#7590A6;
+}
+.sandbox-cmd-run{
+  flex-shrink:0;
+  min-height:32px;
+  padding:5px 12px;
+}
+
+/* Real pixel-aligned 3-layer Minecraft World Viewport */
+.world-viewport{
+  position:relative;
+  border-radius:8px;
+  border:1px solid #29435A;
+  aspect-ratio:3 / 2;
+  min-height:220px;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  padding:12px 14px;
+  overflow:hidden;
+  background:#09131E;
+  color:#F0F6FC;
+  transition:border-color .3s ease;
+}
+.chronicle-theater[data-beat="2"] .world-viewport{border-color:#B83623}
+.chronicle-theater[data-beat="3"] .world-viewport{border-color:#2D6A4F}
+.world-scene-img{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  display:block;
+  pointer-events:none;
+  transition:opacity .65s cubic-bezier(.22,1,.36,1);
+}
+.world-scene-img.is-day{opacity:1;z-index:0}
+.world-scene-img.is-night{opacity:var(--world-night-o,0);z-index:1}
+.world-scene-img.is-rain{opacity:0;z-index:2}
+.world-viewport[data-scene="night"] .world-scene-img.is-night{opacity:1}
+.world-viewport[data-scene="rain"] .world-scene-img.is-rain{opacity:1}
+
+.world-rain-canvas{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  z-index:3;
+  pointer-events:none;
+}
+.world-wipe-flash{
+  position:absolute;
+  inset:0;
+  z-index:4;
+  pointer-events:none;
+  opacity:0;
+  background:linear-gradient(105deg,transparent 0%,rgba(122,231,255,.32) 48%,rgba(255,255,255,.45) 50%,transparent 54%);
+  transform:translateX(-110%);
+}
+.world-viewport.is-wiping .world-wipe-flash{
+  animation:sune-world-wipe .58s cubic-bezier(.22,1,.36,1) forwards;
+}
+@keyframes sune-world-wipe{
+  0%{opacity:0;transform:translateX(-105%)}
+  25%{opacity:1}
+  100%{opacity:0;transform:translateX(115%)}
+}
+.world-vignette{
+  position:absolute;
+  inset:0;
+  z-index:4;
+  pointer-events:none;
+  background:linear-gradient(180deg,rgba(6,13,22,.56) 0%,rgba(6,13,22,.06) 36%,rgba(6,13,22,.12) 60%,rgba(6,13,22,.78) 100%);
+}
+.world-hud-top{
+  position:relative;
+  z-index:5;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  flex-wrap:wrap;
+  padding-right:76px;
+}
+.world-hud-chip{
+  display:inline-flex;
+  align-items:center;
+  padding:4px 8px;
+  border-radius:5px;
+  background:rgba(7,15,25,.8);
+  border:1px solid rgba(240,246,252,.22);
+  font:600 10.5px/1.2 var(--mono);
+  color:#E6F2FA;
+  font-variant-numeric:tabular-nums;
+}
+.world-hud-chip.is-warn{
+  border-color:#F59E0B;
+  color:#FDE68A;
+  background:rgba(92,45,8,.86);
+}
+.world-bottom-overlay{
+  position:relative;
+  z-index:5;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+.world-chat-box{
+  align-self:flex-start;
+  max-width:92%;
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+}
+.world-chat-line{
+  padding:3px 8px;
+  border-radius:4px;
+  background:rgba(5,10,16,.76);
+  color:#F1F5F9;
+  font:500 11.5px/1.35 var(--mono);
+  text-shadow:0 1px 1px rgba(0,0,0,.75);
+}
+.world-chat-line.is-ok{color:#BBF7D0}
+.world-chat-line.is-warn{color:#FDE68A}
+.world-chat-line.is-error{color:#FCA5A5;background:rgba(68,14,14,.84)}
+
+.world-actionbar{
+  align-self:center;
+  padding:4px 12px;
+  border-radius:5px;
+  background:rgba(8,14,22,.82);
+  border:1px solid rgba(250,204,21,.45);
+  color:#FACC15;
+  font:700 12px/1.3 var(--mono);
+  text-shadow:0 1px 2px rgba(0,0,0,.85);
+  opacity:0;
+  transform:translateY(6px);
+  transition:opacity .24s ease,transform .24s ease;
+  pointer-events:none;
+}
+.world-actionbar.is-visible{
+  opacity:1;
+  transform:translateY(0);
+}
+
+/* Sealed crimson/obsidian Hanko stamp variant */
+.chronicle-stamp-seal{z-index:6}
+.chronicle-stamp-seal.is-sealed-stamp{
+  border-color:#EF4444;
+  background:rgba(127,29,29,.88);
+  color:#FEE2E2;
+}
+.chronicle-beat-pill.is-sealed{
+  border-color:#EF4444;
+  color:#DC2626;
+  background:rgba(239,68,68,.1);
+}
+
+/* Kinetic command display + 3-tier pill inside Hanko card */
+.sandbox-kinetic-wrap{
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  min-width:0;
+  flex:1;
+}
+.sandbox-tier-pill{
+  align-self:flex-start;
+  padding:2px 7px;
+  border-radius:4px;
+  font:700 10px/1.2 var(--numbers);
+  letter-spacing:.07em;
+  border:1px solid transparent;
+}
+.sandbox-tier-pill.is-world{background:rgba(59,130,246,.14);color:#2563EB;border-color:rgba(59,130,246,.35)}
+.sandbox-tier-pill.is-read{background:rgba(16,185,129,.14);color:#047857;border-color:rgba(16,185,129,.35)}
+.sandbox-tier-pill.is-mod{background:rgba(245,158,11,.16);color:#B45309;border-color:rgba(245,158,11,.4)}
+.sandbox-tier-pill.is-op{background:rgba(139,92,246,.14);color:#6D28D9;border-color:rgba(139,92,246,.35)}
+.sandbox-tier-pill.is-sealed{background:rgba(239,68,68,.15);color:#DC2626;border-color:rgba(239,68,68,.45)}
+html[data-theme="dark"] .sandbox-tier-pill.is-world{color:#93C5FD}
+html[data-theme="dark"] .sandbox-tier-pill.is-read{color:#6EE7B7}
+html[data-theme="dark"] .sandbox-tier-pill.is-mod{color:#FCD34D}
+html[data-theme="dark"] .sandbox-tier-pill.is-op{color:#C4B5FD}
+html[data-theme="dark"] .sandbox-tier-pill.is-sealed{color:#FCA5A5}
+
+.sandbox-kinetic-cmd{
+  font:700 14.5px/1.35 var(--mono);
+  color:var(--ink);
+  overflow-wrap:anywhere;
+}
+.sandbox-kinetic-cmd.is-typing::after{
+  content:'';
+  display:inline-block;
+  width:7px;
+  height:14px;
+  margin-left:3px;
+  vertical-align:-2px;
+  background:var(--action);
+}
+
+.chronicle-operator-inline{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  padding:8px 10px;
+  border-radius:7px;
+  border:1px solid var(--border);
+  background:var(--surface);
+}
+.chronicle-mascot-frame.is-compact{
+  width:46px;
+  height:46px;
+  border-radius:6px;
+}
+.chronicle-operator-note{
+  margin:0;
+  font-size:12.5px;
+  line-height:1.48;
+  color:var(--muted);
+  min-width:0;
+}
+
+.chronicle-status-note.is-sealed{
+  color:#DC2626;
+}
+html[data-theme="dark"] .chronicle-status-note.is-sealed{
+  color:#FCA5A5;
+}
+
 /* ---------- Responsive & Reduced-Motion Guardrails ---------- */
 @media(max-width:1080px){
   .chronicle-split{grid-template-columns:1fr}
-  .chronicle-console-body{min-height:240px}
+  .chronicle-console-body{min-height:220px}
 }
 @media(max-width:900px){
   .chronicle-stage-section{padding:56px 0 68px}
+  .byo-ai-strip{padding:10px 14px}
   .chronicle-stage-bar{padding:12px 14px}
   .chronicle-stage-body{padding:14px}
   .chronicle-stage-footer{padding:12px 14px}
@@ -832,14 +1197,16 @@ html:has(.end-motion-ready){
 }
 @media(max-width:560px){
   .chronicle-line{
-    grid-template-columns:48px 46px minmax(0,1fr);
-    gap:6px;
+    grid-template-columns:56px 46px minmax(0,1fr);
+    gap:8px;
     font-size:11px;
   }
   .chronicle-beat-pills{grid-template-columns:1fr}
   .chronicle-operator-row{align-items:flex-start}
   .chronicle-mascot-frame{width:54px;height:54px}
   .chronicle-telemetry-strip{display:none}
+  .sandbox-cmd-form{flex-wrap:wrap}
+  .sandbox-cmd-run{width:100%}
 }
 /* ==========================================================================
    PHASE 2: SHOJI CURTAIN SPLIT, REDSTONE CONDUIT, SHRINE POLICY & VOXEL HORIZON

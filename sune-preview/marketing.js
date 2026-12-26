@@ -101,66 +101,107 @@
       </section>`;
 
       const initialBeat = deckApproved ? '3' : '2';
+      const byoBar = `<div class="byo-ai-strip" role="group" aria-label="${t('Bring your own AI client','Chọn trợ lý AI của bạn')}">
+        <div class="byo-ai-left">
+          <span class="byo-ai-tag">BYO-AI</span>
+          <span class="byo-ai-label">${t('Use your own AI plan · $0 AI markup from Sune','Dùng chính gói AI của bạn · 0đ phí AI từ Sune')}</span>
+        </div>
+        <div class="byo-ai-pills">
+          ${[
+            ['antigravity','Antigravity'],
+            ['claude','Claude'],
+            ['codex','Codex'],
+            ['cursor','Cursor']
+          ].map(([key,lbl],idx)=>`<button type="button" class="byo-ai-pill${idx===0?' is-active':''}" data-byo-client="${key}" aria-pressed="${idx===0}">${lbl}</button>`).join('')}
+        </div>
+      </div>`;
+
+      const presetBar = `<div class="try-preset-bar" role="group" aria-label="${t('Try live Minecraft scenarios','Thử kịch bản Minecraft trực tiếp')}">
+        ${[
+          ['night',t('Night sky','Đổi trời đêm'),'T1'],
+          ['rain',t('Call rain','Gọi mưa bão'),'T1'],
+          ['eyes',t('Lag check (AI Eyes)','Soi lag (AI Eyes)'),'READ'],
+          ['kick',t('Kick griefer','Kick kẻ phá'),'T2'],
+          ['sealed',t('Test /fill 531k','Thử phá /fill'),'封印']
+        ].map(([key,lbl,chip],idx)=>`<button type="button" class="try-preset-btn${idx===0?' is-active':''}${key==='sealed'?' is-danger':''}" data-try-preset="${key}" aria-pressed="${idx===0}"><span>${lbl}</span><small>${chip}</small></button>`).join('')}
+      </div>`;
+
       const deckConsoleView = `<div class="chronicle-split">
         <div class="chronicle-console-panel" data-console-panel>
           <div class="chronicle-console-head">
-            <span>MCP JSON-RPC // RCON BRIDGE</span>
+            <span data-console-client>MCP JSON-RPC // antigravity-mcp</span>
             <span class="chronicle-console-meta">
               <span class="chronicle-progress-pill" data-console-progress>${deckApproved ? '9 / 9' : '6 / 9'} ${t('lines','dòng')}</span>
               <span class="badge online">${t('Connected','Đã kết nối')}</span>
             </span>
           </div>
           <div class="chronicle-scrub-track" aria-hidden="true"><span class="chronicle-scrub-meter" data-console-bar></span></div>
-          <div class="chronicle-console-body" role="log" aria-label="${t('Scroll-driven MCP and RCON transcript','Nhật ký MCP và RCON đồng bộ theo cuộn chuột')}">
+          ${presetBar}
+          <div class="chronicle-console-body" data-console-body role="log" aria-label="${t('Live MCP and RCON transcript','Nhật ký MCP và RCON trực tiếp')}">
             ${consoleLines.map(([time,tag,kind,line],idx)=>`<div class="chronicle-line is-${kind}-line" data-console-line="${idx}"><span class="chronicle-line-time">${time}</span><span class="chronicle-line-tag tag-${kind}">${tag}</span><span class="chronicle-line-text"><span class="console-original">${line}</span><span class="console-typed" aria-hidden="true"></span></span></div>`).join('')}
           </div>
+          <form class="sandbox-cmd-form" data-sandbox-form>
+            <span class="sandbox-cmd-slash" aria-hidden="true">/</span>
+            <input class="sandbox-cmd-input" type="text" data-sandbox-input autocomplete="off" spellcheck="false" maxlength="250" aria-label="${t('Try any Minecraft command','Gõ thử bất kỳ lệnh Minecraft nào')}" placeholder="${t('Try any command: /weather rain, /give Steve diamond 5, /op Hacker…','Gõ thử lệnh bất kỳ: /weather rain, /give Steve diamond 5, /op Hacker…')}">
+            <button type="submit" class="button primary small sandbox-cmd-run">${t('Test gate','Thử cổng')}</button>
+          </form>
           <div class="chronicle-console-foot">
-            <span>${t('Scroll to type each MCP step, or stamp directly ->','Cuộn để gõ từng nhịp MCP, hoặc đóng dấu trực tiếp ->')}</span>
+            <span>${t('Runs Sune’s real 3-tier safety contract live in your browser','Chạy đúng bộ luật an toàn 3 tầng thật của Sune ngay trên trình duyệt')}</span>
             <span>SHA-256 · RCON</span>
           </div>
         </div>
         <div class="chronicle-theater" data-theater-stage data-beat="${initialBeat}">
-          <div class="chronicle-sky" data-theater-sky style="--sky-twilight:${deckApproved ? '1' : '0.85'};--sky-night:${deckApproved ? '1' : '0'};--sky-stars:${deckApproved ? '1' : '0.45'};--sun-o:${deckApproved ? '0' : '0.45'};--sun-y:${deckApproved ? '26px' : '12px'};--moon-o:${deckApproved ? '1' : '0'};--moon-y:${deckApproved ? '0px' : '24px'}">
-            <div class="chronicle-sky-layer chronicle-sky-twilight" aria-hidden="true"></div>
-            <div class="chronicle-sky-layer chronicle-sky-night" aria-hidden="true"></div>
-            <div class="chronicle-sky-stars" aria-hidden="true"></div>
-            <div class="chronicle-sun" aria-hidden="true"></div>
-            <div class="chronicle-moon" aria-hidden="true"></div>
+          <div class="world-viewport" data-theater-sky data-world-viewport data-scene="${deckApproved ? 'night' : 'day'}">
+            <img class="world-scene-img is-day" src="assets/minecraft/world-day.webp" alt="${t('Boreal Survival daytime campsite','Khu cắm trại Boreal Survival ban ngày')}" width="1200" height="800" loading="lazy" decoding="async">
+            <img class="world-scene-img is-night" src="assets/minecraft/world-night.webp" alt="" width="1200" height="800" loading="lazy" decoding="async" aria-hidden="true">
+            <img class="world-scene-img is-rain" src="assets/minecraft/world-rain.webp" alt="" width="1200" height="800" loading="lazy" decoding="async" aria-hidden="true">
+            <canvas class="world-rain-canvas" data-world-rain aria-hidden="true"></canvas>
+            <div class="world-wipe-flash" aria-hidden="true"></div>
+            <div class="world-vignette" aria-hidden="true"></div>
             <div class="chronicle-world-hud">
-              <span>WORLD: BOREAL SURVIVAL</span>
-              <span class="chronicle-world-time" data-theater-time>${deckApproved ? 'TIME: 13000 · NIGHT' : 'TIME: 12100 · GATE HOLD'}</span>
+              <div class="world-hud-top">
+                <span class="chronicle-world-time" data-theater-time>${deckApproved ? 'TIME: 13000 · NIGHT' : 'TIME: 1000 · DAY'}</span>
+                <span class="world-hud-chip" data-world-tps>20.0 TPS · 12.4ms</span>
+                <span class="world-hud-chip" data-world-players>3/50</span>
+              </div>
             </div>
             <div class="chronicle-stamp-seal ${deckApproved ? 'is-stamped' : ''}" data-theater-stamp aria-hidden="true">
               <strong>承認</strong>
               <span>STAMPED</span>
             </div>
-            <div class="chronicle-operator-row">
-              <div class="chronicle-mascot-frame">
-                <img class="chronicle-mascot-img is-calm" src="assets/mascots/fubuki-hero-v2-thumb.webp" alt="" width="160" height="160" decoding="async">
-                <img class="chronicle-mascot-img is-gate" src="assets/mascots/fubuki-sad-thumb.webp" alt="" width="160" height="160" decoding="async">
+            <div class="world-bottom-overlay">
+              <div class="world-chat-box" data-world-chat aria-live="polite">
+                <div class="world-chat-line">${deckApproved ? 'Set the time to 13000' : t('Connected to Boreal Survival (127.0.0.1:25575)','Đã nối Boreal Survival (127.0.0.1:25575)')}</div>
               </div>
-              <div class="chronicle-dialogue">
-                <span class="chronicle-dialogue-speaker">FUBUKI · ${t('WORLD KEEPER','NGƯỜI GIỮ THẾ GIỚI')}</span>
-                <p data-theater-caption>${deckApproved
-                  ? t('Approved and executed. Boreal sky is now starry night, and every tool call is in the audit log.','Đã duyệt và thực thi. Bầu trời Boreal đã chuyển sang đêm sao, toàn bộ lệnh đã được ghi nhật ký.')
-                  : t('AI proposed /time set night. Scroll further or press Approve to stamp your Hanko seal.','AI đề xuất /time set night. Cuộn tiếp hoặc bấm Phê duyệt để đóng dấu triện xác nhận.')}</p>
-              </div>
+              <div class="world-actionbar${deckApproved ? ' is-visible' : ''}" data-world-actionbar role="status">✦ Sune: time set night</div>
             </div>
           </div>
           <div class="chronicle-hanko-card">
             <div class="chronicle-beat-pills" aria-hidden="true">
-              <span class="chronicle-beat-pill ${deckApproved ? 'is-done' : 'is-done'}" data-beat-step="1">01 · ${t('Inspect','Đọc trạng thái')}</span>
+              <span class="chronicle-beat-pill is-done" data-beat-step="1">01 · ${t('Inspect','Đọc trạng thái')}</span>
               <span class="chronicle-beat-pill ${deckApproved ? 'is-done' : 'is-active'}" data-beat-step="2">02 · ${t('Hanko Gate','Cổng duyệt')}</span>
               <span class="chronicle-beat-pill ${deckApproved ? 'is-active' : ''}" data-beat-step="3">03 · ${t('Executed','Thực thi')}</span>
             </div>
             <div class="chronicle-command-row">
-              <code>/time set night</code>
+              <div class="sandbox-kinetic-wrap">
+                <span class="sandbox-tier-pill is-world" data-command-tier>TIER 1 · WORLD</span>
+                <code class="sandbox-kinetic-cmd" data-kinetic-cmd>/time set night</code>
+              </div>
               <span class="hanko-seal"><span class="hanko-kanji">承認</span><span data-theater-badge>${deckApproved ? t('STAMPED','ĐÃ DUYỆT') : t('WAITING','CHỜ DUYỆT')}</span></span>
+            </div>
+            <div class="chronicle-operator-inline">
+              <div class="chronicle-mascot-frame is-compact">
+                <img class="chronicle-mascot-img is-calm" src="assets/mascots/fubuki-hero-v2-thumb.webp" alt="" width="160" height="160" decoding="async">
+                <img class="chronicle-mascot-img is-gate" src="assets/mascots/fubuki-sad-thumb.webp" alt="" width="160" height="160" decoding="async">
+              </div>
+              <p class="chronicle-operator-note" data-theater-caption>${deckApproved
+                ? t('Approved and executed. Boreal sky is now starry night, and every tool call is in the audit log.','Đã duyệt và thực thi. Bầu trời Boreal đã chuyển sang đêm sao, toàn bộ lệnh đã được ghi nhật ký.')
+                : t('AI proposed /time set night. Press Approve or try any Minecraft command on the left to watch Boreal Survival react.','AI đề xuất /time set night. Bấm Phê duyệt hoặc gõ thử bất kỳ lệnh Minecraft nào bên trái để xem thế giới phản ứng ngay.')}</p>
             </div>
             <div class="chronicle-action-row">
               <button type="button" class="button primary small chronicle-approve-btn" data-deck-approve ${deckApproved ? 'hidden' : ''}>${i('check',16)}${t('Approve command','Phê duyệt lệnh')}</button>
-              <button type="button" class="button secondary small" data-deck-reset ${deckApproved ? '' : 'hidden'}>${i('refresh',15)}${t('Replay sequence','Chạy lại chuỗi lệnh')}</button>
-              <a class="button secondary small" href="#/dashboard/console?demo=1">${t('Open full console','Mở console đầy đủ')}</a>
+              <button type="button" class="button secondary small" data-deck-reset ${deckApproved ? '' : 'hidden'}>${i('refresh',15)}${t('Replay sequence','Chạy lại kịch bản')}</button>
+              <a class="button secondary small" href="#/dashboard/console?demo=1">${t('Open full deck','Mở bảng đầy đủ')}</a>
             </div>
             <div class="chronicle-status-note" data-theater-status role="status" aria-live="polite">${deckApproved ? t('Executed in Boreal Survival · Set time to 13000.','Đã thực thi trong Boreal Survival · Chuyển giờ sang 13000.') : ''}</div>
           </div>
@@ -193,24 +234,25 @@
         <div class="wrap">
           <div class="chronicle-stage-head reveal">
             <div>
-              <div class="eyebrow section-label"><span class="section-index">01</span> / ${t('LIVING COMMAND STAGE','SÂN KHẤU LỆNH TRỰC TIẾP')} <span class="jp-sublabel">実況制御</span></div>
-              <h2 id="chronicle-stage-title">${t('Scroll to watch an AI call<br>meet your Hanko gate.','Cuộn để xem lệnh AI<br>đi qua cổng dấu duyệt.')}</h2>
+              <div class="eyebrow section-label"><span class="section-index">01</span> / ${t('TRY IT LIVE · COMMAND STAGE','THỬ TRỰC TIẾP · SÂN KHẤU LỆNH')} <span class="jp-sublabel">実況制御</span></div>
+              <h2 id="chronicle-stage-title">${t('Test any Minecraft command<br>against your Hanko gate.','Thử mọi lệnh Minecraft<br>qua cổng dấu duyệt thật.')}</h2>
             </div>
             <div class="chronicle-stage-intro">
-              <p>${t('Every line types in rhythm with your scroll while Boreal Survival reacts in real time: inspect world state, hold sensitive commands, and stamp approval before RCON runs.','Từng dòng lệnh gõ ra theo đúng tốc độ cuộn trong khi thế giới Boreal phản hồi đồng bộ: đọc trạng thái, giữ lệnh nhạy cảm và chỉ chạy RCON sau dấu duyệt.')}</p>
-              <span class="chronicle-scroll-cue"><span class="chronicle-scroll-cue-dot" aria-hidden="true"></span><span>${t('Scroll-linked transcript · Live world reaction','Nhật ký gõ theo cuộn · Thế giới phản hồi tức thì')}</span></span>
+              <p>${t('Pick a scenario or type your own command below. Sune classifies every call across 3 safety tiers, blocks destructive commands before RCON, and streams world reactions live.','Chọn kịch bản hoặc tự gõ lệnh bất kỳ bên dưới. Sune phân loại từng lệnh theo 3 tầng an toàn, chặn cứng lệnh phá hoại trước RCON và phản hồi ngay trong thế giới.')}</p>
+              <span class="chronicle-scroll-cue"><span class="chronicle-scroll-cue-dot" aria-hidden="true"></span><span>${t('Live 3-tier sandbox · BYO-AI $0 markup','Sandbox 3 tầng thật · Dùng AI riêng 0đ phụ phí')}</span></span>
             </div>
           </div>
           <div class="chronicle-stage-pin" data-chronicle-pin data-active-tab="${activeDeckTab}">
+            ${byoBar}
             <div class="chronicle-stage-bar">
               <div class="chronicle-world-id">
                 <span class="chronicle-world-name">${i('server',17)}Boreal Survival</span>
                 <span class="badge online">${t('Online','Trực tuyến')}</span>
-                <span class="chronicle-telemetry-strip"><strong>19.9</strong> TPS <span>·</span> <strong>3/50</strong> ${t('players','người chơi')} <span>·</span> Paper 1.21.4</span>
+                <span class="chronicle-telemetry-strip" data-stage-telemetry><strong>20.0</strong> TPS <span>·</span> <strong>3/50</strong> ${t('players','người chơi')} <span>·</span> Paper 1.21.4</span>
               </div>
               <div class="chronicle-stage-tabs" role="tablist" aria-label="${t('Command stage views','Chế độ sân khấu lệnh')}">
                 ${[
-                  ['console','terminal',t('Live Transcript','Nhật ký gõ theo cuộn')],
+                  ['console','terminal',t('Try-it-Live Stage','Thử lệnh trực tiếp')],
                   ['health','activity',t('Server Health','Hiệu năng')],
                   ['players','users',t('Players (3)','Người chơi (3)')]
                 ].map(([key,ic,lbl])=>`<button type="button" role="tab" class="chronicle-stage-tab ${activeDeckTab===key?'is-active':''}" data-deck-tab="${key}" aria-selected="${activeDeckTab===key}">${i(ic,15)}<span>${lbl}</span></button>`).join('')}
@@ -476,12 +518,16 @@
                     <h4>${t('Command & World Control','Điều khiển lệnh & thế giới')}</h4>
                     <div class="shrine-tier-lanes">
                       <div class="shrine-lane">
-                        <div><strong>${t('Standard','Thông thường')}</strong><span>${t('Broadcast messages and world saves','Gửi thông báo và lưu thế giới')}</span></div>
-                        <span class="shrine-lane-chip">${t('Optional approval','Tùy chọn duyệt')}</span>
+                        <div><strong>${t('Tier 1 · World','Tầng 1 · Thế giới')}</strong><span>${t('time, weather, difficulty, gamerule, save-all, say','time, weather, difficulty, gamerule, save-all, say')}</span></div>
+                        <span class="shrine-lane-chip">${t('Hanko approval','Duyệt Hanko')}</span>
                       </div>
                       <div class="shrine-lane">
-                        <div><strong>${t('Administrative','Quản trị')}</strong><span>${t('Custom commands, time/weather, kick, restart','Lệnh quản trị, thời tiết/thời gian, kick, khởi động lại')}</span></div>
-                        <span class="shrine-lane-chip is-strict">${t('Approval required · Auto-Approve option','Cần phê duyệt · Có Tự động Duyệt')}</span>
+                        <div><strong>${t('Tier 2 · Moderation','Tầng 2 · Kiểm duyệt')}</strong><span>${t('kick, ban, pardon, whitelist (no @a/@e mass target)','kick, ban, pardon, whitelist (cấm chọn @a/@e)')}</span></div>
+                        <span class="shrine-lane-chip is-strict">${t('Separate host & policy opt-in','Bật riêng trên host & policy')}</span>
+                      </div>
+                      <div class="shrine-lane">
+                        <div><strong>${t('Tier 3 · Operator / Builder','Tầng 3 · Xây dựng')}</strong><span>${t('give, tp, title, setblock, fill (capped at 4,096 blocks)','give, tp, title, setblock, fill (giới hạn 4.096 block)')}</span></div>
+                        <span class="shrine-lane-chip is-strict">${t('Off by default · Opt-in','Tắt mặc định · Tự mở')}</span>
                       </div>
                     </div>
                   </article>
@@ -490,8 +536,8 @@
                       <span class="shrine-tier-code">TIER 03 · 封印</span>
                       <span class="policy-label blocked">${i('lock',14)}${t('Permanently Blocked','Chặn vĩnh viễn')}</span>
                     </div>
-                    <h4>${t('Destructive World & File Actions','Thao tác xóa thế giới & tệp hệ thống')}</h4>
-                    <p>${t('Deleting world folders, wiping backups, or mutating host binaries stays sealed outside every MCP scope.','Xóa thư mục thế giới, xóa bản sao lưu hoặc sửa tệp máy chủ luôn bị khóa ngoài mọi phạm vi MCP.')}</p>
+                    <h4>${t('Destructive & Smuggled Commands','Lệnh phá hoại & leo thang quyền')}</h4>
+                    <p>${t('stop, restart, op, deop, reload, execute, kill, namespaces (minecraft:), command chaining (;) and oversized /fill stay permanently sealed outside every MCP scope.','stop, restart, op, deop, reload, execute, kill, tiền tố namespace (minecraft:), ghép lệnh (;) và /fill vượt 4.096 block luôn bị niêm phong vĩnh viễn.')}</p>
                   </article>
                 </div>
               </div>
@@ -567,6 +613,9 @@
         const res = window.SuneScrollConsole.bind(root, state, api, { initialApproved: deckApproved });
         if (typeof res === 'function') cleanups.push(res);
         else if (res && typeof res.cleanup === 'function') { consoleController = res; cleanups.push(res.cleanup); }
+      }
+      if (window.SuneTryLive) {
+        cleanups.push(window.SuneTryLive.bind(root, state, api, consoleController));
       }
       const menu = root.querySelector('.mobile-nav-panel');
       const menuToggle = root.querySelector('[data-menu]');
