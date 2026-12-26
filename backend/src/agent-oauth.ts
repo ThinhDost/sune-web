@@ -105,9 +105,11 @@ export async function agentOAuth(request:Request,pool:pg.Pool,config:Config,env:
         const scopes=[...new Set(approved.request.scope)];
         const count=(await client.query("SELECT count(*)::int AS n FROM agent_grants WHERE instance_id=$1 AND user_id=$2 AND state='active' AND expires_at>now()",[id,principal.userId])).rows[0].n;
         if(count>=32)throw new ApiError(409,'GRANT_LIMIT','Revoke an old client before authorizing another');
+        const consentDetails=await helpers.describeConsent(approved.request).catch(()=>null);
+        const agentName=consentDetails?.clientName?consentDetails.clientName.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g,'').replace(/\s+/g,' ').trim().slice(0,48)||null:null;
         const grantId=randomUUID(),props:AgentProps={grantId,workspaceId:current.workspace_id,instanceId:id,bindingVersion:current.binding_version,userId:principal.userId};
         await client.query("UPDATE agent_grants SET state='revoked',revision=revision+1 WHERE workspace_id=$1 AND instance_id=$2 AND user_id=$3 AND client_id=$4 AND state='active'",[current.workspace_id,id,principal.userId,approved.request.clientId]);
-        await client.query("INSERT INTO agent_grants(workspace_id,instance_id,id,user_id,client_id,binding_version,state,expires_at,scopes) VALUES($1,$2,$3,$4,$5,$6,'active',now()+interval '7 days',$7)",[current.workspace_id,id,grantId,principal.userId,approved.request.clientId,current.binding_version,scopes]);
+        await client.query("INSERT INTO agent_grants(workspace_id,instance_id,id,user_id,client_id,binding_version,state,expires_at,scopes,agent_name) VALUES($1,$2,$3,$4,$5,$6,'active',now()+interval '7 days',$7,$8)",[current.workspace_id,id,grantId,principal.userId,approved.request.clientId,current.binding_version,scopes,agentName]);
         const completed=await helpers.completeAuthorization({request:approved.request,userId:principal.userId,metadata:{grantId},scope:scopes,props});
         await client.query('INSERT INTO audit_events(workspace_id,id,actor_id,action,request_id,resource_type,resource_id) VALUES($1,$2,$3,$4,$5,$6,$7)',[current.workspace_id,randomUUID(),principal.userId,'agent_grant.authorized',randomUUID(),'agent_grant',grantId]);
         approved.headers.set('Location',completed.redirectTo);return {value:new Response(null,{status:302,headers:approved.headers}),consume:true};

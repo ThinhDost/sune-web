@@ -22,7 +22,7 @@ export async function grantRuntimePrivileges(connection:pg.Client,role:string='s
   await client.query('GRANT UPDATE(workspace_id) ON workspace_entitlements TO sune_runtime');
   await client.query('GRANT DELETE ON oidc_flows,idempotency_records TO sune_runtime');
   await client.query('GRANT SELECT,INSERT ON agent_grants,auth_exchange_guards TO sune_runtime');
-  await client.query('GRANT UPDATE(state,revision) ON agent_grants TO sune_runtime');
+  await client.query('GRANT UPDATE(state,revision,agent_name,allowed_tiers) ON agent_grants TO sune_runtime');
   await client.query('GRANT UPDATE(used_at) ON auth_exchange_guards TO sune_runtime');
   await client.query('GRANT SELECT,INSERT ON connector_enrollments,connectors,connector_reports,observations TO sune_runtime');
   await client.query('GRANT UPDATE(encrypted_code,revoked_at,consumed_at) ON connector_enrollments TO sune_runtime');

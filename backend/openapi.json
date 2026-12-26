@@ -2258,6 +2258,12 @@
                         "clientId": {
                           "type": "string"
                         },
+                        "actorLabel": {
+                          "type": [
+                            "null",
+                            "string"
+                          ]
+                        },
                         "approverId": {
                           "type": [
                             "null",
@@ -2307,6 +2313,7 @@
                         "revision",
                         "requesterId",
                         "clientId",
+                        "actorLabel",
                         "approverId",
                         "createdAt",
                         "expiresAt",
@@ -6642,6 +6649,32 @@
                               "clientId": {
                                 "type": "string"
                               },
+                              "agentName": {
+                                "type": [
+                                  "null",
+                                  "string"
+                                ]
+                              },
+                              "allowedTiers": {
+                                "type": "array",
+                                "items": {
+                                  "enum": [
+                                    "world",
+                                    "moderation",
+                                    "operator"
+                                  ]
+                                }
+                              },
+                              "role": {
+                                "enum": [
+                                  "observer",
+                                  "steward",
+                                  "moderator",
+                                  "builder",
+                                  "full",
+                                  "custom"
+                                ]
+                              },
                               "scopes": {
                                 "type": "array",
                                 "items": {
@@ -6678,6 +6711,9 @@
                               "instanceId",
                               "userId",
                               "clientId",
+                              "agentName",
+                              "allowedTiers",
+                              "role",
                               "scopes",
                               "bindingVersion",
                               "revision",
@@ -6697,6 +6733,292 @@
                       "required": [
                         "items",
                         "nextCursor"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "retryable": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "retryable"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "retryable": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "retryable"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/agent-grants/{grantId}": {
+      "patch": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "agentName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 48
+                  },
+                  "allowedTiers": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "world",
+                        "moderation",
+                        "operator"
+                      ]
+                    },
+                    "maxItems": 3
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "grantId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "workspaceId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "instanceId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "userId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "clientId": {
+                          "type": "string"
+                        },
+                        "agentName": {
+                          "type": [
+                            "null",
+                            "string"
+                          ]
+                        },
+                        "allowedTiers": {
+                          "type": "array",
+                          "items": {
+                            "enum": [
+                              "world",
+                              "moderation",
+                              "operator"
+                            ]
+                          }
+                        },
+                        "role": {
+                          "enum": [
+                            "observer",
+                            "steward",
+                            "moderator",
+                            "builder",
+                            "full",
+                            "custom"
+                          ]
+                        },
+                        "scopes": {
+                          "type": "array",
+                          "items": {
+                            "enum": [
+                              "mcp:read",
+                              "mcp:write"
+                            ]
+                          }
+                        },
+                        "bindingVersion": {
+                          "type": "integer"
+                        },
+                        "revision": {
+                          "type": "integer"
+                        },
+                        "state": {
+                          "enum": [
+                            "active",
+                            "revoked"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "expiresAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "workspaceId",
+                        "instanceId",
+                        "userId",
+                        "clientId",
+                        "agentName",
+                        "allowedTiers",
+                        "role",
+                        "scopes",
+                        "bindingVersion",
+                        "revision",
+                        "state",
+                        "createdAt",
+                        "expiresAt"
                       ]
                     },
                     "meta": {
@@ -6893,6 +7215,32 @@
                         "clientId": {
                           "type": "string"
                         },
+                        "agentName": {
+                          "type": [
+                            "null",
+                            "string"
+                          ]
+                        },
+                        "allowedTiers": {
+                          "type": "array",
+                          "items": {
+                            "enum": [
+                              "world",
+                              "moderation",
+                              "operator"
+                            ]
+                          }
+                        },
+                        "role": {
+                          "enum": [
+                            "observer",
+                            "steward",
+                            "moderator",
+                            "builder",
+                            "full",
+                            "custom"
+                          ]
+                        },
                         "scopes": {
                           "type": "array",
                           "items": {
@@ -6929,6 +7277,9 @@
                         "instanceId",
                         "userId",
                         "clientId",
+                        "agentName",
+                        "allowedTiers",
+                        "role",
                         "scopes",
                         "bindingVersion",
                         "revision",
@@ -7161,6 +7512,12 @@
                               "clientId": {
                                 "type": "string"
                               },
+                              "actorLabel": {
+                                "type": [
+                                  "null",
+                                  "string"
+                                ]
+                              },
                               "approverId": {
                                 "type": [
                                   "null",
@@ -7210,6 +7567,7 @@
                               "revision",
                               "requesterId",
                               "clientId",
+                              "actorLabel",
                               "approverId",
                               "createdAt",
                               "expiresAt",
@@ -7451,6 +7809,12 @@
                         "clientId": {
                           "type": "string"
                         },
+                        "actorLabel": {
+                          "type": [
+                            "null",
+                            "string"
+                          ]
+                        },
                         "approverId": {
                           "type": [
                             "null",
@@ -7500,6 +7864,7 @@
                         "revision",
                         "requesterId",
                         "clientId",
+                        "actorLabel",
                         "approverId",
                         "createdAt",
                         "expiresAt",
@@ -7762,6 +8127,12 @@
                         "clientId": {
                           "type": "string"
                         },
+                        "actorLabel": {
+                          "type": [
+                            "null",
+                            "string"
+                          ]
+                        },
                         "approverId": {
                           "type": [
                             "null",
@@ -7811,6 +8182,7 @@
                         "revision",
                         "requesterId",
                         "clientId",
+                        "actorLabel",
                         "approverId",
                         "createdAt",
                         "expiresAt",
@@ -9623,6 +9995,32 @@
                               "clientId": {
                                 "type": "string"
                               },
+                              "agentName": {
+                                "type": [
+                                  "null",
+                                  "string"
+                                ]
+                              },
+                              "allowedTiers": {
+                                "type": "array",
+                                "items": {
+                                  "enum": [
+                                    "world",
+                                    "moderation",
+                                    "operator"
+                                  ]
+                                }
+                              },
+                              "role": {
+                                "enum": [
+                                  "observer",
+                                  "steward",
+                                  "moderator",
+                                  "builder",
+                                  "full",
+                                  "custom"
+                                ]
+                              },
                               "scopes": {
                                 "type": "array",
                                 "items": {
@@ -9659,6 +10057,9 @@
                               "instanceId",
                               "userId",
                               "clientId",
+                              "agentName",
+                              "allowedTiers",
+                              "role",
                               "scopes",
                               "bindingVersion",
                               "revision",

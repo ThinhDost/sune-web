@@ -25,8 +25,9 @@ export async function mcpGateway(request:Request,pool:pg.Pool,config:Config,inst
     for(const tool of tools.filter(tool=>tool.readOnly || writeTools.includes(tool.name as WriteTool))) {
       const write=writeTools.includes(tool.name as WriteTool),operationRead=tool.name==='get_operation';
       const policyAllowed=tool.name==='run_command'?(current.rules.commands==='approval' || current.rules.moderate==='approval'):current.rules[tool.group]===(write?'approval':'allow');
+      const roleAllowed=!write || (tool.name==='run_command'?current.grant_allowed_tiers.length>0:current.grant_allowed_tiers.includes('world'));
       if(operationRead?!current.capabilities.includes('get_server_status'):
-        !current.capabilities.includes(tool.name) || !policyAllowed) continue;
+        !current.capabilities.includes(tool.name) || !policyAllowed || !roleAllowed) continue;
       const description=tool.name==='run_command'
         ?'Propose a typed Minecraft command within the 3-tier safety allowlist (world: time/weather/difficulty/gamerule/save-all; moderation: kick/ban/pardon/whitelist; operator: gamemode/tp/give/summon/effect/enchant/xp/title/playsound/particle/setblock/fill<=4096). Dangerous commands (stop/op/deop/reload/execute) are always blocked. Requires mcp:write and human Hanko approval on Sune; supply a UUID requestId.'
         :write?'Propose '+tool.name+' for this server. Requires mcp:write. Returns an operation awaiting human approval on Sune; does not execute immediately. Supply a UUID requestId and reuse it only when retrying this exact proposal.'

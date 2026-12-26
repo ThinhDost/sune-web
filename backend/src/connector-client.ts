@@ -145,7 +145,8 @@ async function approvedOperation(file:string,settings:ConnectorSettings,signal:A
       {state:'unknown',code:'CONNECTOR_RECOVERY_UNKNOWN'};
     pending.phase='receipt';await save(file,settings);
     if(settings.inGameFeedback===true && pending.outcome.state==='succeeded' && pending.job.tool!=='send_message') {
-      const label=pending.job.tool==='save_world'?'save-all':(pending.job.arguments as {command?:string}).command ?? pending.job.tool;
+      const cmdLabel=pending.job.tool==='save_world'?'save-all':(pending.job.arguments as {command?:string}).command ?? pending.job.tool;
+      const label=pending.job.actorLabel?`[${pending.job.actorLabel}] ${cmdLabel}`:cmdLabel;
       await sendRconFeedback({host:settings.rconHost,port:settings.rconPort,password:settings.rconPassword},label).catch(()=>{});
     }
   }

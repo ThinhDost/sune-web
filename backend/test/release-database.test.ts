@@ -102,7 +102,7 @@ test('Wrong actual database, unrelated schema and unsafe credential file fail be
     await stage.query('CREATE SCHEMA unrelated; CREATE TABLE unrelated.keep_data(value int); INSERT INTO unrelated.keep_data VALUES(7)');
     await assert.rejects(prepareStagingDatabase(control,target,{...base,connectDatabase:connect}),/SCHEMA_UNSUPPORTED/);assert.equal(persisted,false);
     assert.equal((await stage.query('SELECT value FROM unrelated.keep_data')).rows[0].value,7);
-    assert.equal((await stage.query('SELECT count(*)::int n FROM schema_migrations')).rows[0].n,9);
+    assert.equal((await stage.query('SELECT count(*)::int n FROM schema_migrations')).rows[0].n,10);
   }finally{await stage.end();}
   const badRoot=await mkdtemp(join(tmpdir(),'sune-stage-file-refuse-'));await mkdir(join(badRoot,'.env.staging'));
   await assert.rejects(saveStagingEnvironment(badRoot,{RUNTIME_PASSWORD:'synthetic'}),/PRIVATE_FILE_REQUIRED/);

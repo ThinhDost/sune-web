@@ -323,7 +323,7 @@ function jobHash(job) {
 function validateJob(value, identity2) {
   if (!value || typeof value !== "object") throw new Error("OPERATION_JOB_INVALID");
   const job = value;
-  if (![job.operationId, job.serverId, job.connectorId, job.connectionId, job.deploymentId].every((id) => typeof id === "string" && uuidPattern.test(id)) || job.connectorId !== identity2.connectorId || job.connectionId !== identity2.connectionId || job.deploymentId !== identity2.deploymentId || job.bindingVersion !== identity2.bindingVersion || !Number.isSafeInteger(job.policyRevision) || job.policyRevision < 1 || !writeTools.includes(job.tool) || typeof job.expiresAt !== "string" || !Number.isFinite(Date.parse(job.expiresAt)) || job.payloadHash !== jobHash(job)) throw new Error("OPERATION_JOB_INVALID");
+  if (![job.operationId, job.serverId, job.connectorId, job.connectionId, job.deploymentId].every((id) => typeof id === "string" && uuidPattern.test(id)) || job.connectorId !== identity2.connectorId || job.connectionId !== identity2.connectionId || job.deploymentId !== identity2.deploymentId || job.bindingVersion !== identity2.bindingVersion || !Number.isSafeInteger(job.policyRevision) || job.policyRevision < 1 || !writeTools.includes(job.tool) || typeof job.expiresAt !== "string" || !Number.isFinite(Date.parse(job.expiresAt)) || job.payloadHash !== jobHash(job) || job.actorLabel !== void 0 && (typeof job.actorLabel !== "string" || job.actorLabel.length < 1 || job.actorLabel.length > 24 || controlPattern2.test(job.actorLabel) || /["\\]/.test(job.actorLabel))) throw new Error("OPERATION_JOB_INVALID");
   canonicalArguments(job.tool, job.arguments);
   return job;
 }
@@ -642,7 +642,8 @@ async function approvedOperation(file, settings, signal) {
     pending.phase = "receipt";
     await save(file, settings);
     if (settings.inGameFeedback === true && pending.outcome.state === "succeeded" && pending.job.tool !== "send_message") {
-      const label = pending.job.tool === "save_world" ? "save-all" : pending.job.arguments.command ?? pending.job.tool;
+      const cmdLabel = pending.job.tool === "save_world" ? "save-all" : pending.job.arguments.command ?? pending.job.tool;
+      const label = pending.job.actorLabel ? `[${pending.job.actorLabel}] ${cmdLabel}` : cmdLabel;
       await sendRconFeedback({ host: settings.rconHost, port: settings.rconPort, password: settings.rconPassword }, label).catch(() => {
       });
     }

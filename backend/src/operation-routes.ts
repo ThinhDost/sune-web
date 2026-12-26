@@ -9,7 +9,7 @@ import { listOperations,getOperation,decideOperation,updateApprovalPolicy,pollOp
 export const operationSchema=object({id:uuid,serverId:uuid,instanceId:uuid,tool:{enum:['send_message','save_world','run_command']},arguments:{type:'object',additionalProperties:true},
   payloadHash:{type:'string',pattern:'^[a-f0-9]{64}$'},bindingVersion:{type:'integer'},policyRevision:{type:'integer'},
   state:{enum:['pending','approved','rejected','canceled','executing','succeeded','failed','unknown','expired']},revision:{type:'integer'},
-  requesterId:uuid,clientId:text,approverId:{type:['string','null'],format:'uuid'},createdAt:{type:'string',format:'date-time'},expiresAt:{type:'string',format:'date-time'},
+  requesterId:uuid,clientId:text,actorLabel:{type:['string','null']},approverId:{type:['string','null'],format:'uuid'},createdAt:{type:'string',format:'date-time'},expiresAt:{type:'string',format:'date-time'},
   approvedAt:{type:['string','null'],format:'date-time'},finishedAt:{type:['string','null'],format:'date-time'},resultCode:{type:['string','null']}});
 const failures={'4xx':errorSchema,'5xx':errorSchema},data=(request:FastifyRequest,value:unknown)=>({data:value,meta:{requestId:request.id}});
 const operationParams=object({workspaceId:uuid,serverId:uuid,operationId:uuid});

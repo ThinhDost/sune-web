@@ -59,7 +59,7 @@ export async function prepareProductionBackup(admin:pg.Client,input:ReleaseTarge
   const target=productionTarget(input);
   if(dependencies.existingPassword!==undefined && !passwordPattern.test(dependencies.existingPassword))refuse('PRODUCTION_BACKUP_CREDENTIAL_INVALID');
   const schema=await supportedSchema(admin,target.database);
-  if(![4,8,schema.manifest.length].includes(schema.history.length))refuse('PRODUCTION_BACKUP_SCHEMA_PREFIX_REQUIRED');
+  if(![4,8,9,schema.manifest.length].includes(schema.history.length))refuse('PRODUCTION_BACKUP_SCHEMA_PREFIX_REQUIRED');
   if(!(await admin.query('SELECT pg_try_advisory_lock($1) AS acquired',[lock])).rows[0].acquired)refuse('PRODUCTION_BACKUP_BUSY');
   let operator:pg.Client|undefined;
   try {
@@ -91,7 +91,7 @@ export async function prepareProductionBackup(admin:pg.Client,input:ReleaseTarge
     try {
       // Reader grants only, with no migration, retention or Worker preparation.
       const checked=await supportedSchema(admin,target.database);
-      if(![4,8,checked.manifest.length].includes(checked.history.length) || checked.history.length!==schema.history.length)refuse('PRODUCTION_BACKUP_SCHEMA_CHANGED');
+      if(![4,8,9,checked.manifest.length].includes(checked.history.length) || checked.history.length!==schema.history.length)refuse('PRODUCTION_BACKUP_SCHEMA_CHANGED');
       await safeExistingRole(admin,productionBackupProfile,false,checked.tables);
       await safeExistingRole(admin,productionBackupLogin,true,checked.tables);
       await assertEnvironmentIsolation(admin);

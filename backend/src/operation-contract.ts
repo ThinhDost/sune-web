@@ -3,9 +3,10 @@ import { createHash } from 'node:crypto';
 // Shared, dependency-free contract: Worker, Node API and host connector use it.
 export type WriteTool='send_message'|'save_world'|'run_command';
 export type CommandTier='world'|'moderation'|'operator';
+export type AgentRole='observer'|'steward'|'moderator'|'builder'|'full'|'custom';
 export type WriteArguments={message:string;target:{kind:'broadcast'}}|{command:string}|Record<string,never>;
 export type OperationJob={operationId:string;connectorId:string;connectionId:string;deploymentId:string;serverId:string;
-  bindingVersion:number;policyRevision:number;tool:WriteTool;arguments:WriteArguments;payloadHash:string;expiresAt:string};
+  bindingVersion:number;policyRevision:number;tool:WriteTool;arguments:WriteArguments;payloadHash:string;expiresAt:string;actorLabel?:string};
 export const writeTools:WriteTool[]=['send_message','save_world','run_command'];
 export const commandTiers:CommandTier[]=['world','moderation','operator'];
 export const MAX_FILL_VOLUME=4096;
@@ -14,6 +15,23 @@ const tier1World=new Set(['time','weather','difficulty','gamerule','save-all']);
 const tier2Moderation=new Set(['kick','ban','pardon','whitelist']);
 const tier3Operator=new Set(['gamemode','tp','teleport','give','summon','effect','enchant','xp','experience','title','playsound','particle','setblock','fill']);
 const controlPattern=/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+
+export function sanitizeActorLabel(raw:unknown):string|null {
+  if(typeof raw!=='string')return null;
+  const cleaned=raw.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029"\\]/g,'').replace(/\s+/g,' ').trim().slice(0,24);
+  return cleaned.length?cleaned:null;
+}
+
+export function agentRole(tiers:readonly string[]|null|undefined):AgentRole {
+  const unique=[...new Set((tiers ?? []).filter((t):t is CommandTier=>commandTiers.includes(t as CommandTier)))].sort();
+  const key=unique.join(',');
+  if(!key)return 'observer';
+  if(key==='world')return 'steward';
+  if(key==='moderation,world')return 'moderator';
+  if(key==='operator,world')return 'builder';
+  if(key==='moderation,operator,world')return 'full';
+  return 'custom';
+}
 
 function parseCoord(token:string):{rel:boolean;value:number}|null {
   if(token==='~')return {rel:true,value:0};
@@ -86,6 +104,7 @@ export function validateJob(value:unknown,identity:{connectorId:string;connectio
   if(![job.operationId,job.serverId,job.connectorId,job.connectionId,job.deploymentId].every(id=>typeof id==='string' && uuidPattern.test(id)) ||
     job.connectorId!==identity.connectorId || job.connectionId!==identity.connectionId || job.deploymentId!==identity.deploymentId || job.bindingVersion!==identity.bindingVersion ||
     !Number.isSafeInteger(job.policyRevision) || job.policyRevision<1 || !writeTools.includes(job.tool) ||
-    typeof job.expiresAt!=='string' || !Number.isFinite(Date.parse(job.expiresAt)) || job.payloadHash!==jobHash(job))throw new Error('OPERATION_JOB_INVALID');
+    typeof job.expiresAt!=='string' || !Number.isFinite(Date.parse(job.expiresAt)) || job.payloadHash!==jobHash(job) ||
+    (job.actorLabel!==undefined && (typeof job.actorLabel!=='string' || job.actorLabel.length<1 || job.actorLabel.length>24 || controlPattern.test(job.actorLabel) || /["\\]/.test(job.actorLabel))))throw new Error('OPERATION_JOB_INVALID');
   canonicalArguments(job.tool,job.arguments);return job;
 }

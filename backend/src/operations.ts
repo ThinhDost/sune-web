@@ -7,20 +7,27 @@ import { adminAccess,prior,record } from './lifecycle.js';
 import { serverAccess,policyDTO } from './reads.js';
 import { agentAccess,type AgentProps } from './agent-access.js';
 import { connectorIdentity,lockedConnector } from './connector.js';
-import { canonicalArguments,classifyMinecraftCommand,jobHash,operationGroup,uuidPattern,type WriteTool,type OperationJob } from './operation-contract.js';
+import { canonicalArguments,classifyMinecraftCommand,jobHash,operationGroup,sanitizeActorLabel,uuidPattern,type CommandTier,type WriteTool,type OperationJob } from './operation-contract.js';
 
 type Row=pg.QueryResultRow;
 type Context={workspaceId:string;userId:string;requestId:string;method:string;path:string;key:string};
 const notFound=()=>new ApiError(404,'NOT_FOUND','Resource not found');
+function requiredTier(tool:WriteTool,args:unknown):CommandTier {
+  if(tool==='run_command')return classifyMinecraftCommand((args as {command?:unknown})?.command).tier;
+  return 'world';
+}
 export function operationDTO(row:Row) {
   return {id:row.id,serverId:row.server_id,instanceId:row.instance_id,tool:row.tool,arguments:row.arguments,payloadHash:row.payload_hash,
     bindingVersion:row.binding_version,policyRevision:row.policy_revision,state:row.state,revision:row.revision,
-    requesterId:row.requester_id,clientId:row.client_id,approverId:row.approver_id,createdAt:row.created_at.toISOString(),
+    requesterId:row.requester_id,clientId:row.client_id,actorLabel:sanitizeActorLabel(row._agent_name ?? row.agent_name ?? row.client_id),approverId:row.approver_id,createdAt:row.created_at.toISOString(),
     expiresAt:row.expires_at.toISOString(),approvedAt:row.approved_at?.toISOString() ?? null,finishedAt:row.finished_at?.toISOString() ?? null,resultCode:row.result_code};
 }
-function jobDTO(row:Row):OperationJob {return {operationId:row.id,connectorId:row.connector_id,connectionId:row.connection_id,deploymentId:row.deployment_id,
-  serverId:row.server_id,bindingVersion:row.binding_version,policyRevision:row.policy_revision,tool:row.tool,arguments:row.arguments,
-  payloadHash:row.payload_hash,expiresAt:row.expires_at.toISOString()};}
+function jobDTO(row:Row):OperationJob {
+  const actorLabel=sanitizeActorLabel(row._agent_name ?? row.agent_name ?? row.client_id);
+  return {operationId:row.id,connectorId:row.connector_id,connectionId:row.connection_id,deploymentId:row.deployment_id,
+    serverId:row.server_id,bindingVersion:row.binding_version,policyRevision:row.policy_revision,tool:row.tool,arguments:row.arguments,
+    payloadHash:row.payload_hash,expiresAt:row.expires_at.toISOString(),...(actorLabel?{actorLabel}:{})};
+}
 async function event(client:pg.PoolClient,row:Row,kind:string,actor:string,name:string,code:string|null=null) {
   await client.query('INSERT INTO operation_events(workspace_id,id,operation_id,actor_kind,actor_id,event,code) VALUES($1,$2,$3,$4,$5,$6,$7)',[row.workspace_id,randomUUID(),row.id,kind,actor,name,code]);
 }
@@ -59,12 +66,12 @@ async function authority(client:pg.PoolClient,row:Row,approved:boolean) {
   const report=(await client.query('SELECT body,received_at FROM connector_reports WHERE workspace_id=$1 AND connector_id=$2',[row.workspace_id,row.connector_id])).rows[0];
   const now=(await client.query('SELECT clock_timestamp() AS now')).rows[0].now as Date;
   let tierAllowed=true;
-  if(row.tool==='run_command') {
-    try {
-      const {tier}=classifyMinecraftCommand((row.arguments as {command?:unknown})?.command);
-      tierAllowed=Array.isArray(report?.body?.commandTiers) && report.body.commandTiers.includes(tier);
-    }catch{tierAllowed=false;}
-  }
+  try {
+    const tier=requiredTier(row.tool as WriteTool,row.arguments);
+    const grantTierOk=Array.isArray(grant?.allowed_tiers) && grant.allowed_tiers.includes(tier);
+    const connectorTierOk=row.tool!=='run_command' || (Array.isArray(report?.body?.commandTiers) && report.body.commandTiers.includes(tier));
+    tierAllowed=grantTierOk && connectorTierOk;
+  }catch{tierAllowed=false;}
   return Boolean(grant?.state==='active' && grant.expires_at>now && grant.revision===row.grant_revision && grant.scopes.includes('mcp:write') &&
     grant.user_id===row.requester_id && grant.client_id===row.client_id && grant.instance_id===row.instance_id && grant.binding_version===row.binding_version &&
     instance?.state==='ready' && instance.server_id===row.server_id && instance.binding_version===row.binding_version &&
@@ -87,11 +94,14 @@ export async function proposeOperation(pool:pg.Pool,config:Config,instanceId:str
     if(old){
       // jsonb changes key order; compare canonical values, never caller key order.
       if(old.tool!==tool || JSON.stringify(canonicalArguments(tool,old.arguments))!==JSON.stringify(args))throw new ApiError(409,'IDEMPOTENCY_CONFLICT','Use a new requestId for a different proposal');
-      return operationDTO(await reconcile(client,await operation(client,props.workspaceId,old.id)));
+      const reconciled=await reconcile(client,await operation(client,props.workspaceId,old.id));
+      return operationDTO({...reconciled,_agent_name:live.grant_agent_name});
     }
     const grant=(await client.query('SELECT * FROM agent_grants WHERE workspace_id=$1 AND id=$2',[props.workspaceId,props.grantId])).rows[0];
     const connector=(await client.query('SELECT * FROM connectors WHERE workspace_id=$1 AND connection_id=$2',[props.workspaceId,live.connection_id])).rows[0];
     if(!grant || !connector || !grant.scopes.includes('mcp:write'))throw new ApiError(403,'WRITE_SCOPE_REQUIRED','Authorize mcp:write for a supported connector');
+    const tier=requiredTier(tool,args);
+    if(!Array.isArray(grant.allowed_tiers) || !grant.allowed_tiers.includes(tier))throw new ApiError(403,'AGENT_ROLE_RESTRICTED','This agent role is not permitted for this command tier');
     // Expired proposals must not consume capacity just because no admin has
     // opened their history yet. Read/poll still reconciles their stored state.
     const limits=(await client.query("SELECT count(*) FILTER(WHERE state='executing' OR (state IN ('pending','approved') AND expires_at>clock_timestamp()))::int AS pending,count(*) FILTER(WHERE grant_id=$2 AND created_at>clock_timestamp()-interval '1 minute')::int AS recent FROM operations WHERE workspace_id=$1",[props.workspaceId,props.grantId])).rows[0];
@@ -105,20 +115,22 @@ export async function proposeOperation(pool:pg.Pool,config:Config,instanceId:str
     const saved=(await client.query(`INSERT INTO operations(workspace_id,id,server_id,instance_id,connection_id,connector_id,deployment_id,binding_version,policy_revision,
       grant_id,grant_revision,requester_id,client_id,request_key,tool,arguments,payload_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
       [row.workspace_id,row.id,row.server_id,row.instance_id,row.connection_id,row.connector_id,row.deployment_id,row.binding_version,row.policy_revision,row.grant_id,row.grant_revision,row.requester_id,clientId,requestKey,tool,args,row.payload_hash])).rows[0];
-    await event(client,saved,'agent',clientId,'proposed');return operationDTO(saved);
+    await event(client,saved,'agent',clientId,'proposed');return operationDTO({...saved,_agent_name:grant.agent_name});
   });
 }
 export async function getOperation(pool:pg.Pool,config:Config,workspaceId:string,serverId:string,userId:string,id:string,grantId?:string) {
   await serverAccess(pool,config,workspaceId,serverId,userId);
   return transaction(pool,async client=>{
     let row=await operation(client,workspaceId,id);if(row.server_id!==serverId || (grantId && row.grant_id!==grantId))throw notFound();
-    row=await reconcile(client,row);return operationDTO(row);
+    const agentName=(await client.query('SELECT agent_name FROM agent_grants WHERE workspace_id=$1 AND id=$2',[workspaceId,row.grant_id])).rows[0]?.agent_name ?? null;
+    row=await reconcile(client,row);return operationDTO({...row,_agent_name:agentName});
   });
 }
 export async function listOperationsForServer(pool:pg.Pool,workspaceId:string,serverId:string) {
   const rows=(await pool.query(
-    `SELECT o.*, d.deadline AS _outbox_deadline, clock_timestamp() AS _now
+    `SELECT o.*, g.agent_name AS _agent_name, d.deadline AS _outbox_deadline, clock_timestamp() AS _now
      FROM operations o
+     LEFT JOIN agent_grants g ON (g.workspace_id,g.id)=(o.workspace_id,o.grant_id)
      LEFT JOIN operation_outbox d ON (d.workspace_id,d.operation_id)=(o.workspace_id,o.id)
      WHERE o.workspace_id=$1 AND o.server_id=$2
      ORDER BY o.created_at DESC,o.id DESC LIMIT 50`,
@@ -129,10 +141,11 @@ export async function listOperationsForServer(pool:pg.Pool,workspaceId:string,se
     (row.state==='executing' && row._outbox_deadline && row._outbox_deadline<=row._now)
   );
   if(!needsReconcile)return {items:rows.map(operationDTO)};
+  const names=new Map(rows.map(row=>[row.id,row._agent_name]));
   return transaction(pool,async client=>{
     const locked=(await client.query('SELECT * FROM operations WHERE workspace_id=$1 AND server_id=$2 ORDER BY created_at DESC,id DESC LIMIT 50 FOR UPDATE',[workspaceId,serverId])).rows;
     const now=(await client.query('SELECT clock_timestamp() AS now')).rows[0].now as Date;
-    const items=[];for(const row of locked)items.push(operationDTO(await reconcile(client,row,now)));return {items};
+    const items=[];for(const row of locked)items.push(operationDTO({...(await reconcile(client,row,now)),_agent_name:names.get(row.id) ?? null}));return {items};
   });
 }
 export async function listOperations(pool:pg.Pool,config:Config,workspaceId:string,serverId:string,userId:string) {
@@ -143,7 +156,8 @@ export async function decideOperation(pool:pg.Pool,config:Config,ctx:Context,ser
   const body={decision,payloadHash,revision};return transaction(pool,async client=>{
     await adminAccess(client,ctx.workspaceId,ctx.userId,true);await serverAccess(client as unknown as pg.Pool,config,ctx.workspaceId,serverId,ctx.userId);
     let row=await operation(client,ctx.workspaceId,id);if(row.server_id!==serverId)throw notFound();
-    if(await prior(client,ctx,body))return operationDTO(await reconcile(client,row));
+    const agentName=(await client.query('SELECT agent_name FROM agent_grants WHERE workspace_id=$1 AND id=$2',[ctx.workspaceId,row.grant_id])).rows[0]?.agent_name ?? null;
+    if(await prior(client,ctx,body))return operationDTO({...(await reconcile(client,row)),_agent_name:agentName});
     row=await reconcile(client,row);
     if(row.revision!==revision)throw new ApiError(412,'REVISION_CONFLICT','Refresh this proposal before deciding');
     if(row.state!=='pending')throw new ApiError(409,'OPERATION_NOT_PENDING','This proposal no longer awaits approval');
@@ -153,7 +167,7 @@ export async function decideOperation(pool:pg.Pool,config:Config,ctx:Context,ser
       finished_at=CASE WHEN $3='rejected' THEN clock_timestamp() ELSE NULL END WHERE workspace_id=$1 AND id=$2 RETURNING *`,[ctx.workspaceId,id,decision==='approve'?'approved':'rejected',ctx.userId,payloadHash])).rows[0];
     if(decision==='approve')await client.query('INSERT INTO operation_outbox(workspace_id,operation_id,connector_id) VALUES($1,$2,$3)',[ctx.workspaceId,id,row.connector_id]);
     await event(client,row,'human',ctx.userId,decision==='approve'?'approved':'rejected');
-    await record(client,ctx,body,id,'operation.'+(decision==='approve'?'approved':'rejected'),'operation');return operationDTO(row);
+    await record(client,ctx,body,id,'operation.'+(decision==='approve'?'approved':'rejected'),'operation');return operationDTO({...row,_agent_name:agentName});
   });
 }
 export async function updateApprovalPolicy(pool:pg.Pool,config:Config,ctx:Context,serverId:string,rules:{messages:'approval'|'block';commands:'approval'|'block';moderate?:'approval'|'block'},revision:number) {
@@ -183,13 +197,14 @@ async function cancel(client:pg.PoolClient,row:Row,code:string) {
 }
 export async function pollOperation(pool:pg.Pool,id:string,credential:string,deploymentId:string) {
   return machine(pool,id,credential,deploymentId,async(client,connector)=>{
-    const rows=(await client.query("SELECT o.* FROM operations o JOIN operation_outbox d ON (d.workspace_id,d.operation_id)=(o.workspace_id,o.id) WHERE d.workspace_id=$1 AND d.connector_id=$2 AND d.state IN ('queued','executing') ORDER BY o.created_at,o.id LIMIT 32 FOR UPDATE OF o",[connector.workspace_id,id])).rows;
+    const rows=(await client.query("SELECT o.*, g.agent_name AS _agent_name FROM operations o JOIN operation_outbox d ON (d.workspace_id,d.operation_id)=(o.workspace_id,o.id) LEFT JOIN agent_grants g ON (g.workspace_id,g.id)=(o.workspace_id,o.grant_id) WHERE d.workspace_id=$1 AND d.connector_id=$2 AND d.state IN ('queued','executing') ORDER BY o.created_at,o.id LIMIT 32 FOR UPDATE OF o",[connector.workspace_id,id])).rows;
     if(!rows.length)return null;
     const now=(await client.query('SELECT clock_timestamp() AS now')).rows[0].now as Date;
     for(let row of rows) {
+      const agentName=row._agent_name ?? null;
       row=await reconcile(client,row,now);if(row.state!=='approved')continue;
       if(!await authority(client,row,true)){await cancel(client,row,'AUTHORIZATION_CHANGED');continue;}
-      return jobDTO(row);
+      return jobDTO({...row,_agent_name:agentName});
     }
     return null;
   });
