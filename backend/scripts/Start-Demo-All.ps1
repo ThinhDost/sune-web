@@ -1,14 +1,15 @@
 param(
   [switch]$AcceptEula,
   [switch]$ResetWorld,
+  [switch]$LocalStudio,
+  [int]$StudioPort = 4300,
+  [switch]$ResetStudio,
+  [switch]$DualAI,
   [string]$EnrollmentCode = '',
   [string]$Endpoint = '',
   [switch]$RecoverLock,
   [switch]$NoPlayers
 )
-# Chay toan bo demo trong MOT cua so PowerShell:
-#   Minecraft + nguoi choi ao + connector chay nen (log o backend\.local\demo-logs),
-#   Agent chay o cua so nay. Nhan Ctrl+C de tat tat ca.
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $logDir = Join-Path $here '..\.local\demo-logs'
@@ -43,7 +44,18 @@ function Wait-Port([int]$Port, [int]$TimeoutSec, $Proc) {
 }
 
 try {
-  # 1. Minecraft
+  if ($LocalStudio) {
+    $studioArgs = @('-Port', [string]$StudioPort)
+    if ($ResetStudio) { $studioArgs += '-Reset' }
+    $studio = Start-Child 'studio' 'Start-Demo-Studio.ps1' $studioArgs
+    $procs += $studio
+    Write-Output "Dang khoi dong Sune Local Full-Stack Studio tai http://127.0.0.1:$StudioPort ..."
+    if (-not (Wait-Port $StudioPort 120 $studio)) {
+      throw 'Local Studio khong khoi dong duoc. Xem backend\.local\demo-logs\studio.log va studio.err.log'
+    }
+    Write-Output "Local Studio san sang: http://127.0.0.1:$StudioPort/auth/login"
+  }
+
   $mcArgs = @(); if ($AcceptEula) { $mcArgs += '-AcceptEula' }; if ($ResetWorld) { $mcArgs += '-ResetWorld' }
   $mc = Start-Child 'minecraft' 'Start-Demo-Minecraft.ps1' $mcArgs
   $procs += $mc
@@ -53,26 +65,43 @@ try {
   }
   Start-Sleep -Seconds 5
 
-  # 2. Nguoi choi ao
-  if (-not $NoPlayers) { $procs += Start-Child 'players' 'Start-Demo-Players.ps1' @() }
+  if (-not $NoPlayers) {
+    $pArgs = @()
+    if ($DualAI) { $pArgs += @('-Cast', 'sora-shiro') }
+    $procs += Start-Child 'players' 'Start-Demo-Players.ps1' $pArgs
+  }
 
-  # 3. Connector (can -EnrollmentCode o lan dau)
-  $cArgs = @(); if ($EnrollmentCode) { $cArgs += @('-EnrollmentCode', $EnrollmentCode) }; if ($RecoverLock) { $cArgs += '-RecoverLock' }
+  $cArgs = @()
+  if ($LocalStudio) { $cArgs += @('-LocalStudio', '-StudioPort', [string]$StudioPort) }
+  if ($EnrollmentCode) { $cArgs += @('-EnrollmentCode', $EnrollmentCode) }
+  if ($RecoverLock) { $cArgs += '-RecoverLock' }
   $procs += Start-Child 'connector' 'Start-Demo-Connector.ps1' $cArgs
   Start-Sleep -Seconds 5
-  if ($procs[-1].HasExited) { throw 'Connector dung ngay. Xem backend\.local\demo-logs\connector.log (lan dau can -EnrollmentCode).' }
+  if ($procs[-1].HasExited) {
+    $targetOrigin = if ($LocalStudio) { "http://127.0.0.1:$StudioPort/auth/login" } else { 'https://sune-web.pages.dev/#/connect' }
+    Write-Output "Connector chua duoc enroll hoac da dung. Hay mo $targetOrigin -> tao Connector -> lay ma EnrollmentCode."
+    $EnrollmentCode = Read-Host 'Dan EnrollmentCode mot lan (Enter de tiep tuc khong chay Connector)'
+    if (-not [string]::IsNullOrWhiteSpace($EnrollmentCode)) {
+      $cArgs = @('-EnrollmentCode', $EnrollmentCode.Trim())
+      if ($LocalStudio) { $cArgs += @('-LocalStudio', '-StudioPort', [string]$StudioPort) }
+      if ($RecoverLock) { $cArgs += '-RecoverLock' }
+      $procs += Start-Child 'connector' 'Start-Demo-Connector.ps1' $cArgs
+      Start-Sleep -Seconds 5
+      if ($procs[-1].HasExited) { throw 'Connector van dung ngay. Xem backend\.local\demo-logs\connector.log.' }
+    }
+  }
 
-  # 4. Agent (cua so hien tai, tuong tac)
   if (-not $Endpoint) {
     Write-Output ''
-    Write-Output 'Minecraft + nguoi choi ao + connector dang chay.'
-    Write-Output 'Viec con lai: o web Sune, kich hoat MCP roi dan URL Endpoint de chay Agent.'
-    $Endpoint = Read-Host 'Dan Endpoint MCP (Enter de bo qua Agent va giu demo chay)'
+    Write-Output 'Ha tang demo dang chay on dinh.'
+    Write-Output 'O web Sune, dang ky Server + bat MCP Instance (Ready), sau do dan URL Endpoint (/mcp/<UUID>).'
+    $Endpoint = Read-Host 'Dan Endpoint MCP (Enter de giu he thong chay ma khong bat Agent)'
   }
   if ($Endpoint) {
-    & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'Start-Demo-Agent.ps1') -Endpoint $Endpoint
+    $agentScript = if ($DualAI) { 'Start-Demo-Dual-Agents.ps1' } else { 'Start-Demo-Agent.ps1' }
+    & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here $agentScript) -Endpoint $Endpoint
   } else {
-    Write-Output 'Nhan Ctrl+C de dung demo.'
+    Write-Output 'Nhan Ctrl+C de dung toan bo demo.'
     while ($true) { Start-Sleep -Seconds 5 }
   }
 } finally {

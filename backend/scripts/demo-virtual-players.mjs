@@ -35,7 +35,8 @@ function parseArgs(argv) {
     host: '127.0.0.1',
     port: 25565,
     version: '1.21.11',
-    players: ['Linh_Builder', 'Minh_Explorer', 'RedstoneFox'],
+    cast: 'classic',
+    players: null,
     demoDir: DEFAULT_DEMO_DIR,
     silent: false,
     calm: false
@@ -43,11 +44,17 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--port' && argv[i + 1]) options.port = Number(argv[++i]);
+    else if (arg === '--cast' && argv[i + 1]) options.cast = String(argv[++i]).trim().toLowerCase();
     else if (arg === '--players' && argv[i + 1]) options.players = argv[++i].split(',').map((s) => s.trim()).filter(Boolean);
     else if (arg === '--version' && argv[i + 1]) options.version = argv[++i];
     else if (arg === '--demo-dir' && argv[i + 1]) options.demoDir = resolve(argv[++i]);
     else if (arg === '--silent') options.silent = true;
     else if (arg === '--calm') options.calm = true;
+  }
+  if (!options.players || !options.players.length) {
+    options.players = options.cast === 'sora-shiro'
+      ? ['Sora', 'Shiro']
+      : ['Linh_Builder', 'Minh_Explorer', 'RedstoneFox'];
   }
   return options;
 }
@@ -201,7 +208,69 @@ function startLifeLoop(bot, index) {
   schedule(step, 1500 + index * 700);
 }
 
+const isSoraShiroCast = opts.cast === 'sora-shiro';
+
+function getCastBots() {
+  const sora = activeBots.find((b) => b.username.toLowerCase() === 'sora') || activeBots[0] || null;
+  const shiro = activeBots.find((b) => b.username.toLowerCase() === 'shiro') || activeBots[1] || null;
+  return { sora, shiro };
+}
+
+function say(bot, text) {
+  if (!bot?.entity || opts.silent || shuttingDown) return;
+  try { bot.chat(text); } catch {}
+}
+
+async function runSoraShiroArrival(humanName, greet = true) {
+  await refreshDemoConfig();
+  const rcon = getRconOpts();
+  const { sora, shiro } = getCastBots();
+  if (!rcon || !isSafePlayerName(humanName)) return;
+
+  const soraName = sora?.username || opts.players[0];
+  const shiroName = shiro?.username || opts.players[1];
+  const tpCmds = [];
+  if (soraName) tpCmds.push(`execute at ${humanName} run tp ${soraName} ~8 ~ ~5`);
+  if (shiroName) tpCmds.push(`execute at ${humanName} run tp ${shiroName} ~6 ~ ~8`);
+  try { await runLocalRconCommands({ ...rcon, commands: tpCmds }); } catch {}
+
+  if (sora?.entity) setBotBusy(sora, 4500);
+  if (shiro?.entity) setBotBusy(shiro, 4500);
+  await delay(250);
+
+  for (const bot of [sora, shiro]) {
+    if (!bot?.entity) continue;
+    await lookAtHuman(bot, humanName);
+    bot.setControlState('sprint', true);
+    bot.setControlState('forward', true);
+  }
+  if (sora?.entity) sora.setControlState('jump', true);
+  await delay(1150);
+
+  for (const bot of [sora, shiro]) {
+    if (!bot?.entity) continue;
+    stopBotMotion(bot);
+    await lookAtHuman(bot, humanName);
+  }
+  if (sora?.entity) {
+    try { sora.swingArm('right'); } catch {}
+  }
+
+  if (greet) {
+    say(sora, 'Yahho~! Nghe bảo đang thiếu người chơi chung hả! Vào game thôi nào!');
+    schedule(() => {
+      say(shiro, '...Sora, ồn quá. Tụi mình mới kết nối vào thôi.');
+    }, 1400);
+  }
+  if (sora) botBusyUntil.delete(sora.username);
+  if (shiro) botBusyUntil.delete(shiro.username);
+}
+
 async function gatherCompanionsNearHuman(humanName, greet = false) {
+  if (isSoraShiroCast) {
+    await runSoraShiroArrival(humanName, greet);
+    return;
+  }
   await refreshDemoConfig();
   const rcon = getRconOpts();
   if (!rcon || !isSafePlayerName(humanName)) return;
@@ -550,6 +619,219 @@ async function executeApprovedWorldAction(verified) {
   await sendMinecraftTitle(rcon, '@a', '★ SUNE AI THÔNG BÁO', 'gold', 'Thao tác đã được Admin phê duyệt trên Sune', 'aqua');
 }
 
+async function resolveHumanTarget(evTarget) {
+  const leader = activeBots[0];
+  if (evTarget && evTarget !== 'all' && isSafePlayerName(evTarget)) return evTarget;
+  return findHumanInBot(leader || {}) || opts.players[0];
+}
+
+async function handleDualAiEvent(ev) {
+  const { sora, shiro } = getCastBots();
+  const leader = sora || activeBots[0];
+  const humanTarget = await resolveHumanTarget(ev.target);
+  const atSelector = isSafePlayerName(humanTarget) ? humanTarget : '@a';
+  await refreshDemoConfig();
+  const rcon = getRconOpts();
+
+  if (ev.type === 'act1_join') {
+    await runSoraShiroArrival(humanTarget, true);
+    return;
+  }
+
+  if (ev.type === 'act1_inspect') {
+    if (shiro?.entity) await lookAtHuman(shiro, humanTarget);
+    const tpsText = ev.tps !== undefined && ev.tps !== null ? `TPS ${ev.tps}` : 'TPS 19.9';
+    say(shiro || leader, `${tpsText}. Trời đang bão. Chủ nhà xác nhận đang cô đơn.`);
+    return;
+  }
+
+  if (ev.type === 'role_blocked') {
+    if (sora?.entity) {
+      setBotBusy(sora, 2800);
+      await lookAtHuman(sora, humanTarget);
+      sora.setControlState('back', true);
+      schedule(() => stopBotMotion(sora), 450);
+    }
+    if (rcon) {
+      await runLocalRconCommands({
+        ...rcon,
+        commands: [
+          `execute at ${atSelector} run playsound minecraft:block.anvil.land master @a ~ ~ ~ 0.6 0.85`,
+          `execute at ${sora?.username || atSelector} run particle minecraft:angry_villager ~ ~1.5 ~ 0.6 0.5 0.6 0.02 18 force`
+        ]
+      }).catch(() => {});
+    }
+    say(sora || leader, 'Ơ kìa?! Sao bấm hoài không được vậy nè?!');
+    schedule(() => {
+      say(shiro || leader, 'Đọc thì tự do. Nhưng ghi thì phải đúng vai trò và có chủ nhà duyệt.');
+    }, 1200);
+    return;
+  }
+
+  if (ev.type === 'act3_dawn_camp') {
+    if (sora?.entity) setBotBusy(sora, 12000);
+    if (shiro?.entity) setBotBusy(shiro, 8000);
+    if (rcon) {
+      await runLocalRconCommands({
+        ...rcon,
+        commands: [
+          'weather clear 1800',
+          'time set 1000',
+          ...(sora ? [`execute at ${atSelector} run tp ${sora.username} ~4 ~ ~2`] : []),
+          ...(shiro ? [`execute at ${atSelector} run tp ${shiro.username} ~-3 ~ ~3`] : []),
+          ...(sora ? [
+            `clear ${sora.username}`,
+            `give ${sora.username} minecraft:diamond_sword 1`,
+            `give ${sora.username} minecraft:golden_apple 4`,
+            `give ${sora.username} minecraft:cooked_beef 16`,
+            `give ${sora.username} minecraft:torch 32`
+          ] : []),
+          `execute at ${atSelector} run setblock ~3 ~ ~2 minecraft:campfire[lit=true]`,
+          `execute at ${atSelector} run setblock ~4 ~ ~2 minecraft:crafting_table`,
+          `execute at ${atSelector} run setblock ~2 ~ ~2 minecraft:barrel`,
+          `execute at ${atSelector} run setblock ~2 ~1 ~2 minecraft:lantern`,
+          `execute at ${atSelector} run effect give ${atSelector} minecraft:regeneration 25 0 true`,
+          `execute at ${atSelector} run playsound minecraft:ui.toast.challenge_complete master @a ~ ~ ~ 0.9 1.05`,
+          `execute at ${atSelector} run particle minecraft:happy_villager ~2 ~1.2 ~2 2.5 1.2 2.5 0.1 65 force`,
+          `execute at ${atSelector} run summon minecraft:firework_rocket ~2 ~1 ~2 {LifeTime:22}`
+        ]
+      }).catch(() => {});
+      await sendMinecraftTitle(rcon, '@a', '☀ BÌNH MINH ĐÃ LÊN', 'gold', 'Sora & Shiro dựng lửa trại sau khi Admin duyệt trên Sune', 'aqua').catch(() => {});
+    }
+
+    say(sora || leader, 'Oa, được duyệt rồi! Tuyệt vời! Trời sáng rồi kìa!');
+    schedule(() => say(shiro || leader, 'Bình minh... đẹp thật.'), 1100);
+
+    if (sora?.entity) {
+      await delay(350);
+      await lookAtHuman(sora, humanTarget);
+      sora.setControlState('forward', true);
+      sora.setControlState('jump', true);
+      await delay(700);
+      stopBotMotion(sora);
+
+      let tossed = 0;
+      for (const item of [...(sora.inventory?.items?.() || [])]) {
+        if (shuttingDown) break;
+        try {
+          await lookAtHuman(sora, humanTarget);
+          await sora.equip(item, 'hand');
+          await delay(160);
+          sora.swingArm('right');
+          await sora.tossStack(item);
+          tossed += 1;
+          await delay(280);
+        } catch {}
+      }
+      if (tossed === 0 && rcon && isSafePlayerName(humanTarget)) {
+        await runLocalRconCommands({
+          ...rcon,
+          commands: [
+            `give ${humanTarget} minecraft:diamond_sword 1`,
+            `give ${humanTarget} minecraft:golden_apple 4`,
+            `give ${humanTarget} minecraft:cooked_beef 16`,
+            `give ${humanTarget} minecraft:torch 32`
+          ]
+        }).catch(() => {});
+      }
+      botBusyUntil.delete(sora.username);
+    }
+    if (shiro) botBusyUntil.delete(shiro.username);
+    return;
+  }
+
+  if (ev.type === 'act4_arena') {
+    await executeApprovedWorldAction({ kind: 'world_action', action: 'challenge', target: humanTarget });
+    return;
+  }
+
+  if (ev.type === 'act4_cleanup') {
+    await executeApprovedWorldAction({ kind: 'world_action', action: 'cleanup', target: humanTarget });
+    say(sora || leader, 'Nè nè, nãy phối hợp đỉnh ghê luôn á!');
+    return;
+  }
+
+  if (ev.type === 'act4_saved') {
+    if (shiro?.entity) {
+      await lookAtHuman(shiro, humanTarget);
+      try { shiro.swingArm('right'); } catch {}
+    }
+    say(shiro || leader, 'Lưu world xong. Nhật ký đã ghi đầy đủ.');
+    return;
+  }
+
+  if (ev.type === 'act5_tnt_prank') {
+    if (sora?.entity) setBotBusy(sora, 15000);
+    if (rcon && sora) {
+      await runLocalRconCommands({
+        ...rcon,
+        commands: [
+          `clear ${sora.username}`,
+          `give ${sora.username} minecraft:tnt 1`,
+          `execute at ${atSelector} run tp ${sora.username} ~3 ~ ~-2`,
+          ...(shiro ? [`execute at ${atSelector} run tp ${shiro.username} ~-3 ~ ~2`] : [])
+        ]
+      }).catch(() => {});
+    }
+    await delay(450);
+    if (sora?.entity) {
+      const tnt = (sora.inventory?.items?.() || []).find((it) => it.name === 'tnt');
+      if (tnt) {
+        try { await sora.equip(tnt, 'hand'); } catch {}
+      }
+      await lookAtHuman(sora, humanTarget);
+      sora.setControlState('sneak', true);
+      try { sora.swingArm('right'); } catch {}
+      schedule(() => stopBotMotion(sora), 1400);
+    }
+    say(sora || leader, 'Ehehe... giờ lén thả cục TNT siêu to chắc không bị phát hiện đâu ha—');
+    return;
+  }
+
+  if (ev.type === 'act5_revoked_401' || (ev.type === 'agent_revoked_401' && isSoraShiroCast)) {
+    if (sora?.entity) setBotBusy(sora, 9000);
+    if (rcon) {
+      await runLocalRconCommands({
+        ...rcon,
+        commands: [
+          ...(sora ? [`clear ${sora.username} minecraft:tnt`] : []),
+          `execute at ${sora?.username || atSelector} run playsound minecraft:item.shield.block master @a ~ ~ ~ 1.0 0.7`,
+          `execute at ${sora?.username || atSelector} run particle minecraft:flame ~ ~1.2 ~ 0.6 0.6 0.6 0.03 25 force`
+        ]
+      }).catch(() => {});
+      await sendMinecraftTitle(rcon, '@a', '✖ 401 UNAUTHORIZED', 'red', 'Sora bị thu hồi quyền 1 chạm — Server vẫn chạy mượt', 'gold').catch(() => {});
+    }
+    if (sora?.entity) {
+      await lookAtHuman(sora, humanTarget);
+      sora.setControlState('back', true);
+      schedule(() => stopBotMotion(sora), 650);
+    }
+    say(sora || leader, 'Ơ kìa?! Bị khóa 401 luôn rồi?! Mình chưa kịp đặt mà!!');
+    schedule(() => {
+      if (shiro?.entity) {
+        lookAtHuman(shiro, humanTarget).catch(() => {});
+        try { shiro.swingArm('right'); } catch {}
+      }
+      const tpsLabel = ev.shiroTps !== undefined && ev.shiroTps !== null ? ` (TPS ${ev.shiroTps})` : '';
+      say(shiro || leader, `401. Thu hồi quyền 1 chạm. Server vẫn chạy mượt${tpsLabel}.`);
+    }, 1250);
+    return;
+  }
+
+  if (!leader?.entity || opts.silent) return;
+  const actorBot = ev.actor && String(ev.actor).toLowerCase().includes('shiro') ? (shiro || leader) : leader;
+  const actorPrefix = ev.actor ? `[${ev.actor}] ` : '';
+  if (ev.type === 'proposal_created') {
+    say(actorBot, `✔ ${actorPrefix}Sune AI đã tạo yêu cầu chờ duyệt (${ev.summary || ev.action})! Mở trang Quyền truy cập trên Sune để bấm Duyệt.`);
+  } else if (ev.type === 'proposal_rejected') {
+    say(shiro || leader, '✖ Admin đã TỪ CHỐI yêu cầu trên Sune Dashboard. Thế giới được giữ nguyên an toàn!');
+  } else if (ev.type === 'agent_revoked_401') {
+    say(leader, '✖ BỊ CHẶN TỨC THÌ (401 Unauthorized)! Admin đã Thu hồi quyền trên Sune nên AI không thể tác động vào thế giới!');
+  } else if (ev.type === 'agent_error' && ev.message) {
+    say(leader, `⚠ ${actorPrefix}Sune AI báo lỗi: ${String(ev.message).slice(0, 140)}`);
+  }
+}
+
 async function startAgentEventWatcher() {
   let offset = 0;
   try {
@@ -577,29 +859,13 @@ async function startAgentEventWatcher() {
           offset = st.size;
           const lines = (remainder + buf.toString('utf8')).split(/\r?\n/);
           remainder = lines.pop() || '';
-          const leader = activeBots[0];
           for (const line of lines) {
             if (!line.trim()) continue;
             let ev;
             try { ev = JSON.parse(line); } catch { continue; }
-            if (!leader?.entity || opts.silent) continue;
-            if (ev.type === 'proposal_created') {
-              try {
-                leader.chat(`✔ Sune AI đã tạo yêu cầu chờ duyệt (${ev.summary || ev.action})! Hãy mở trang Quyền truy cập trên Sune để bấm Duyệt.`);
-              } catch {}
-            } else if (ev.type === 'proposal_rejected') {
-              try {
-                leader.chat('✖ Admin đã TỪ CHỐI yêu cầu trên Sune Dashboard. Thế giới được giữ nguyên an toàn!');
-              } catch {}
-            } else if (ev.type === 'agent_revoked_401') {
-              try {
-                leader.chat('✖ BỊ CHẶN TỨC THÌ (401 Unauthorized)! Admin đã Thu hồi quyền trên Sune nên AI không thể tác động vào thế giới!');
-              } catch {}
-            } else if (ev.type === 'agent_error' && ev.message) {
-              try {
-                leader.chat(`⚠ Sune AI báo lỗi: ${String(ev.message).slice(0, 140)}`);
-              } catch {}
-            }
+            await handleDualAiEvent(ev).catch((err) => {
+              console.error(`[${stamp()}] ⚠️ Lỗi xử lý sự kiện "${ev.type}": ${err.message}`);
+            });
           }
         } finally {
           await fh.close();
@@ -612,7 +878,7 @@ async function startAgentEventWatcher() {
 }
 
 console.log('============================================================');
-console.log('🌍 SUNE DEMO — NGƯỜI CHƠI ẢO & WORLD DIRECTOR TRONG MINECRAFT');
+console.log(`🌍 SUNE DEMO — NGƯỜI CHƠI ẢO & WORLD DIRECTOR (${opts.cast})`);
 console.log(`🔗 Máy chủ đích : ${opts.host}:${opts.port} (Minecraft ${opts.version})`);
 console.log(`👥 Người chơi ảo: ${opts.players.join(', ')}`);
 console.log('🎮 Bạn có thể mở Minecraft Launcher (1.21.11) -> Multiplayer -> 127.0.0.1:' + opts.port);

@@ -1,5 +1,7 @@
 param(
-  [string]$Players = 'Linh_Builder,Minh_Explorer,RedstoneFox',
+  [ValidateSet('classic', 'sora-shiro')]
+  [string]$Cast = 'classic',
+  [string]$Players = '',
   [int]$GamePort = 0,
   [switch]$Silent,
   [switch]$Calm
@@ -36,10 +38,19 @@ if ($GamePort -le 0) {
   }
 }
 
+$resolvedPlayers = if (-not [string]::IsNullOrWhiteSpace($Players)) {
+  $Players
+} elseif ($Cast -eq 'sora-shiro') {
+  'Sora,Shiro'
+} else {
+  'Linh_Builder,Minh_Explorer,RedstoneFox'
+}
+
 $argsList = @(
   (Join-Path $PSScriptRoot 'demo-virtual-players.mjs'),
   '--port', [string]$GamePort,
-  '--players', $Players
+  '--cast', $Cast,
+  '--players', $resolvedPlayers
 )
 if ($Silent) { $argsList += '--silent' }
 if ($Calm) { $argsList += '--calm' }
