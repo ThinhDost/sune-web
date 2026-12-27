@@ -65,7 +65,7 @@
     const dark = state.theme === 'dark' || (state.theme === 'system' && system.matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     document.documentElement.lang = state.lang;
-    document.querySelector('meta[name="theme-color"]').content = dark ? '#0A131F' : '#F5F4F0';
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#0D1B2A' : '#FAF8F5';
     document.querySelector('.skip-link').textContent = state.lang === 'vi' ? 'Đến nội dung chính' : 'Skip to content';
   }
   const api = {
