@@ -122,6 +122,7 @@
       const theaterStatus = section?.querySelector('[data-theater-status]');
       const beatSteps = section ? [...section.querySelectorAll('[data-beat-step]')] : [];
       const approveBtn = section?.querySelector('[data-deck-approve]');
+      const rejectBtn = section?.querySelector('[data-deck-reject]');
       const resetBtn = section?.querySelector('[data-deck-reset]');
 
       const hasConsole = !!(section && pinBox && panel && rows.length);
@@ -161,10 +162,10 @@
         }
         if (theaterCaption) {
           theaterCaption.textContent = beat === 1
-            ? api.t('Reading live TPS and active explorers in Boreal Survival before any command runs.', 'Đang đọc TPS và danh sách người chơi trực tuyến tại Boreal Survival trước khi chạy lệnh.')
+            ? api.t('* Reading live TPS and active explorers in Boreal Survival before any command runs.', '* Đang đọc TPS và danh sách người chơi trực tuyến tại Boreal Survival trước khi chạy lệnh.')
             : beat === 2
-              ? api.t('AI proposed /time set night. Scroll further or press Approve to stamp your Hanko seal.', 'AI đề xuất /time set night. Cuộn tiếp hoặc bấm Phê duyệt để đóng dấu triện xác nhận.')
-              : api.t('Approved and executed. Boreal sky is now starry night, and every tool call is in the audit log.', 'Đã duyệt và thực thi. Bầu trời Boreal đã chuyển sang đêm sao, toàn bộ lệnh đã được ghi nhật ký.');
+              ? api.t('* I proposed /time set night! Scroll further or stamp Approve to confirm.', '* Mình vừa đề xuất /time set night! Cuộn tiếp hoặc bấm Phê duyệt để đóng dấu xác nhận.')
+              : api.t('* Approved! Boreal sky is starry night now, and every tool call is in the audit log.', '* Đã duyệt và thực thi! Bầu trời Boreal chuyển sang đêm sao, toàn bộ lệnh đã ghi nhật ký.');
         }
         if (theaterBadge) {
           theaterBadge.textContent = stamped ? api.t('STAMPED', 'ĐÃ DUYỆT') : api.t('WAITING', 'CHỜ DUYỆT');
@@ -180,7 +181,9 @@
           stepEl.classList.toggle('is-active', stepNum === beat);
         });
         if (approveBtn) approveBtn.hidden = stamped;
+        if (rejectBtn) rejectBtn.hidden = stamped;
         if (resetBtn) resetBtn.hidden = !stamped && !fromManual;
+        section?.dispatchEvent(new CustomEvent('sune:deck-beat', { detail: { beat, stamped } }));
       }
 
       function paintProgress(p) {

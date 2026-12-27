@@ -231,8 +231,9 @@
           ['rain',t('Call rain','Gọi mưa bão'),'T1'],
           ['eyes',t('Lag check (AI Eyes)','Soi lag (AI Eyes)'),'READ'],
           ['kick',t('Kick griefer','Kick kẻ phá'),'T2'],
-          ['sealed',t('Test /fill 531k','Thử phá /fill'),'封印']
-        ].map(([key,lbl,chip],idx)=>`<button type="button" class="try-preset-btn${idx===0?' is-active':''}${key==='sealed'?' is-danger':''}" data-try-preset="${key}" aria-pressed="${idx===0}"><span>${lbl}</span><small>${chip}</small></button>`).join('')}
+          ['sealed',t('Test /fill 531k','Thử phá /fill'),'封印'],
+          ['revoke',t('Revoke Sora','Thu hồi Sora'),'401']
+        ].map(([key,lbl,chip],idx)=>`<button type="button" class="try-preset-btn${idx===0?' is-active':''}${key==='sealed'||key==='revoke'?' is-danger':''}" data-try-preset="${key}" aria-pressed="${idx===0}"><span>${lbl}</span><small>${chip}</small></button>`).join('')}
       </div>`;
 
       const deckConsoleView = `<div class="chronicle-split">
@@ -282,7 +283,7 @@
               <div class="world-chat-box" data-world-chat aria-live="polite">
                 <div class="world-chat-line">${deckApproved ? 'Set the time to 13000' : t('Connected to Boreal Survival (127.0.0.1:25575)','Đã nối Boreal Survival (127.0.0.1:25575)')}</div>
               </div>
-              <div class="world-actionbar${deckApproved ? ' is-visible' : ''}" data-world-actionbar role="status">✦ Sune: time set night</div>
+              <div class="world-actionbar${deckApproved ? ' is-visible' : ''}" data-world-actionbar role="status">✦ Sune [Sora]: time set night</div>
             </div>
           </div>
           <div class="chronicle-hanko-card">
@@ -298,17 +299,37 @@
               </div>
               <span class="hanko-seal"><span class="hanko-kanji">承認</span><span data-theater-badge>${deckApproved ? t('STAMPED','ĐÃ DUYỆT') : t('WAITING','CHỜ DUYỆT')}</span></span>
             </div>
-            <div class="chronicle-operator-inline">
-              <div class="chronicle-mascot-frame is-compact">
-                <img class="chronicle-mascot-img is-calm" src="assets/mascots/fubuki-hero-v2-thumb.webp" alt="" width="160" height="160" decoding="async">
-                <img class="chronicle-mascot-img is-gate" src="assets/mascots/fubuki-sad-thumb.webp" alt="" width="160" height="160" decoding="async">
-              </div>
-              <p class="chronicle-operator-note" data-theater-caption>${deckApproved
-                ? t('Approved and executed. Boreal sky is now starry night, and every tool call is in the audit log.','Đã duyệt và thực thi. Bầu trời Boreal đã chuyển sang đêm sao, toàn bộ lệnh đã được ghi nhật ký.')
-                : t('AI proposed /time set night. Press Approve or try any Minecraft command on the left to watch Boreal Survival react.','AI đề xuất /time set night. Bấm Phê duyệt hoặc gõ thử bất kỳ lệnh Minecraft nào bên trái để xem thế giới phản ứng ngay.')}</p>
+            <div class="ss-omori-deck" aria-label="${t('Dual-AI reaction cards','Thẻ cảm xúc hai nhân vật AI')}">
+              <figure class="ss-deck-portrait is-sora" data-omori-sora data-mood="${deckApproved ? 'happy' : 'ecstatic'}">
+                <img data-omori-sora-img src="${deckApproved ? 'assets/characters/sora/sora_happy.webp' : 'assets/characters/sora/sora_ecstatic.webp'}" alt="${t('Sora expression','Biểu cảm của Sora')}" width="320" height="320" loading="lazy" decoding="async">
+                <figcaption class="ss-deck-portrait-info">
+                  <span class="ss-deck-portrait-name">Sora <small>Builder</small></span>
+                  <div class="ss-deck-portrait-meta">
+                    <span class="ss-deck-portrait-state" data-omori-sora-state>${deckApproved ? '200 OK' : 'WAITING'}</span>
+                    <span class="ss-deck-portrait-mood" data-omori-sora-mood>${deckApproved ? 'HAPPY' : 'ECSTATIC'}</span>
+                  </div>
+                </figcaption>
+              </figure>
+              <figure class="ss-deck-portrait is-shiro" data-omori-shiro data-mood="${deckApproved ? 'happy' : 'neutral'}">
+                <img data-omori-shiro-img src="${deckApproved ? 'assets/characters/shiro/shiro_happy.webp' : 'assets/characters/shiro/shiro_neutral.webp'}" alt="${t('Shiro expression','Biểu cảm của Shiro')}" width="320" height="320" loading="lazy" decoding="async">
+                <figcaption class="ss-deck-portrait-info">
+                  <span class="ss-deck-portrait-name">Shiro <small>Steward</small></span>
+                  <div class="ss-deck-portrait-meta">
+                    <span class="ss-deck-portrait-state" data-omori-shiro-state>200 OK</span>
+                    <span class="ss-deck-portrait-mood" data-omori-shiro-mood>${deckApproved ? 'HAPPY' : 'NEUTRAL'}</span>
+                  </div>
+                </figcaption>
+              </figure>
+            </div>
+            <div class="ss-deck-dialogue">
+              <span class="ss-deck-actor is-sora" data-deck-actor>Sora · Builder</span>
+              <p class="ss-deck-caption" data-theater-caption>${deckApproved
+                ? t('* Approved! Boreal sky is starry night now, and every call is in the audit log.','* Đã duyệt! Bầu trời Boreal chuyển sang đêm sao rồi, toàn bộ lệnh đều lưu nhật ký.')
+                : t('* I proposed /time set night! Stamp Approve or test any command on the left.','* Mình vừa đề xuất /time set night! Bấm Phê duyệt hoặc gõ thử lệnh bất kỳ bên trái nhé.')}</p>
             </div>
             <div class="chronicle-action-row">
               <button type="button" class="button primary small chronicle-approve-btn" data-deck-approve ${deckApproved ? 'hidden' : ''}>${i('check',16)}${t('Approve command','Phê duyệt lệnh')}</button>
+              <button type="button" class="button secondary small ss-reject-btn" data-deck-reject ${deckApproved ? 'hidden' : ''}>${i('x',15)}${t('Reject','Từ chối')}</button>
               <button type="button" class="button secondary small" data-deck-reset ${deckApproved ? '' : 'hidden'}>${i('refresh',15)}${t('Replay sequence','Chạy lại kịch bản')}</button>
               <a class="button secondary small" href="#/dashboard/console?demo=1">${t('Open full deck','Mở bảng đầy đủ')}</a>
             </div>
@@ -601,6 +622,46 @@
                   </article>`).join('')}
                 </div>
               </div>
+              <div class="ss-role-roster reveal" aria-label="${t('Multi-agent role isolation','Phân vai cách ly đa tác nhân AI')}">
+                <article class="ss-role-card is-sora">
+                  <div class="ss-role-avatar">
+                    <img src="assets/characters/sora/sora_ecstatic.webp" alt="${t('Sora Builder AI portrait','Chân dung Sora Builder AI')}" width="320" height="320" loading="lazy" decoding="async">
+                  </div>
+                  <div class="ss-role-body">
+                    <div class="ss-role-head">
+                      <h3>Sora</h3>
+                      <span class="ss-role-tag">BUILDER GRANT</span>
+                    </div>
+                    <p class="ss-role-summary">${t('Handles world staging and opt-in building tools with strict block caps. Cannot moderate players or run sealed commands.','Phụ trách dựng cảnh và công cụ xây dựng tự mở trong giới hạn block. Không thể kiểm duyệt người chơi hay chạy lệnh bị khóa.')}</p>
+                    <div class="ss-role-scopes">
+                      <span class="ss-scope-chip is-allow">World (T1)</span>
+                      <span class="ss-scope-chip is-allow">Operator &le; 4,096 (T3)</span>
+                      <span class="ss-scope-chip is-deny">${t('No Moderation','Cấm Kiểm duyệt')}</span>
+                      <span class="ss-scope-chip is-deny">${t('Sealed blocked','Khóa lệnh phá')}</span>
+                    </div>
+                    <div class="ss-role-foot">${t('Independent OAuth token · Revoking returns HTTP 401 instantly without touching other agents.','Token OAuth độc lập · Thu hồi trả về HTTP 401 ngay mà không ảnh hưởng tác nhân khác.')}</div>
+                  </div>
+                </article>
+                <article class="ss-role-card is-shiro">
+                  <div class="ss-role-avatar">
+                    <img src="assets/characters/shiro/shiro_smug.webp" alt="${t('Shiro Steward AI portrait','Chân dung Shiro Steward AI')}" width="320" height="320" loading="lazy" decoding="async">
+                  </div>
+                  <div class="ss-role-body">
+                    <div class="ss-role-head">
+                      <h3>Shiro</h3>
+                      <span class="ss-role-tag">STEWARD GRANT</span>
+                    </div>
+                    <p class="ss-role-summary">${t('Monitors live TPS, IP-scrubbed console logs, and safe world saves. Stays online even if another assistant is revoked.','Theo dõi TPS trực tiếp, nhật ký đã ẩn IP và lưu thế giới an toàn. Vẫn chạy ổn định ngay cả khi trợ lý khác bị thu hồi.')}</p>
+                    <div class="ss-role-scopes">
+                      <span class="ss-scope-chip is-allow">AI Eyes (Read)</span>
+                      <span class="ss-scope-chip is-allow">World saves (T1)</span>
+                      <span class="ss-scope-chip is-deny">${t('No Operator /fill','Cấm Operator /fill')}</span>
+                      <span class="ss-scope-chip is-deny">${t('Sealed blocked','Khóa lệnh phá')}</span>
+                    </div>
+                    <div class="ss-role-foot">${t('Independent OAuth token · Keeps reading 19.9 TPS (200 OK) while Sora is quarantined.','Token OAuth độc lập · Tiếp tục đọc 19.9 TPS (200 OK) trong khi Sora bị cách ly.')}</div>
+                  </div>
+                </article>
+              </div>
               <div class="shrine-policy-board">
                 <div class="shrine-policy-pillar reveal">
                   <div class="shrine-tategaki" aria-hidden="true"><div class="shrine-tategaki-kanji"><span>権</span><span>限</span><span>管</span><span>理</span></div></div>
@@ -734,6 +795,9 @@
       }
       if (window.SuneTryLive) {
         cleanups.push(window.SuneTryLive.bind(root, state, api, consoleController));
+      }
+      if (window.SuneCharacterGuide) {
+        cleanups.push(window.SuneCharacterGuide.bind(root, state, api));
       }
       const menu = root.querySelector('.mobile-nav-panel');
       const menuToggle = root.querySelector('[data-menu]');

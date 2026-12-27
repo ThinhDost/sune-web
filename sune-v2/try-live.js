@@ -198,9 +198,10 @@
 
   function simulateExecution(info, worldState, t) {
     const next = { ...worldState };
+    const actor = info.verb === 'save-all' ? 'Shiro' : 'Sora';
     let chat = '';
     let reply = '';
-    let actionbar = '✦ Sune: ' + info.command;
+    let actionbar = `✦ Sune [${actor}]: ${info.command}`;
 
     if (info.verb === 'time') {
       const arg = (info.tokens[2] || info.tokens[1] || '').toLowerCase();
@@ -236,11 +237,11 @@
     } else if (info.verb === 'say') {
       reply = `[Server] ${info.message}`;
       chat = `[Server] ${info.message}`;
-      actionbar = '✦ Sune: broadcast sent';
+      actionbar = `✦ Sune [${actor}]: broadcast sent`;
     } else if (info.verb === 'save-all') {
       reply = 'Saved the game';
       chat = 'World saved safely to disk';
-      actionbar = '✦ Sune: save-all';
+      actionbar = '✦ Sune [Shiro]: save-all';
     } else if (info.verb === 'give') {
       const target = info.tokens[1] || 'Steve', item = info.tokens[2] || 'diamond', qty = info.tokens[3] || '1';
       reply = `Gave ${qty} [${item}] to ${target}`;
@@ -254,8 +255,30 @@
       reply = `Executed /${info.command}`;
       chat = t(`Applied /${info.command} in Boreal Survival`, `Đã thực thi /${info.command} trong Boreal Survival`);
     }
-    return { next, reply, chat, actionbar };
+    return { next, reply, chat, actionbar, actor };
   }
+
+  const SORA_PORTRAITS = {
+    neutral: { src: 'assets/characters/sora/sora_neutral.webp', label: 'NEUTRAL' },
+    happy: { src: 'assets/characters/sora/sora_happy.webp', label: 'HAPPY' },
+    ecstatic: { src: 'assets/characters/sora/sora_ecstatic.webp', label: 'ECSTATIC' },
+    manic: { src: 'assets/characters/sora/sora_manic.webp', label: 'MANIC' },
+    sad: { src: 'assets/characters/sora/sora_sad.webp', label: 'SAD' },
+    panic: { src: 'assets/characters/sora/sora_panic.webp', label: 'TIER 2' },
+    angry: { src: 'assets/characters/sora/sora_angry.webp', label: 'ANGRY' },
+    blocked: { src: 'assets/characters/sora/sora_blocked.webp', label: 'BLOCKED' },
+    revoked: { src: 'assets/characters/sora/sora_revoked.webp', label: 'REVOKED' }
+  };
+
+  const SHIRO_PORTRAITS = {
+    neutral: { src: 'assets/characters/shiro/shiro_neutral.webp', label: 'NEUTRAL' },
+    happy: { src: 'assets/characters/shiro/shiro_happy.webp', label: 'HAPPY' },
+    smug: { src: 'assets/characters/shiro/shiro_smug.webp', label: 'SMUG' },
+    tired: { src: 'assets/characters/shiro/shiro_tired.webp', label: 'TIRED' },
+    sad: { src: 'assets/characters/shiro/shiro_sad.webp', label: 'SAD' },
+    annoyed: { src: 'assets/characters/shiro/shiro_annoyed.webp', label: 'ANNOYED' },
+    serious: { src: 'assets/characters/shiro/shiro_serious.webp', label: 'SERIOUS' }
+  };
 
   window.SuneTryLive = {
     clients: BYO_CLIENTS,
@@ -283,11 +306,21 @@
       const stampKanji = stampEl?.querySelector('strong');
       const stampSub = stampEl?.querySelector('span');
       const captionEl = section.querySelector('[data-theater-caption]');
+      const actorEl = section.querySelector('[data-deck-actor]');
+      const soraCard = section.querySelector('[data-omori-sora]');
+      const soraImg = section.querySelector('[data-omori-sora-img]');
+      const soraMoodEl = section.querySelector('[data-omori-sora-mood]');
+      const soraStateEl = section.querySelector('[data-omori-sora-state]');
+      const shiroCard = section.querySelector('[data-omori-shiro]');
+      const shiroImg = section.querySelector('[data-omori-shiro-img]');
+      const shiroMoodEl = section.querySelector('[data-omori-shiro-mood]');
+      const shiroStateEl = section.querySelector('[data-omori-shiro-state]');
       const kineticCmd = section.querySelector('[data-kinetic-cmd]');
       const tierBadgeEl = section.querySelector('[data-command-tier]');
       const gateBadgeEl = section.querySelector('[data-theater-badge]');
       const statusNoteEl = section.querySelector('[data-theater-status]');
       const approveBtn = section.querySelector('[data-deck-approve]');
+      const rejectBtn = section.querySelector('[data-deck-reject]');
       const resetBtn = section.querySelector('[data-deck-reset]');
       const beatSteps = [...section.querySelectorAll('[data-beat-step]')];
       const presetBtns = [...section.querySelectorAll('[data-try-preset]')];
@@ -302,8 +335,30 @@
       let typingTimer = 0;
       let actionbarTimer = 0;
       let pendingInfo = classifyCommand('/time set night', t);
-      let isSealed = false;
       let worldState = { scene: 'day', rain: false, tps: '20.0', mspt: '12.4', players: 3, timeLabel: 'TIME: 1000 · DAY' };
+
+      function setDualReaction(soraMood, soraState, shiroMood, shiroState, actorRole) {
+        const sora = SORA_PORTRAITS[soraMood] || SORA_PORTRAITS.neutral;
+        const shiro = SHIRO_PORTRAITS[shiroMood] || SHIRO_PORTRAITS.neutral;
+        if (soraCard) soraCard.dataset.mood = soraMood;
+        if (soraImg && soraImg.getAttribute('src') !== sora.src) soraImg.setAttribute('src', sora.src);
+        if (soraMoodEl) soraMoodEl.textContent = sora.label;
+        if (soraStateEl) soraStateEl.textContent = soraState;
+        if (shiroCard) shiroCard.dataset.mood = shiroMood;
+        if (shiroImg && shiroImg.getAttribute('src') !== shiro.src) shiroImg.setAttribute('src', shiro.src);
+        if (shiroMoodEl) shiroMoodEl.textContent = shiro.label;
+        if (shiroStateEl) shiroStateEl.textContent = shiroState;
+        if (actorEl) {
+          actorEl.classList.remove('is-sora', 'is-shiro', 'is-gate');
+          const role = actorRole || 'sora';
+          actorEl.classList.add('is-' + role);
+          actorEl.textContent = role === 'shiro'
+            ? 'Shiro · Steward'
+            : role === 'gate'
+              ? 'Sune MCP Gate'
+              : 'Sora · Builder';
+        }
+      }
 
       function applyViewport(nextWorld, wipe) {
         worldState = { ...worldState, ...nextWorld };
@@ -354,6 +409,14 @@
         } else if (mode === 'sealed') {
           if (stampKanji) stampKanji.textContent = '封印';
           if (stampSub) stampSub.textContent = 'SEALED';
+          stampEl.classList.add('is-stamped', 'is-sealed-stamp');
+        } else if (mode === 'rejected') {
+          if (stampKanji) stampKanji.textContent = '却下';
+          if (stampSub) stampSub.textContent = 'REJECTED';
+          stampEl.classList.add('is-stamped', 'is-sealed-stamp');
+        } else if (mode === 'revoked') {
+          if (stampKanji) stampKanji.textContent = '401';
+          if (stampSub) stampSub.textContent = 'REVOKED';
           stampEl.classList.add('is-stamped', 'is-sealed-stamp');
         }
       }
@@ -417,34 +480,77 @@
         takeInteractiveControl();
         setPresetActive('eyes');
         pendingInfo = null;
-        isSealed = false;
         const client = BYO_CLIENTS[activeClient];
         const meta = tierMeta('read', t);
         if (tierBadgeEl) { tierBadgeEl.textContent = meta.code; tierBadgeEl.className = 'sandbox-tier-pill ' + meta.cls; }
         if (gateBadgeEl) gateBadgeEl.textContent = t('AUTO READ', 'ĐỌC TỰ DO');
         if (approveBtn) approveBtn.hidden = true;
+        if (rejectBtn) rejectBtn.hidden = true;
         if (resetBtn) resetBtn.hidden = false;
         setStamp('none');
         setBeats(3, false);
         if (theater) theater.dataset.beat = '3';
+        setDualReaction('neutral', 'IDLE', 'smug', 'AI EYES', 'shiro');
         typeKineticCommand('get_server_status() + read_console_logs(10)');
         applyViewport({ tps: '11.4', mspt: '87.6' }, false);
         renderTranscript([
-          ['14:35:01', 'MCP', 'mcp', `${client.id} -> tools/call get_server_status {}`],
+          ['14:35:01', 'MCP', 'mcp', `${client.id} [Shiro] -> tools/call get_server_status {}`],
           ['14:35:01', 'OK', 'ok', '11.4 TPS · 87.6 ms/tick · Paper 1.21.4 · 14 plugins'],
-          ['14:35:02', 'MCP', 'mcp', `${client.id} -> tools/call read_console_logs { limit: 10 }`],
+          ['14:35:02', 'MCP', 'mcp', `${client.id} [Shiro] -> tools/call read_console_logs { limit: 10 }`],
           ['14:35:02', 'LOG', 'rcon', 'Steve[/[redacted-ip]] joined Boreal Survival (IP scrubbed)'],
           ['14:35:03', 'WARN', 'gate', "Can't keep up! Running 4120ms behind (ChunkLoaderX tick)"],
           ['14:35:03', 'OK', 'ok', t('Diagnosis ready · Zero RCON writes needed', 'Chẩn đoán xong · Không cần gửi lệnh ghi RCON')]
         ]);
-        pushChat("[AI Eyes] 11.4 TPS · 87.6ms · Culprit: ChunkLoaderX", 'warn');
-        showActionbar('✦ AI Eyes: 11.4 TPS · IP-scrubbed logs synced');
-        if (captionEl) captionEl.textContent = t('AI inspected TPS (11.4), MSPT (87.6ms) and IP-scrubbed latest.log automatically without touching RCON writes.', 'AI tự đọc TPS (11.4), MSPT (87.6ms) và log latest.log đã ẩn IP mà không cần chạm quyền ghi RCON.');
+        pushChat('[Shiro · AI Eyes] 11.4 TPS · 87.6ms · Culprit: ChunkLoaderX', 'warn');
+        showActionbar('✦ Sune [Shiro]: 11.4 TPS · IP-scrubbed logs synced');
+        if (captionEl) captionEl.textContent = t(
+          '* Found the lag spike: 11.4 TPS from ChunkLoaderX. Read-only inspection ran without touching RCON writes.',
+          '* Tìm ra nguyên nhân tụt TPS rồi: 11.4 TPS do ChunkLoaderX. Đọc chỉ đọc chạy ngay mà không chạm quyền ghi RCON.'
+        );
         if (statusNoteEl) {
           statusNoteEl.classList.remove('is-sealed');
           statusNoteEl.textContent = t('Read-only observation complete · Player IPs redacted on host.', 'Đọc chỉ đọc hoàn tất · IP người chơi đã được ẩn ngay trên máy host.');
         }
         playChime('read');
+      }
+
+      function runRevokePreset() {
+        takeInteractiveControl();
+        setPresetActive('revoke');
+        pendingInfo = null;
+        const client = BYO_CLIENTS[activeClient];
+        if (tierBadgeEl) {
+          tierBadgeEl.textContent = 'HTTP 401 · REVOKED';
+          tierBadgeEl.className = 'sandbox-tier-pill is-sealed';
+        }
+        if (gateBadgeEl) gateBadgeEl.textContent = t('REVOKED', 'ĐÃ THU HỒI');
+        if (approveBtn) approveBtn.hidden = true;
+        if (rejectBtn) rejectBtn.hidden = true;
+        if (resetBtn) resetBtn.hidden = false;
+        setStamp('revoked');
+        setBeats(2, true);
+        if (theater) theater.dataset.beat = '2';
+        setDualReaction('revoked', '401', 'happy', '200 OK', 'shiro');
+        typeKineticCommand('DELETE /agent-grants/sora-builder -> 401');
+        applyViewport({ tps: '19.9', mspt: '12.8' }, false);
+        renderTranscript([
+          ['14:37:01', 'AUTH', 'hanko', 'Owner revoked grant sora-builder · token invalidated immediately'],
+          ['14:37:02', 'MCP', 'mcp', `${client.id} [Sora] -> tools/call run_command { command: "weather clear" }`],
+          ['14:37:02', '401', 'hanko', 'HTTP 401 Unauthorized · GRANT_REVOKED (zero RCON packets sent)'],
+          ['14:37:03', 'MCP', 'mcp', `${client.id} [Shiro] -> tools/call get_server_status {}`],
+          ['14:37:03', 'OK', 'ok', 'HTTP 200 OK · 19.9 TPS · Shiro Steward grant unaffected']
+        ]);
+        pushChat('[Sune Auth] Sora token revoked (401) · Shiro online (200)', 'error');
+        showActionbar('✦ Sune [Shiro]: 19.9 TPS · Sora token revoked (401)');
+        if (captionEl) captionEl.textContent = t(
+          '* Sora’s token was revoked and hit 401 right away. My Steward grant stays 200 OK monitoring 19.9 TPS.',
+          '* Token của Sora bị thu hồi và ăn 401 ngay lập tức. Quyền Steward của mình vẫn 200 OK giữ 19.9 TPS bình thường.'
+        );
+        if (statusNoteEl) {
+          statusNoteEl.classList.add('is-sealed');
+          statusNoteEl.textContent = t('Per-agent isolation verified · Sora 401 Unauthorized, Shiro 200 OK.', 'Xác thực cách ly từng tác nhân · Sora 401 Unauthorized, Shiro 200 OK.');
+        }
+        playChime('sealed');
       }
 
       function proposeCustomCommand(raw, presetKey) {
@@ -461,21 +567,22 @@
 
         if (!info.ok) {
           pendingInfo = null;
-          isSealed = true;
           if (theater) theater.dataset.beat = '2';
           setStamp('sealed');
           setBeats(2, true);
           if (gateBadgeEl) gateBadgeEl.textContent = t('SEALED', 'ĐÃ CHẶN');
           if (approveBtn) approveBtn.hidden = true;
+          if (rejectBtn) rejectBtn.hidden = true;
           if (resetBtn) resetBtn.hidden = false;
+          setDualReaction('blocked', 'SEALED', 'annoyed', '200 OK', 'gate');
           renderTranscript([
-            ['14:36:01', 'MCP', 'mcp', `${client.id} -> tools/call run_command { command: "${info.command}" }`],
+            ['14:36:01', 'MCP', 'mcp', `${client.id} [Sora] -> tools/call run_command { command: "${info.command}" }`],
             ['14:36:01', 'GATE', 'gate', 'Validating against 3-tier safety contract…'],
             ['14:36:01', 'SEAL', 'hanko', '封印 BLOCKED BEFORE RCON · OPERATION_ARGUMENTS_INVALID'],
             ['14:36:01', 'GATE', 'gate', info.reason]
           ]);
           pushChat(`[Sune Seal] Blocked ${displayCmd}`, 'error');
-          if (captionEl) captionEl.textContent = info.reason;
+          if (captionEl) captionEl.textContent = '* ' + info.reason;
           if (statusNoteEl) {
             statusNoteEl.classList.add('is-sealed');
             statusNoteEl.textContent = t('Blocked at Sune MCP Gate · Zero packets sent to Minecraft RCON.', 'Đã chặn ngay tại Sune MCP Gate · Không gửi bất kỳ gói tin nào tới RCON.');
@@ -485,25 +592,41 @@
         }
 
         pendingInfo = info;
-        isSealed = false;
         if (theater) theater.dataset.beat = '2';
         setStamp('none');
         setBeats(2, false);
         if (gateBadgeEl) gateBadgeEl.textContent = t('WAITING', 'CHỜ DUYỆT');
         if (approveBtn) approveBtn.hidden = false;
+        if (rejectBtn) rejectBtn.hidden = false;
         if (resetBtn) resetBtn.hidden = true;
         applyViewport({ tps: '20.0', mspt: '12.4' }, false);
 
+        if (info.tier === 'moderation') {
+          setDualReaction('panic', 'TIER 2', 'serious', 'REVIEW', 'shiro');
+        } else if (info.verb === 'save-all') {
+          setDualReaction('neutral', 'IDLE', 'happy', 'WAITING', 'shiro');
+        } else {
+          setDualReaction('ecstatic', 'WAITING', 'neutral', '200 OK', 'sora');
+        }
+
         const hashPreview = 'sha256:' + Array.from(info.command).reduce((acc, ch) => ((acc * 31 + ch.charCodeAt(0)) >>> 0), 7).toString(16).padStart(8, '0') + '…';
+        const callerName = info.verb === 'save-all' ? 'Shiro' : 'Sora';
         renderTranscript([
-          ['14:34:01', 'MCP', 'mcp', `${client.id} -> tools/call ${info.tool} { command: "${info.command}" }`],
+          ['14:34:01', 'MCP', 'mcp', `${client.id} [${callerName}] -> tools/call ${info.tool} { command: "${info.command}" }`],
           ['14:34:01', 'GATE', 'gate', `Classified: ${meta.code} · Digest ${hashPreview}`],
           ['14:34:01', 'GATE', 'gate', t('Paused before RCON · Waiting for owner Hanko approval', 'Tạm dừng trước RCON · Đang chờ dấu phê duyệt của chủ server')]
         ]);
-        if (captionEl) captionEl.textContent = t(
-          `${client.label} proposed ${displayCmd} (${meta.code}). Click Approve to stamp your SHA-256 Hanko seal and watch Boreal Survival react.`,
-          `${client.label} đề xuất ${displayCmd} (${meta.code}). Bấm Phê duyệt để đóng dấu SHA-256 và xem thế giới Boreal phản ứng ngay.`
-        );
+        if (captionEl) {
+          captionEl.textContent = info.tier === 'moderation'
+            ? t(
+                `* Tier 2 Moderation (${displayCmd}) is paused at the Hanko gate. Approve only if you verified the player.`,
+                `* Lệnh kiểm duyệt Tầng 2 (${displayCmd}) đang dừng tại cổng duyệt. Chỉ bấm Phê duyệt nếu bạn xác nhận đúng người chơi.`
+              )
+            : t(
+                `* ${callerName} proposed ${displayCmd} (${meta.code}). Click Approve to stamp your SHA-256 Hanko seal or Reject to cancel.`,
+                `* ${callerName} đề xuất ${displayCmd} (${meta.code}). Bấm Phê duyệt để đóng dấu SHA-256 hoặc Từ chối để hủy ngay.`
+              );
+        }
         if (statusNoteEl) {
           statusNoteEl.classList.remove('is-sealed');
           statusNoteEl.textContent = t('Awaiting your Hanko approval stamp…', 'Đang chờ dấu phê duyệt Hanko của bạn…');
@@ -516,27 +639,29 @@
         const info = pendingInfo;
         const client = BYO_CLIENTS[activeClient];
         const meta = tierMeta(info.tier, t);
-        const { next, reply, chat, actionbar } = simulateExecution(info, worldState, t);
+        const { next, reply, chat, actionbar, actor } = simulateExecution(info, worldState, t);
         pendingInfo = null;
         if (theater) theater.dataset.beat = '3';
         setStamp('approved');
         setBeats(3, false);
         if (gateBadgeEl) gateBadgeEl.textContent = t('STAMPED', 'ĐÃ DUYỆT');
         if (approveBtn) approveBtn.hidden = true;
+        if (rejectBtn) rejectBtn.hidden = true;
         if (resetBtn) resetBtn.hidden = false;
+        setDualReaction('happy', '200 OK', 'happy', '200 OK', actor === 'Shiro' ? 'shiro' : 'sora');
         applyViewport(next, true);
         pushChat(chat, info.tier === 'moderation' ? 'warn' : 'ok');
         showActionbar(actionbar);
         renderTranscript([
-          ['14:34:01', 'MCP', 'mcp', `${client.id} -> tools/call ${info.tool} { command: "${info.command}" }`],
+          ['14:34:01', 'MCP', 'mcp', `${client.id} [${actor}] -> tools/call ${info.tool} { command: "${info.command}" }`],
           ['14:34:01', 'GATE', 'gate', `Classified: ${meta.code} · SHA-256 payload bound`],
           ['14:34:04', 'HANKO', 'hanko', '承認 Stamped by Owner (SHA-256 verified)'],
           ['14:34:04', 'RCON', 'rcon', `> ${info.command}`],
-          ['14:34:05', 'OK', 'ok', `${reply} · In-game actionbar + chime sent`]
+          ['14:34:05', 'OK', 'ok', `${reply} · In-game actionbar [${actor}] + chime sent`]
         ]);
         if (captionEl) captionEl.textContent = t(
-          `Approved and executed! ${reply}. Actionbar feedback and chime fired inside Minecraft.`,
-          `Đã đóng dấu và thực thi! ${reply}. Thanh Actionbar vàng và tiếng chuông đã vang lên trong Minecraft.`
+          `* Stamped and executed! ${reply}. Gold actionbar feedback fired in Minecraft.`,
+          `* Đã đóng dấu và thực thi! ${reply}. Thanh Actionbar vàng và tiếng chuông đã vang lên trong Minecraft.`
         );
         if (statusNoteEl) {
           statusNoteEl.classList.remove('is-sealed');
@@ -546,12 +671,52 @@
         return true;
       }
 
+      function rejectPending() {
+        if (!pendingInfo) return false;
+        takeInteractiveControl();
+        const info = pendingInfo;
+        const client = BYO_CLIENTS[activeClient];
+        const callerName = info.verb === 'save-all' ? 'Shiro' : 'Sora';
+        pendingInfo = null;
+        if (theater) theater.dataset.beat = '2';
+        setStamp('rejected');
+        setBeats(2, true);
+        if (gateBadgeEl) gateBadgeEl.textContent = t('REJECTED', 'ĐÃ TỪ CHỐI');
+        if (approveBtn) approveBtn.hidden = true;
+        if (rejectBtn) rejectBtn.hidden = true;
+        if (resetBtn) resetBtn.hidden = false;
+        setDualReaction('sad', 'DENIED', 'neutral', '200 OK', 'sora');
+        renderTranscript([
+          ['14:34:01', 'MCP', 'mcp', `${client.id} [${callerName}] -> tools/call ${info.tool} { command: "${info.command}" }`],
+          ['14:34:03', 'HANKO', 'hanko', '却下 Rejected by Owner · Request canceled before RCON'],
+          ['14:34:03', 'GATE', 'gate', t('World untouched · Logged to audit timeline', 'Thế giới giữ nguyên · Đã ghi nhật ký kiểm toán')]
+        ]);
+        pushChat(`[Hanko Gate] Rejected /${info.command}`, 'warn');
+        if (captionEl) captionEl.textContent = t(
+          `* Okay, I won't touch /${info.command}. Your world stayed completely unchanged.`,
+          `* Rồi, mình không chạy /${info.command} nữa đâu. Thế giới của bạn vẫn nguyên vẹn.`
+        );
+        if (statusNoteEl) {
+          statusNoteEl.classList.add('is-sealed');
+          statusNoteEl.textContent = t(`Rejected /${info.command} · Zero commands reached RCON.`, `Đã từ chối /${info.command} · Không có lệnh nào đi tới RCON.`);
+        }
+        playChime('sealed');
+        return true;
+      }
+
       function resetStage() {
         takeInteractiveControl();
         applyViewport({ scene: 'day', rain: false, tps: '20.0', mspt: '12.4', players: 3, timeLabel: 'TIME: 1000 · DAY' }, true);
         if (chatBox) chatBox.innerHTML = `<div class="world-chat-line">${esc(t('Connected to Boreal Survival (127.0.0.1:25575)', 'Đã nối Boreal Survival (127.0.0.1:25575)'))}</div>`;
         proposeCustomCommand('/time set night', 'night');
       }
+
+      const onBeatSync = (event) => {
+        const beat = event.detail?.beat || 2;
+        if (beat === 1) setDualReaction('neutral', 'IDLE', 'smug', 'AI EYES', 'shiro');
+        else if (beat === 2) setDualReaction('ecstatic', 'WAITING', 'neutral', '200 OK', 'sora');
+        else setDualReaction('happy', '200 OK', 'happy', '200 OK', 'sora');
+      };
 
       const onClick = (event) => {
         const clientBtn = event.target.closest('[data-byo-client]');
@@ -566,6 +731,7 @@
             });
             if (clientTag) clientTag.textContent = `MCP JSON-RPC // ${BYO_CLIENTS[nextClient].id}`;
             if (activePreset === 'eyes') runAiEyesPreset();
+            else if (activePreset === 'revoke') runRevokePreset();
             else if (pendingInfo) proposeCustomCommand('/' + pendingInfo.command, activePreset);
           }
           return;
@@ -574,6 +740,7 @@
         if (presetBtn) {
           const key = presetBtn.dataset.tryPreset;
           if (key === 'eyes') runAiEyesPreset();
+          else if (key === 'revoke') runRevokePreset();
           else if (key === 'night') proposeCustomCommand('/time set night', 'night');
           else if (key === 'rain') proposeCustomCommand('/weather rain', 'rain');
           else if (key === 'kick') proposeCustomCommand('/kick Griefer01 spamming', 'kick');
@@ -584,6 +751,13 @@
           if (pendingInfo) {
             event.stopPropagation();
             approvePending();
+          }
+          return;
+        }
+        if (event.target.closest('[data-deck-reject]')) {
+          if (pendingInfo) {
+            event.stopPropagation();
+            rejectPending();
           }
           return;
         }
@@ -599,11 +773,13 @@
         const raw = cmdInput?.value.trim() || '';
         if (!raw) return;
         if (/^\/?(status|tps|logs|ai-eyes)$/i.test(raw)) runAiEyesPreset();
+        else if (/^\/?(revoke|401)$/i.test(raw)) runRevokePreset();
         else proposeCustomCommand(raw, '');
         if (cmdInput) cmdInput.value = '';
       };
 
       section.addEventListener('click', onClick, true);
+      section.addEventListener('sune:deck-beat', onBeatSync);
       form?.addEventListener('submit', onSubmit);
 
       return () => {
@@ -611,6 +787,7 @@
         clearTimeout(actionbarTimer);
         rain.destroy();
         section.removeEventListener('click', onClick, true);
+        section.removeEventListener('sune:deck-beat', onBeatSync);
         form?.removeEventListener('submit', onSubmit);
       };
     }

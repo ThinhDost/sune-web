@@ -626,6 +626,416 @@ html[data-theme="dark"] .ss-editorial-slash {
   text-align: center;
 }
 
+/* Keep BYO-AI tag readable on both Light Berry and Dark Pastel Sakura surfaces. */
+.byo-ai-tag {
+  color: var(--on-action);
+}
+
+/* Phase 3: Dual-AI OMORI Reaction Deck inside Try-it-Live (#console-feature). */
+.ss-omori-deck {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ss-deck-portrait {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  align-items: stretch;
+  background: #080B10;
+  border: 2px solid #102B41;
+  outline: 1.5px solid #FFFFFF;
+  border-radius: 5px;
+  overflow: hidden;
+  transition: border-color 0.18s ease, opacity 0.18s ease;
+}
+
+html[data-theme="dark"] .ss-deck-portrait {
+  border-color: #FFFFFF;
+  outline-color: #080B10;
+}
+
+.ss-deck-portrait.is-sora[data-mood="blocked"],
+.ss-deck-portrait.is-sora[data-mood="revoked"] {
+  border-color: #E5484D;
+}
+
+.ss-deck-portrait img {
+  width: 74px;
+  height: 74px;
+  aspect-ratio: 1;
+  object-fit: cover;
+  display: block;
+  background: #111827;
+  border-right: 1.5px solid #223447;
+  transition: filter 0.2s ease, opacity 0.2s ease;
+}
+
+.ss-deck-portrait[data-mood="revoked"] img {
+  filter: grayscale(0.95) contrast(1.06);
+  opacity: 0.68;
+}
+
+.ss-deck-portrait-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  min-width: 0;
+  background: #080B10;
+}
+
+.ss-deck-portrait-name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font: 700 12.5px/1.15 var(--mono);
+  letter-spacing: 0.03em;
+  color: #FFFFFF;
+}
+
+.ss-deck-portrait.is-sora .ss-deck-portrait-name {
+  color: #FDA4AF;
+}
+
+.ss-deck-portrait.is-shiro .ss-deck-portrait-name {
+  color: #93A8FF;
+}
+
+.ss-deck-portrait-name small {
+  font-size: 10px;
+  font-weight: 500;
+  color: #9FB3C8;
+  text-transform: uppercase;
+}
+
+.ss-deck-portrait-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ss-deck-portrait-state {
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: #193044;
+  color: #9CE6B4;
+  font: 700 10px/1.2 var(--mono);
+  letter-spacing: 0.04em;
+}
+
+.ss-deck-portrait[data-mood="ecstatic"] .ss-deck-portrait-state,
+.ss-deck-portrait[data-mood="panic"] .ss-deck-portrait-state,
+.ss-deck-portrait[data-mood="serious"] .ss-deck-portrait-state {
+  background: #2C2747;
+  color: #E2D9FF;
+}
+
+.ss-deck-portrait[data-mood="revoked"] .ss-deck-portrait-state,
+.ss-deck-portrait[data-mood="blocked"] .ss-deck-portrait-state,
+.ss-deck-portrait[data-mood="sad"] .ss-deck-portrait-state {
+  background: #611A23;
+  color: #FFD6DA;
+}
+
+.ss-deck-portrait-mood {
+  font: 600 9.5px/1.2 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #A6BCD0;
+}
+
+.ss-deck-portrait[data-mood="blocked"] .ss-deck-portrait-mood,
+.ss-deck-portrait[data-mood="revoked"] .ss-deck-portrait-mood {
+  color: #FF9A9E;
+}
+
+.ss-deck-dialogue {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 12px;
+  background: #080B10;
+  border: 2px solid #102B41;
+  outline: 1.5px solid #FFFFFF;
+  border-radius: 5px;
+  color: #FFFFFF;
+}
+
+html[data-theme="dark"] .ss-deck-dialogue {
+  border-color: #FFFFFF;
+  outline-color: #080B10;
+}
+
+.ss-deck-actor {
+  font: 700 10.5px/1.2 var(--mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #FDA4AF;
+}
+
+.ss-deck-actor.is-shiro {
+  color: #93A8FF;
+}
+
+.ss-deck-actor.is-gate {
+  color: #F27B68;
+}
+
+.ss-deck-caption {
+  margin: 0;
+  font: 12.5px/1.5 var(--mono);
+  color: #FFFFFF;
+}
+
+.ss-reject-btn:hover {
+  border-color: var(--hanko);
+  color: var(--hanko);
+}
+
+/* Phase 3: Multi-Agent Dual-AI Role Roster inside #architecture. */
+.ss-role-roster {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 26px;
+}
+
+.ss-role-card {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-left: 4px solid var(--sora);
+  border-radius: 10px;
+}
+
+.ss-role-card.is-shiro {
+  border-left-color: var(--shiro);
+}
+
+.ss-role-avatar {
+  width: 112px;
+  height: 112px;
+  background: #080B10;
+  border: 2.5px solid #102B41;
+  outline: 1.5px solid #FFFFFF;
+  border-radius: 4px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+html[data-theme="dark"] .ss-role-avatar {
+  border-color: #FFFFFF;
+  outline-color: #080B10;
+}
+
+.ss-role-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ss-role-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ss-role-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ss-role-head h3 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.ss-role-tag {
+  padding: 4px 9px;
+  border-radius: 5px;
+  font: 700 10.5px/1.2 var(--mono);
+  letter-spacing: 0.06em;
+  background: var(--sora-soft);
+  color: var(--sora);
+  border: 1px solid color-mix(in srgb, var(--sora) 38%, transparent);
+}
+
+.ss-role-card.is-shiro .ss-role-tag {
+  background: var(--shiro-soft);
+  color: var(--shiro);
+  border-color: color-mix(in srgb, var(--shiro) 38%, transparent);
+}
+
+.ss-role-summary {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.ss-role-scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ss-scope-chip {
+  padding: 4px 8px;
+  border-radius: 5px;
+  font: 600 11.5px/1.2 var(--mono);
+}
+
+.ss-scope-chip.is-allow {
+  background: color-mix(in srgb, var(--online) 14%, var(--surface));
+  color: #166534;
+  border: 1px solid color-mix(in srgb, var(--online) 38%, var(--border));
+}
+
+html[data-theme="dark"] .ss-scope-chip.is-allow {
+  color: #86EFAC;
+}
+
+.ss-scope-chip.is-deny {
+  background: color-mix(in srgb, var(--hanko) 12%, var(--surface));
+  color: var(--hanko);
+  border: 1px solid color-mix(in srgb, var(--hanko) 35%, var(--border));
+}
+
+.ss-role-foot {
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  font: 12px/1.45 var(--mono);
+  color: var(--muted);
+}
+
+/* Phase 3: Sora x Shiro Deltarune Pixel Scroll Companion (bottom-left, clear of Jukebox & F3 rail). */
+.ss-scroll-companion {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  z-index: 38;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: min(326px, calc(100vw - 120px));
+  --comp-accent: #FDA4AF;
+}
+
+.ss-scroll-companion[data-character="shiro"] {
+  --comp-accent: #93A8FF;
+}
+
+.ss-scroll-companion[hidden] {
+  display: none;
+}
+
+.ss-companion-avatar {
+  width: 50px;
+  height: 50px;
+  padding: 2px;
+  background: #080B10;
+  border: 2px solid #FFFFFF;
+  outline: 2px solid #080B10;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 4px 4px 0 rgb(8 11 16 / 0.32);
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.ss-companion-avatar:hover {
+  transform: translateY(-2px);
+  border-color: var(--comp-accent);
+}
+
+.ss-companion-avatar img {
+  width: 42px;
+  height: 42px;
+  image-rendering: pixelated;
+  object-fit: contain;
+  display: block;
+}
+
+.ss-companion-card {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px 9px;
+  background: #080B10;
+  border: 2px solid #FFFFFF;
+  outline: 2px solid #080B10;
+  border-radius: 4px;
+  color: #FFFFFF;
+  box-shadow: 4px 4px 0 rgb(8 11 16 / 0.34);
+}
+
+.ss-companion-card[hidden] {
+  display: none;
+}
+
+.ss-companion-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 4px;
+  font: 700 10px/1.2 var(--mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.ss-companion-head strong {
+  color: var(--comp-accent);
+}
+
+.ss-companion-head span {
+  color: #9FB3C8;
+  font-weight: 500;
+  margin-right: auto;
+}
+
+.ss-companion-close {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid #3A4D63;
+  border-radius: 4px;
+  background: #131D2A;
+  color: #FFFFFF;
+  font: 700 14px/1 var(--mono);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ss-companion-close:hover {
+  border-color: var(--comp-accent);
+  color: var(--comp-accent);
+}
+
+.ss-companion-line {
+  margin: 0;
+  font: 11.5px/1.45 var(--mono);
+  color: #FFFFFF;
+}
+
 @media (max-width: 960px) {
   :root #app .ss-hero.anime-hero {
     padding: 40px 0 48px;
@@ -649,6 +1059,15 @@ html[data-theme="dark"] .ss-editorial-slash {
 
   .ss-deltarune-dock {
     margin-top: -12px;
+  }
+
+  .ss-role-roster {
+    grid-template-columns: 1fr;
+  }
+
+  /* Keep mobile viewports completely unobstructed by floating scroll companions. */
+  .ss-scroll-companion {
+    display: none;
   }
 }
 
@@ -742,6 +1161,20 @@ html[data-theme="dark"] .ss-editorial-slash {
     font-size: 12px;
     padding: 8px 10px;
   }
+
+  .ss-omori-deck {
+    grid-template-columns: 1fr;
+  }
+
+  .ss-role-card {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .ss-role-avatar {
+    width: 84px;
+    height: 84px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -754,7 +1187,10 @@ html[data-theme="dark"] .ss-editorial-slash {
   .ss-editorial-kanji,
   .ss-char-btn,
   .ss-scene-pill,
-  .ss-voice-btn {
+  .ss-voice-btn,
+  .ss-deck-portrait,
+  .ss-deck-portrait img,
+  .ss-companion-avatar {
     transition: none;
   }
 }
