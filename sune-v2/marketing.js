@@ -12,23 +12,17 @@
       sora: {
         id: 'sora',
         name: 'Sora',
+        kanji: 'ソラ',
         role: t('Builder AI', 'AI Xây dựng'),
         scope: t('World + <= 4,096 blocks', 'Tầng 1 + Xây <= 4.096 khối'),
-        heroImg: 'assets/characters/sora-hero.webp',
-        heroW: 491,
-        heroH: 1040,
-        heroAlt: t('Sora, Builder AI character with pink hair and pleated skirt', 'Sora, nhân vật AI Xây dựng tóc hồng dâu'),
         pxThumb: 'assets/characters/pixel/sora/sora_px_happy.png'
       },
       shiro: {
         id: 'shiro',
         name: 'Shiro',
+        kanji: 'シロ',
         role: t('Steward AI', 'AI Quản gia'),
         scope: t('AI Eyes + World saves', 'AI Eyes + Lưu thế giới'),
-        heroImg: 'assets/characters/shiro-hero.webp',
-        heroW: 565,
-        heroH: 1040,
-        heroAlt: t('Shiro, Steward AI character with periwinkle hair and white collared shirt', 'Shiro, nhân vật AI Quản gia tóc xanh tím'),
         pxThumb: 'assets/characters/pixel/shiro/shiro_px_neutral.png'
       }
     };
@@ -42,12 +36,22 @@
         dialogue: {
           sora: {
             mood: t('Excited', 'Hào hứng'),
+            poseImg: 'assets/characters/sora-hero-wave.webp',
+            poseW: 736,
+            poseH: 1152,
+            poseAlt: t('Sora waving enthusiastically to welcome you to the server', 'Sora vẫy tay hào hứng chào bạn vào máy chủ'),
+            voiceClip: 'assets/characters/voices/sora-online.mp3',
             pxIdle: 'assets/characters/pixel/sora/sora_px_happy.png',
             pxTalk: 'assets/characters/pixel/sora/sora_px_happy_talk.png',
             line: t('* Yahho~! Heard your server is at 1/20? Let us hop in and build together!', '* Yahho~! Nghe bảo server đang 1/20 hả? Để tụi mình vào chơi chung nào!')
           },
           shiro: {
             mood: t('Calm', 'Điềm tĩnh'),
+            poseImg: 'assets/characters/shiro-hero.webp',
+            poseW: 565,
+            poseH: 1040,
+            poseAlt: t('Shiro standing calmly ready to monitor server status', 'Shiro đứng điềm tĩnh theo dõi trạng thái máy chủ'),
+            voiceClip: 'assets/characters/voices/shiro-online.mp3',
             pxIdle: 'assets/characters/pixel/shiro/shiro_px_tired.png',
             pxTalk: 'assets/characters/pixel/shiro/shiro_px_tired_talk.png',
             line: t('* ...Sora, too loud. TPS is 19.9. No open ports, and your RCON password never leaves your host.', '* ...Sora, ồn quá. TPS 19.9, không mở port, mật khẩu RCON không rời khỏi máy cậu.')
@@ -63,12 +67,22 @@
         dialogue: {
           sora: {
             mood: t('Mischievous', 'Nghịch ngợm'),
+            poseImg: 'assets/characters/sora-hero.webp',
+            poseW: 491,
+            poseH: 1040,
+            poseAlt: t('Sora grinning mischievously while proposing a bold command', 'Sora cười tinh nghịch khi định thử lệnh táo bạo'),
+            voiceClip: 'assets/characters/voices/sora-hanko.mp3',
             pxIdle: 'assets/characters/pixel/sora/sora_px_manic.png',
             pxTalk: 'assets/characters/pixel/sora/sora_px_manic_talk.png',
             line: t('* Ehehe, how about 50 Creepers and /stop for a surprise? Wait, why is Sune blocking me?!', '* Ehehe, thả 50 con Creeper với /stop tạo bất ngờ nhé? Ơ kìa, sao khiên Sune chặn cứng rồi?!')
           },
           shiro: {
             mood: t('Smug', 'Tự tin'),
+            poseImg: 'assets/characters/shiro-hero-smug.webp',
+            poseW: 614,
+            poseH: 1130,
+            poseAlt: t('Shiro folding her arms with a confident smug smile at the Hanko gate', 'Shiro khoanh tay mỉm cười tự tin trước cổng duyệt Hanko'),
+            voiceClip: 'assets/characters/voices/shiro-hanko.mp3',
             pxIdle: 'assets/characters/pixel/shiro/shiro_px_smug.png',
             pxTalk: 'assets/characters/pixel/shiro/shiro_px_smug_talk.png',
             line: t('* Reads are free. Every write requires the owner stamp, and /stop stays sealed forever.', '* Đọc thì tự do. Nhưng ghi vào thế giới phải có chủ nhà đóng dấu duyệt, còn /stop khóa vĩnh viễn.')
@@ -84,12 +98,22 @@
         dialogue: {
           sora: {
             mood: t('Panicked', 'Hoảng hốt'),
+            poseImg: 'assets/characters/sora-hero-panic.webp',
+            poseW: 544,
+            poseH: 1152,
+            poseAlt: t('Sora raising both hands in panic after receiving 401 Unauthorized', 'Sora giơ hai tay hoảng hốt khi bị thu hồi quyền 401'),
+            voiceClip: 'assets/characters/voices/sora-revoke.mp3',
             pxIdle: 'assets/characters/pixel/sora/sora_px_panic.png',
             pxTalk: 'assets/characters/pixel/sora/sora_px_panic_talk.png',
             line: t('* Wait, 401 Unauthorized already?! I did not even place that giant TNT block yet!!', '* Ơ kìa?! Bị khóa 401 luôn rồi?! Mình còn chưa kịp đặt khối TNT đó mà!!')
           },
           shiro: {
             mood: t('Steady', 'Vững vàng'),
+            poseImg: 'assets/characters/shiro-hero-steady.webp',
+            poseW: 613,
+            poseH: 1129,
+            poseAlt: t('Shiro smiling warmly while keeping the world saved and steady', 'Shiro mỉm cười nhẹ giữ thế giới an toàn và ổn định'),
+            voiceClip: 'assets/characters/voices/shiro-revoke.mp3',
             pxIdle: 'assets/characters/pixel/shiro/shiro_px_happy.png',
             pxTalk: 'assets/characters/pixel/shiro/shiro_px_happy_talk.png',
             line: t('* 401. Sora revoked in one click. The world is saved, logs are intact, and Shiro is still online.', '* 401. Thu hồi quyền 1 chạm cho Sora. Thế giới đã lưu, nhật ký đủ và Shiro vẫn hoạt động mượt.')
@@ -145,8 +169,6 @@
                 <a class="button ss-btn-secondary" href="#/dashboard/overview?demo=1">${i('play',16)}${t('Open demo workspace','Mở bảng mẫu')}</a>
               </div>
               <div class="ss-hero-status"><span class="ss-live-dot" aria-hidden="true"></span><span data-hero-status>${scene.status}</span></div>
-            </div>
-            <div class="ss-stage">
               <div class="ss-char-switcher" role="group" aria-label="${t('Switch featured AI character','Chuyển đổi nhân vật AI hiển thị')}">
                 ${['sora','shiro'].map(cid => {
                   const item = characters[cid];
@@ -157,14 +179,13 @@
                   </button>`;
                 }).join('')}
               </div>
-              <div class="ss-stage-frame">
-                <div class="ss-halftone-plate" aria-hidden="true"></div>
-                <img class="ss-character-figure" data-hero-figure src="${char.heroImg}" alt="${char.heroAlt}" width="${char.heroW}" height="${char.heroH}" fetchpriority="high" decoding="async">
-                <div class="ss-role-plate">
-                  <strong data-hero-role-name>${char.name} · ${char.role}</strong>
-                  <span data-hero-role-scope>${char.scope}</span>
-                </div>
+            </div>
+            <div class="ss-stage">
+              <div class="ss-editorial-backdrop" aria-hidden="true">
+                <div class="ss-editorial-slash"></div>
+                <span class="ss-editorial-kanji" data-hero-kanji>${char.kanji}</span>
               </div>
+              <img class="ss-character-figure" data-hero-figure src="${talk.poseImg}" alt="${talk.poseAlt}" width="${talk.poseW}" height="${talk.poseH}" fetchpriority="high" decoding="async">
             </div>
           </div>
           <div class="ss-deltarune-dock">
@@ -176,6 +197,10 @@
                 <div class="ss-deltarune-speaker" data-hero-speaker>${char.name} <span>· ${talk.mood}</span></div>
                 <p class="ss-deltarune-line" data-hero-line aria-live="polite">${talk.line}</p>
               </div>
+              <button type="button" class="ss-voice-btn" data-hero-voice aria-pressed="false" aria-label="${t('Play character voice line','Phát tiếng thoại nhân vật')}" title="${t('Play voice','Phát tiếng thoại')}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+                <span data-voice-label>${t('Voice','Thoại')}</span>
+              </button>
             </div>
             <div class="ss-scene-pills" role="group" aria-label="${t('Explore Sune scenes','Chọn phân cảnh Sune')}">
               ${scenes.map((item, idx) => `<button type="button" class="ss-scene-pill${idx === activeScene ? ' is-active' : ''}" data-anime-slide="${idx}" aria-pressed="${idx === activeScene}">${item.pill}</button>`).join('')}
@@ -715,13 +740,154 @@
       const closeMenu = (restoreFocus) => { if (!menu) return; menu.hidden = true; menuToggle?.setAttribute('aria-expanded', 'false'); if (restoreFocus) menuToggle?.focus(); };
       let talkInterval = 0;
       let talkStopTimer = 0;
-      const stopTalkPulse = () => {
+      let typeTimer = 0;
+      let voiceAudio = null;
+      let voiceCtx = null;
+      let voiceSpeaking = false;
+
+      const setVoiceUi = (speaking) => {
+        voiceSpeaking = speaking;
+        const btn = root.querySelector('[data-hero-voice]');
+        if (!btn) return;
+        btn.classList.toggle('is-speaking', speaking);
+        btn.setAttribute('aria-pressed', String(speaking));
+        btn.setAttribute('aria-label', speaking ? api.t('Stop character voice', 'Dừng tiếng thoại') : api.t('Play character voice line', 'Phát tiếng thoại nhân vật'));
+        const lbl = btn.querySelector('[data-voice-label]');
+        if (lbl) lbl.textContent = speaking ? api.t('Stop', 'Dừng') : api.t('Voice', 'Thoại');
+      };
+
+      const stopVoicePlayback = (restoreText = true) => {
         if (talkInterval) { clearInterval(talkInterval); talkInterval = 0; }
         if (talkStopTimer) { clearTimeout(talkStopTimer); talkStopTimer = 0; }
+        if (typeTimer) { clearInterval(typeTimer); typeTimer = 0; }
+        if (voiceAudio) {
+          try { voiceAudio.pause(); voiceAudio.currentTime = 0; } catch {}
+          voiceAudio = null;
+        }
+        const { characters, scenes } = buildHeroModel(api.t);
+        const char = characters[activeCharacter] || characters.sora;
+        const talk = scenes[activeScene].dialogue[char.id];
+        const pxEl = root.querySelector('[data-hero-px]');
+        const lineEl = root.querySelector('[data-hero-line]');
+        if (pxEl) pxEl.setAttribute('src', talk.pxIdle);
+        if (restoreText && lineEl) lineEl.textContent = talk.line;
+        setVoiceUi(false);
       };
-      cleanups.push(stopTalkPulse);
+      cleanups.push(() => {
+        stopVoicePlayback(false);
+        if (voiceCtx) { voiceCtx.close().catch(() => {}); voiceCtx = null; }
+      });
+
+      const playRpgBlip = (charId, charIndex) => {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        try {
+          if (!voiceCtx) voiceCtx = new AudioCtx();
+          if (voiceCtx.state === 'suspended') void voiceCtx.resume();
+          const now = voiceCtx.currentTime;
+          const osc = voiceCtx.createOscillator();
+          const gain = voiceCtx.createGain();
+          // Distinct character timbre: Sora is bright and bouncy; Shiro is calm and low.
+          const isSora = charId === 'sora';
+          osc.type = isSora ? 'triangle' : 'sine';
+          const baseFreq = isSora ? 560 : 295;
+          const jitter = ((charIndex * 37) % 5) * (isSora ? 22 : 9);
+          osc.frequency.setValueAtTime(baseFreq + jitter, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(isSora ? 0.08 : 0.065, now + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+          osc.connect(gain);
+          gain.connect(voiceCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.06);
+        } catch {}
+      };
+
+      const runSynthVoice = (char, talk) => {
+        const pxEl = root.querySelector('[data-hero-px]');
+        const lineEl = root.querySelector('[data-hero-line]');
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const fullChars = [...talk.line];
+        let idx = 0;
+        let mouthOpen = false;
+        if (lineEl && !reduced) lineEl.textContent = '';
+
+        typeTimer = setInterval(() => {
+          idx += 1;
+          const ch = fullChars[idx - 1] || '';
+          if (lineEl && !reduced) lineEl.textContent = fullChars.slice(0, idx).join('');
+          if (ch.trim() && ch !== '*') {
+            if (idx % 2 === 1) playRpgBlip(char.id, idx);
+            if (pxEl && !reduced) {
+              mouthOpen = !mouthOpen;
+              pxEl.setAttribute('src', mouthOpen ? talk.pxTalk : talk.pxIdle);
+            }
+          }
+          if (idx >= fullChars.length) {
+            stopVoicePlayback(true);
+          }
+        }, char.id === 'sora' ? 34 : 44);
+      };
+
+      let voiceManifestPromise = null;
+      const loadVoiceManifest = () => {
+        if (!voiceManifestPromise) {
+          voiceManifestPromise = fetch('assets/characters/voices/manifest.json')
+            .then((r) => (r.ok ? r.json() : {}))
+            .catch(() => ({}));
+        }
+        return voiceManifestPromise;
+      };
+
+      const toggleHeroVoice = async () => {
+        if (voiceSpeaking) {
+          stopVoicePlayback(true);
+          return;
+        }
+        const { characters, scenes } = buildHeroModel(api.t);
+        const scene = scenes[activeScene];
+        const char = characters[activeCharacter] || characters.sora;
+        const talk = scene.dialogue[char.id];
+        const pxEl = root.querySelector('[data-hero-px]');
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        setVoiceUi(true);
+
+        // Play a recorded Japanese voice clip if listed in assets/characters/voices/manifest.json; otherwise run Deltarune RPG voice blips.
+        const manifest = await loadVoiceManifest();
+        if (!voiceSpeaking) return;
+        const clipKey = `${char.id}-${scene.key}`;
+        const clipFile = manifest && typeof manifest[clipKey] === 'string' ? manifest[clipKey] : '';
+        if (clipFile && typeof Audio !== 'undefined') {
+          const audio = new Audio(`assets/characters/voices/${clipFile}`);
+          voiceAudio = audio;
+          let fellBack = false;
+          const fallback = () => {
+            if (fellBack || voiceAudio !== audio) return;
+            fellBack = true;
+            voiceAudio = null;
+            runSynthVoice(char, talk);
+          };
+          audio.addEventListener('error', fallback, { once: true });
+          audio.addEventListener('ended', () => {
+            if (voiceAudio === audio) stopVoicePlayback(true);
+          }, { once: true });
+          audio.addEventListener('playing', () => {
+            if (voiceAudio !== audio || !pxEl || reduced) return;
+            let open = true;
+            pxEl.setAttribute('src', talk.pxTalk);
+            talkInterval = setInterval(() => {
+              open = !open;
+              pxEl.setAttribute('src', open ? talk.pxTalk : talk.pxIdle);
+            }, 145);
+          }, { once: true });
+          audio.play().catch(fallback);
+          return;
+        }
+        runSynthVoice(char, talk);
+      };
 
       const updateHeroInPlace = (nextScene, nextChar, focusSelector) => {
+        stopVoicePlayback(false);
         const { characters, scenes } = buildHeroModel(api.t);
         activeScene = (nextScene + scenes.length) % scenes.length;
         if (nextChar && characters[nextChar]) activeCharacter = nextChar;
@@ -740,6 +906,7 @@
         const copyEl = root.querySelector('[data-hero-copy]');
         const statusEl = root.querySelector('[data-hero-status]');
         const figureEl = root.querySelector('[data-hero-figure]');
+        const kanjiEl = root.querySelector('[data-hero-kanji]');
         const roleNameEl = root.querySelector('[data-hero-role-name]');
         const roleScopeEl = root.querySelector('[data-hero-role-scope]');
         const pxEl = root.querySelector('[data-hero-px]');
@@ -749,16 +916,17 @@
         if (titleEl) titleEl.innerHTML = scene.title;
         if (copyEl) copyEl.textContent = scene.copy;
         if (statusEl) statusEl.textContent = scene.status;
+        if (kanjiEl) kanjiEl.textContent = char.kanji;
         if (roleNameEl) roleNameEl.textContent = `${char.name} · ${char.role}`;
         if (roleScopeEl) roleScopeEl.textContent = char.scope;
         if (speakerEl) speakerEl.innerHTML = `${char.name} <span>· ${talk.mood}</span>`;
         if (lineEl) lineEl.textContent = talk.line;
 
-        if (figureEl && figureEl.getAttribute('src') !== char.heroImg) {
-          figureEl.setAttribute('src', char.heroImg);
-          figureEl.setAttribute('alt', char.heroAlt);
-          figureEl.setAttribute('width', String(char.heroW));
-          figureEl.setAttribute('height', String(char.heroH));
+        if (figureEl && figureEl.getAttribute('src') !== talk.poseImg) {
+          figureEl.setAttribute('src', talk.poseImg);
+          figureEl.setAttribute('alt', talk.poseAlt);
+          figureEl.setAttribute('width', String(talk.poseW));
+          figureEl.setAttribute('height', String(talk.poseH));
           figureEl.style.animation = 'none';
           void figureEl.offsetWidth;
           figureEl.style.animation = '';
@@ -775,7 +943,6 @@
           btn.setAttribute('aria-pressed', String(on));
         });
 
-        stopTalkPulse();
         if (pxEl) {
           pxEl.setAttribute('alt', char.name);
           pxEl.setAttribute('src', talk.pxIdle);
@@ -788,9 +955,10 @@
               pxEl.setAttribute('src', mouthOpen ? talk.pxTalk : talk.pxIdle);
             }, 160);
             talkStopTimer = setTimeout(() => {
-              stopTalkPulse();
-              pxEl.setAttribute('src', talk.pxIdle);
-            }, 1400);
+              if (talkInterval) { clearInterval(talkInterval); talkInterval = 0; }
+              talkStopTimer = 0;
+              if (!voiceSpeaking) pxEl.setAttribute('src', talk.pxIdle);
+            }, 1200);
           }
         }
         if (focusSelector) root.querySelector(focusSelector)?.focus({ preventScroll: true });
@@ -828,6 +996,7 @@
         }
       };
       const delegatedClick = (event) => {
+        if (event.target.closest('[data-hero-voice]')) { toggleHeroVoice(); return; }
         const charPick = event.target.closest('[data-char-pick]');
         if (charPick) { updateHeroInPlace(activeScene, charPick.dataset.charPick); return; }
         const slide = event.target.closest('[data-anime-slide]');

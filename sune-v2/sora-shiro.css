@@ -110,11 +110,11 @@ html[data-theme="dark"] {
   position: relative;
   isolation: isolate;
   margin-top: 0;
-  padding: 56px 0 68px;
+  padding: 28px 0 48px;
   min-height: calc(100svh - 86px);
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-end;
   background: var(--bg);
   color: var(--ink);
   overflow: hidden;
@@ -148,35 +148,34 @@ html[data-theme="light"] #app .anime-hero .living-motion-control {
   right: max(24px, calc((100% - 1248px) / 2));
 }
 
-:root #app .ss-hero.anime-hero .ss-stage {
-  padding-top: 34px;
-}
-
 .ss-hero-wrap {
   position: relative;
   z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 0;
 }
 
 .ss-hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
-  gap: 44px;
-  align-items: center;
+  grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
+  gap: 24px;
+  align-items: end;
 }
 
 .ss-hero-copy {
+  position: relative;
+  z-index: 4;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  max-width: 600px;
+  max-width: 580px;
+  padding: 28px 0 40px;
 }
 
 .ss-hero-copy h1 {
   font-family: var(--heading);
-  font-size: clamp(42px, 4.9vw, 68px);
+  font-size: clamp(42px, 4.7vw, 66px);
   font-weight: 700;
   line-height: 1.07;
   letter-spacing: -0.03em;
@@ -185,7 +184,7 @@ html[data-theme="light"] #app .anime-hero .living-motion-control {
 }
 
 html[lang="vi"] .ss-hero-copy h1 {
-  font-size: clamp(38px, 4.4vw, 60px);
+  font-size: clamp(38px, 4.25vw, 58px);
   line-height: 1.12;
 }
 
@@ -197,9 +196,9 @@ html[lang="vi"] .ss-hero-copy h1 {
 }
 
 .ss-hero-desc {
-  margin-top: 20px;
-  max-width: 490px;
-  font-size: 17px;
+  margin-top: 18px;
+  max-width: 480px;
+  font-size: 16.5px;
   line-height: 1.65;
   color: var(--muted);
 }
@@ -208,7 +207,7 @@ html[lang="vi"] .ss-hero-copy h1 {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 28px;
+  margin-top: 24px;
 }
 
 .ss-btn-primary {
@@ -245,7 +244,7 @@ html[lang="vi"] .ss-hero-copy h1 {
 }
 
 .ss-hero-status {
-  margin-top: 20px;
+  margin-top: 18px;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -261,27 +260,15 @@ html[lang="vi"] .ss-hero-copy h1 {
   flex-shrink: 0;
 }
 
-/* Single-character editorial stage with halftone card and switcher. */
-.ss-stage {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  min-height: 470px;
-}
-
 .ss-char-switcher {
-  position: relative;
-  z-index: 4;
+  margin-top: 22px;
   display: inline-flex;
   gap: 6px;
   padding: 5px;
   border-radius: 12px;
   background: var(--surface);
   border: 1.5px solid var(--border);
-  box-shadow: 0 6px 18px rgb(16 43 65 / 0.08);
-  margin-bottom: 14px;
+  box-shadow: 0 6px 18px rgb(16 43 65 / 0.07);
 }
 
 .ss-char-btn {
@@ -337,62 +324,81 @@ html[lang="vi"] .ss-hero-copy h1 {
   flex-shrink: 0;
 }
 
-.ss-stage-frame {
+/* Open Japanese anime key-visual stage: tall free-standing character with manga typography backdrop. */
+.ss-stage {
   position: relative;
-  width: min(440px, 100%);
-  height: 420px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  height: clamp(500px, 68svh, 660px);
+  overflow: visible;
 }
 
-/* Halftone paper panel anchors the hand-drawn character cutout in the OMORI visual motif. */
-.ss-halftone-plate {
+.ss-editorial-backdrop {
   position: absolute;
-  inset: 28px 18px 0 18px;
-  border-radius: 14px;
-  border: 2px solid var(--ink);
-  background-color: var(--hero-soft);
-  background-image: radial-gradient(color-mix(in srgb, var(--hero-accent) 26%, transparent) 1.35px, transparent 1.35px);
-  background-size: 10px 10px;
-  box-shadow: 6px 6px 0 color-mix(in srgb, var(--ink) 16%, transparent);
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-html[data-theme="dark"] .ss-halftone-plate {
-  border-color: var(--hero-accent);
-  box-shadow: 6px 6px 0 rgb(0 0 0 / 0.45);
-}
-
-.ss-role-plate {
+/* Asymmetric diagonal pastel ribbon gives silhouette contrast without trapping the character in a box. */
+.ss-editorial-slash {
   position: absolute;
-  left: -10px;
-  bottom: 24px;
+  width: 74%;
+  height: 76%;
+  right: 6%;
+  bottom: 4%;
+  border-radius: 24px;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--hero-hair) 28%, transparent) 0%, color-mix(in srgb, var(--hero-soft) 55%, transparent) 62%, transparent 100%);
+  transform: skewX(-7deg);
+  transition: background 0.22s ease;
+}
+
+html[data-theme="dark"] .ss-editorial-slash {
+  background: linear-gradient(155deg, color-mix(in srgb, var(--hero-hair) 20%, transparent) 0%, color-mix(in srgb, var(--hero-soft) 45%, transparent) 58%, transparent 100%);
+}
+
+.ss-editorial-kanji {
+  position: absolute;
+  right: -6px;
+  top: 26px;
+  writing-mode: vertical-rl;
+  font-family: var(--heading);
+  font-size: clamp(74px, 7vw, 108px);
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--hero-accent) 16%, transparent);
+  user-select: none;
+  transition: color 0.22s ease;
+}
+
+.ss-editorial-meta {
+  position: absolute;
+  right: 2%;
+  bottom: 40px;
   z-index: 4;
-  display: inline-flex;
+  display: flex;
   flex-direction: column;
+  align-items: flex-end;
   gap: 2px;
-  padding: 9px 14px;
-  border-radius: 8px;
-  background: var(--surface);
-  border: 2px solid var(--ink);
-  box-shadow: 3px 3px 0 var(--ink);
-}
-
-html[data-theme="dark"] .ss-role-plate {
-  border-color: var(--hero-accent);
-  box-shadow: 3px 3px 0 #050A12;
-}
-
-.ss-role-plate strong {
-  font-size: 14px;
-  line-height: 1.2;
-  color: var(--hero-accent);
-}
-
-.ss-role-plate span {
-  font: 11px/1.3 var(--mono);
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid var(--border);
+  font: 11px/1.35 var(--mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   color: var(--muted);
+}
+
+.ss-editorial-meta strong {
+  color: var(--hero-accent);
+  font-size: 13px;
+  letter-spacing: 0.04em;
 }
 
 .ss-character-figure {
@@ -404,17 +410,22 @@ html[data-theme="dark"] .ss-role-plate {
   object-fit: contain;
   object-position: bottom center;
   display: block;
-  filter: drop-shadow(0 12px 22px rgb(16 43 65 / 0.14));
-  animation: ss-char-in 0.26s ease both;
+  filter: drop-shadow(0 18px 28px rgb(16 43 65 / 0.14));
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 92%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 92%, transparent 100%);
+  animation: ss-char-in 0.28s ease both;
 }
 
 @keyframes ss-char-in {
-  from { opacity: 0.25; transform: translateY(8px); }
+  from { opacity: 0.2; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
 }
 
-/* Deltarune RPG dialogue box anchored at the bottom of the Hero. */
+/* Deltarune RPG dialogue box anchored flush across the bottom of the character stage. */
 .ss-deltarune-dock {
+  position: relative;
+  z-index: 5;
+  margin-top: -18px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -422,12 +433,12 @@ html[data-theme="dark"] .ss-role-plate {
 }
 
 .ss-deltarune-box {
-  width: min(860px, 100%);
+  width: min(920px, 100%);
   display: grid;
-  grid-template-columns: 78px minmax(0, 1fr);
+  grid-template-columns: 78px minmax(0, 1fr) auto;
   gap: 18px;
   align-items: center;
-  padding: 16px 22px;
+  padding: 15px 20px;
   background: var(--deltarune-bg);
   color: var(--deltarune-ink);
   border: 3px solid var(--deltarune-ink);
@@ -484,6 +495,44 @@ html[data-theme="dark"] .ss-role-plate {
   font-size: 16px;
   line-height: 1.55;
   color: #FFFFFF;
+  min-height: 1.55em;
+}
+
+.ss-voice-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 58px;
+  min-height: 58px;
+  padding: 8px 10px;
+  background: #131B26;
+  color: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  border-radius: 6px;
+  font: 10px/1 var(--mono);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ss-voice-btn:hover {
+  background: #1E2C3E;
+  border-color: var(--hero-hair);
+  color: var(--hero-hair);
+}
+
+.ss-voice-btn.is-speaking {
+  background: var(--hero-hair);
+  border-color: var(--hero-hair);
+  color: #080B10;
+}
+
+.ss-voice-btn svg {
+  width: 20px;
+  height: 20px;
 }
 
 .ss-scene-pills {
@@ -579,43 +628,35 @@ html[data-theme="dark"] .ss-role-plate {
 
 @media (max-width: 960px) {
   :root #app .ss-hero.anime-hero {
-    padding: 40px 0 56px;
+    padding: 40px 0 48px;
     min-height: auto;
     margin-top: 0;
   }
 
   .ss-hero-grid {
     grid-template-columns: 1fr;
-    gap: 28px;
+    gap: 12px;
   }
 
   .ss-hero-copy {
     max-width: 100%;
+    padding: 12px 0 12px;
   }
 
   .ss-stage {
-    min-height: 380px;
+    height: 460px;
   }
 
-  .ss-stage-frame {
-    height: 360px;
-  }
-
-  .ss-role-plate {
-    left: 6px;
-    bottom: 14px;
+  .ss-deltarune-dock {
+    margin-top: -12px;
   }
 }
 
 @media (max-width: 600px) {
   :root #app .ss-hero.anime-hero {
-    padding: 72px 0 44px;
+    padding: 68px 0 40px;
     min-height: auto;
     margin-top: 0;
-  }
-
-  :root #app .ss-hero.anime-hero .ss-stage {
-    padding-top: 0;
   }
 
   .ss-hero-copy h1,
@@ -630,19 +671,11 @@ html[data-theme="dark"] .ss-role-plate {
 
   .ss-hero-actions {
     width: 100%;
-    margin-top: 20px;
+    margin-top: 18px;
   }
 
   .ss-hero-actions .button {
-    flex: 1 1 160px;
-  }
-
-  .ss-stage {
-    min-height: 330px;
-  }
-
-  .ss-stage-frame {
-    height: 310px;
+    flex: 1 1 150px;
   }
 
   .ss-char-switcher {
@@ -656,24 +689,48 @@ html[data-theme="dark"] .ss-role-plate {
     padding: 6px 8px;
   }
 
+  .ss-stage {
+    height: 400px;
+  }
+
+  .ss-editorial-kanji {
+    font-size: 62px;
+    top: 12px;
+    right: 0;
+  }
+
+  .ss-editorial-meta {
+    display: none;
+  }
+
   .ss-deltarune-box {
-    grid-template-columns: 60px minmax(0, 1fr);
-    gap: 12px;
-    padding: 12px 14px;
+    grid-template-columns: 56px minmax(0, 1fr) 48px;
+    gap: 10px;
+    padding: 11px 12px;
   }
 
   .ss-deltarune-avatar {
-    width: 60px;
-    height: 60px;
+    width: 56px;
+    height: 56px;
   }
 
   .ss-deltarune-avatar img {
-    width: 54px;
-    height: 54px;
+    width: 50px;
+    height: 50px;
   }
 
   .ss-deltarune-line {
-    font-size: 14px;
+    font-size: 13.5px;
+  }
+
+  .ss-voice-btn {
+    min-width: 48px;
+    min-height: 48px;
+    padding: 6px;
+  }
+
+  .ss-voice-btn span {
+    display: none;
   }
 
   .ss-scene-pills {
@@ -693,9 +750,11 @@ html[data-theme="dark"] .ss-role-plate {
   }
 
   .ss-hero-copy h1 em,
-  .ss-halftone-plate,
+  .ss-editorial-slash,
+  .ss-editorial-kanji,
   .ss-char-btn,
-  .ss-scene-pill {
+  .ss-scene-pill,
+  .ss-voice-btn {
     transition: none;
   }
 }
