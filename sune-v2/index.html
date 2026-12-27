@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#FAF8F5">
+  <meta name="description" content="Sune provides scoped MCP servers for Minecraft hosts. Connect your server via Discord OAuth and outbound RCON, authorize AI tools, and approve actions from one command deck.">
+  <title>Sune · Your world. Your rules.</title>
+  <script>
+    // Preload hero character artwork before route scripts finish downloading on landing.
+    if (!location.hash.startsWith('#/') || location.hash.split('?')[0] === '#/') {
+      const heroPreload = document.createElement('link');
+      heroPreload.rel = 'preload'; heroPreload.as = 'image';
+      heroPreload.type = 'image/webp'; heroPreload.fetchPriority = 'high';
+      heroPreload.href = 'assets/characters/sora-hero.webp';
+      document.head.appendChild(heroPreload);
+    }
+  </script>
+  <link rel="preload" href="assets/fonts/mplusrounded1c-400-latin-vietnamese.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/mplusrounded1c-700-latin-vietnamese.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" type="image/png" href="assets/brand/logo01-icon.png">
+  <link rel="stylesheet" href="assets/fonts/fonts.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="anime.css">
+  <link rel="stylesheet" href="hero.css">
+  <link rel="stylesheet" href="living-motion.css">
+  <link rel="stylesheet" href="living-workflow.css">
+  <link rel="stylesheet" href="status-trend.css">
+  <link rel="stylesheet" href="public-shell.css">
+  <link rel="stylesheet" href="music-player.css">
+  <link rel="stylesheet" href="frontend-polish.css">
+  <link rel="stylesheet" href="scrollbar.css">
+  <link rel="stylesheet" href="cursor.css">
+  <link rel="stylesheet" href="scroll-motion.css">
+  <link rel="stylesheet" href="flat-ui.css">
+  <link rel="stylesheet" href="end-portal.css">
+  <link rel="stylesheet" href="typography.css">
+  <link rel="stylesheet" href="chronicle.css">
+  <link rel="stylesheet" href="sora-shiro.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <div id="app"></div>
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+  <dialog id="confirmation" class="confirmation"></dialog>
+  <script defer src="assets/vendor/gsap/gsap.min.js"></script>
+  <script defer src="assets/vendor/gsap/ScrollTrigger.min.js"></script>
+  <script defer src="scroll-motion.js"></script>
+  <script defer src="icons.js"></script>
+  <script defer src="flat-motion.js"></script>
+  <script defer src="end-portal.js"></script>
+  <script defer src="scroll-console.js"></script>
+  <script defer src="living-motion.js"></script>
+  <script defer src="living-workflow.js"></script>
+  <script defer src="status-trend.js"></script>
+  <script defer src="public-shell.js"></script>
+  <script defer src="try-live.js"></script>
+  <script defer src="marketing.js"></script>
+  <script defer src="session.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="assets/music/playlist.js"></script>
+  <script defer src="music-player.js"></script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+/* End Portal Ignition x Voxel Aperture Warp: Obsidian hero -> 12 Eyes of Ender ignition -> End Void -> Washi Command Deck. */
+:root #app .anime-hero::before{content:'';position:absolute;inset:auto 0 0;height:clamp(140px,20svh,210px);z-index:2;background:linear-gradient(to bottom,#0A131F00 0%,#0A131F40 30%,#0A131Fa6 62%,#0A131F 100%);pointer-events:none}
+.end-divider{height:160px;position:relative;overflow:clip;background:linear-gradient(#0A131F,#08111B 45%,#050B11 100%);isolation:isolate}
+.end-data-grid{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#7AE7FF;stroke-width:.6;opacity:.2;mask-image:radial-gradient(ellipse,black,transparent 78%)}
+.end-divider-origin{position:absolute;width:8px;height:8px;background:#4ADE80;left:calc(50% - 4px);top:62%;box-shadow:-110px -28px #4A8C7A,130px -44px #528C9E,-220px -75px #2D5A6E,240px -95px #4A8C7A}
+.end-journey{position:relative;background:var(--bg);--end-stone:#CBD8B8;--end-rim:#3A6B5E;--end-eye-off:#1B3630;--end-eye-on:#4ADE80}
+.end-stage{position:relative;min-height:100svh;background:var(--bg);isolation:isolate}
+.end-scene{position:relative;height:540px;min-height:440px;overflow:clip;background:#050B11;color:#F0F6FC;isolation:isolate;display:grid;place-items:center}
+.end-stage-grid{position:absolute;inset:0;z-index:0;pointer-events:none;transform-origin:center}
+.end-stage-grid .end-data-grid{opacity:.14}
+
+/* Minecraft F3 coordinate telemetry HUD bar inside End Portal chamber. */
+.end-f3-hud{position:absolute;top:86px;left:max(24px,calc((100% - 1248px)/2));right:max(24px,calc((100% - 1248px)/2));z-index:8;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;pointer-events:none}
+.end-f3-coords,.end-f3-eyes{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid rgba(122,231,255,.22);border-radius:6px;background:rgba(10,19,31,.76);color:#A4BACB;font:600 11px/1.4 var(--numbers);letter-spacing:.08em}
+.end-f3-eyes{color:#4ADE80;border-color:rgba(74,222,128,.34)}
+.end-f3-dot{width:7px;height:7px;border-radius:2px;background:#4ADE80;display:inline-block}
+
+:root #app #end-title{position:relative;z-index:3;display:flex;font:800 clamp(92px,22vw,340px)/1 var(--sans);letter-spacing:-.04em;margin:0;text-wrap:nowrap;transform-origin:center;color:#F0F6FC}
+.end-letter{display:block;position:relative;transform-origin:center;letter-spacing:inherit}
+.end-gate-position{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;perspective:1200px;z-index:1}
+.end-gate{position:relative;width:clamp(260px,30vw,420px);aspect-ratio:1;transform-origin:center;opacity:0;transform-style:preserve-3d}
+.end-portal-art{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;z-index:2}
+.end-has-artwork .end-portal-art{display:block}
+.end-has-artwork .end-frame-block{background:none;outline:0;z-index:3}
+.end-has-artwork .end-frame-block::before,.end-has-artwork .end-frame-block i{display:none}
+.end-has-artwork .end-frame-block::after{content:'';width:26%;height:26%;border-radius:2px;background:#4ADE80;opacity:0;transform:scale(.6);transition:opacity .22s ease,transform .22s ease}
+.end-has-artwork .end-frame-block.is-lit::after{opacity:.75;transform:scale(1)}
+.end-portal-core{position:absolute;inset:20%;background:#03080C;overflow:hidden;z-index:1}
+.end-core-stars{width:100%;height:100%;image-rendering:pixelated;display:block}
+.end-surface-texture{position:absolute;inset:0;background-size:cover;background-position:center}
+
+/* Procedural fallback frame blocks (used only if End_Portal_29.webp fails to load). */
+.end-frame-block{position:absolute;width:20%;height:20%;background:linear-gradient(180deg,var(--end-stone) 0%,var(--end-stone) 78%,#789683 78%,#789683 100%);outline:2px solid var(--end-rim);outline-offset:-2px;display:grid;place-items:center}
+.end-frame-block::before{content:'';position:absolute;inset:4px;border:1.5px solid #8AA88B;clip-path:polygon(0 0,60% 0,60% 40%,100% 40%,100% 100%,40% 100%,40% 70%,0 70%)}
+.end-frame-block i{position:relative;width:58%;height:58%;background:var(--end-eye-off);border:2px solid #4A7D68;border-radius:3px;transition:background-color .2s ease,border-color .2s ease,transform .2s ease}
+.end-frame-block i::after{content:'';position:absolute;width:28%;height:60%;background:#0B1E1B;top:20%;left:36%;transition:background-color .2s ease}
+.end-frame-block.is-lit i{background:#1F7A4D;border-color:var(--end-eye-on);transform:scale(1.06)}
+.end-frame-block.is-lit i::after{background:#D9FCE5}
+.end-frame-block.end-has-texture::before,.end-frame-block.end-has-texture i{display:none}
+.end-block-0{left:20%;top:0}.end-block-1{left:40%;top:0}.end-block-2{left:60%;top:0}
+.end-block-3{right:0;top:20%}.end-block-4{right:0;top:40%}.end-block-5{right:0;top:60%}
+.end-block-6{left:60%;bottom:0}.end-block-7{left:40%;bottom:0}.end-block-8{left:20%;bottom:0}
+.end-block-9{left:0;top:60%}.end-block-10{left:0;top:40%}.end-block-11{left:0;top:20%}
+
+.end-fragments{position:absolute;inset:0;pointer-events:none;z-index:2}
+.end-fragment{position:absolute;width:6px;height:6px;background:#7AE7FF;opacity:.4}
+.end-fragment:nth-child(3n){width:9px;height:9px;background:#4ADE80}
+.end-fragment:nth-child(4n){width:4px;height:4px;background:#F0F6FC}
+.end-tunnel{position:absolute;inset:0;width:100%;height:100%;z-index:5;opacity:0;visibility:hidden;pointer-events:none}
+.end-noise{position:absolute;inset:0;z-index:6;background-size:256px;opacity:.03;pointer-events:none}
+.end-journey-footer{position:absolute;left:max(24px,calc((100% - 1248px)/2));right:max(24px,calc((100% - 1248px)/2));bottom:44px;display:flex;align-items:center;justify-content:space-between;gap:20px;z-index:8;font:600 13px var(--sans)}
+.end-scroll-cue,.end-skip{display:flex;align-items:center;gap:10px}
+.end-scroll-cue{color:#B8CDD9}
+.end-skip{background:#122538;color:#F0F6FC;border:1px solid #355670;border-radius:8px;padding:10px 18px;min-height:44px;white-space:nowrap;font-weight:700}
+.end-skip:hover{background:#19344D;border-color:#7AE7FF;color:#7AE7FF}
+.end-skip:focus-visible{outline:2px solid #7AE7FF;outline-offset:4px}
+.end-destination{position:relative;background:var(--bg);color:var(--ink);display:flow-root;padding-top:0}
+.end-motion-ready .end-scene{position:absolute;inset:0 0 auto;height:100svh;min-height:0;z-index:2}
+.end-is-near .end-gate,.end-is-near .end-letter,.end-is-near .end-destination{will-change:transform,opacity}
+html:has(.end-motion-ready.end-is-near){scroll-behavior:auto}
+#sune-after-portal{scroll-margin-top:84px;outline:none}
+
+/* Compact static 12-eye End Portal when motion is paused, reduced, or on mobile fallback. */
+.end-journey:not(.end-motion-ready) .end-stage{min-height:0}
+.end-journey:not(.end-motion-ready) .end-scene{height:auto;min-height:420px;padding:86px 24px 96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px}
+.end-journey:not(.end-motion-ready) .end-gate-position{position:relative;inset:auto}
+.end-journey:not(.end-motion-ready) .end-gate{opacity:1;width:190px;transform:rotateX(16deg)}
+.end-journey:not(.end-motion-ready) #end-title{font-size:clamp(42px,8vw,64px);margin:0}
+.end-journey:not(.end-motion-ready) .end-scroll-cue{display:none}
+.end-journey:not(.end-motion-ready) .end-journey-footer{position:relative;left:auto;right:auto;bottom:auto;justify-content:center;margin-top:8px}
+.end-journey:not(.end-motion-ready) .end-fragments{display:none}
+
+@media(max-width:1024px){.end-fragment:nth-child(n+13){display:none}}
+@media(max-width:600px){
+  .end-divider{height:90px}.end-data-grid{stroke-width:1}
+  .end-scene{height:auto;min-height:380px}
+  .end-f3-hud{top:14px;left:16px;right:16px;gap:8px}
+  .end-f3-coords,.end-f3-eyes{font-size:10px;padding:5px 8px}
+  .end-gate{width:210px}
+  .end-fragment:nth-child(n+9){display:none}
+  .end-journey-footer{left:16px;right:16px;bottom:28px;font-size:12px;gap:12px}
+  .end-skip{padding:10px 14px}.end-scroll-cue{max-width:150px;line-height:1.45}
+}
+@media(prefers-reduced-motion:reduce){.end-stage-grid{opacity:.5}}

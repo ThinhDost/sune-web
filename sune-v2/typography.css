@@ -1,0 +1,31 @@
+/* Kitsune Sanctuary typography: M PLUS Rounded 1c for UI/display, Chakra Petch for HUD telemetry, Sune Mono for commands. */
+:root{
+  --sans:'M PLUS Rounded 1c','Segoe UI',system-ui,sans-serif;
+  --heading:var(--sans);
+  --numbers:'Chakra Petch',var(--sans);
+  --mono:'Sune Mono',ui-monospace,'Cascadia Mono',Consolas,monospace;
+  --small-copy:var(--sans);
+}
+:root #app .eyebrow,:root #app .section-label,:root #app .lang-control{font-family:var(--numbers);letter-spacing:.08em}
+:root #app .metric-number,:root #app .preview-metrics strong,
+:root #app .dash-metric>strong:not(:has(.dash-online-word)),
+:root #app .dash-player-session,:root #app .dash-player-ping,
+:root #app .player-line:not(.table-head) .session-column,:root #app .player-line:not(.table-head)>span:nth-child(4),
+:root #app .dash-server-count,:root #app .dash-chart-labels,:root #app .dash-chart-times,
+:root #app .inline-number,:root #app .living-workflow-evidence dd,:root #app .living-workflow-step-number,
+:root #app .anime-scene-index,:root #app .step-no,:root #app .step-circle,:root #app .section-index,
+:root #app .end-f3-coords,:root #app .deck-kpi-value,
+.music-track-count,.music-times,.music-volume output,.music-track-number,.console-scroll-progress{
+  font-family:var(--numbers);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:0
+}
+/* Give Vietnamese diacritics comfortable tracking and line height. */
+:root #app h1,:root #app h2,:root #app h3{letter-spacing:-.02em}
+:root #app .anime-scene-copy h1{letter-spacing:-.025em;font-weight:700}
+html[lang=vi] #app .anime-scene-copy h1{letter-spacing:-.015em;line-height:1.12}
+:root #app .footer-column,:root #app .footer-brand p,:root #app .footer-bottom,
+:root #app .public-nav-links,:root #app .product-nav-links,:root #app .lang-control,
+:root #app .anime-scene-status,:root #app .living-motion-control{
+  font-family:var(--sans);letter-spacing:normal
+}
+:root #app .footer-column a{font-size:15px;line-height:1.65;font-weight:400}
+:root #app .footer-column h4{font-weight:700;letter-spacing:normal}

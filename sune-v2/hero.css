@@ -1,0 +1,146 @@
+/* Kitsune Obsidian hero: artwork framed cleanly behind readable interactive copy on desktop and mobile. */
+.anime-hero {
+  padding: 132px 0 184px;
+}
+.anime-ambient {
+  background: linear-gradient(122deg, #060F1A 16%, #0D2237 64%, #0A131F 100%);
+}
+.anime-hero::after {
+  z-index: 2;
+  background:
+    linear-gradient(90deg, #0A131Fe8 0, #0A131Fd4 30%, #0A131F78 46%, transparent 66%),
+    linear-gradient(0deg, #0A131F 0, #0A131Fa8 12%, transparent 30%);
+}
+.anime-hero-main {
+  min-height: calc(100svh - 320px);
+}
+.anime-scene-copy {
+  width: 58%;
+  max-width: 680px;
+}
+.anime-scene-copy h1 {
+  font-size: clamp(54px, 6.2vw, 84px);
+  line-height: 1.06;
+  text-shadow: none;
+}
+html[lang=vi] .anime-scene-copy h1 {
+  font-size: clamp(48px, 5.5vw, 74px);
+  line-height: 1.12;
+}
+.anime-hero-description {
+  max-width: 495px;
+  font-size: 18px;
+  color: #C2D6E6;
+}
+.anime-mascot-stage {
+  z-index: 1;
+}
+.anime-mascot {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, #000000b3 74%, transparent 97%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 58%, #000000b3 74%, transparent 97%);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+.anime-mascot-health {
+  top: 44px;
+  right: -60px;
+  bottom: auto;
+  width: clamp(760px, 66vw, 1040px);
+  height: auto;
+  aspect-ratio: 1;
+  align-items: flex-start;
+}
+.anime-mascot-health .anime-mascot {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 48%, #00000073 68%, transparent 84%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 48%, #00000073 68%, transparent 84%);
+}
+.anime-mascot-health .anime-handnote {
+  top: 12%;
+  right: 9%;
+}
+.anime-mascot-modcare,
+.anime-mascot-nightwatch {
+  right: 2%;
+  bottom: 72px;
+  width: 48%;
+  height: min(76svh, 690px);
+}
+.anime-mascot-modcare .anime-handnote,
+.anime-mascot-nightwatch .anime-handnote {
+  top: 4%;
+  right: 4%;
+}
+.anime-scene-navigation {
+  bottom: 62px;
+}
+.anime-scene-tab[data-anime-slide="0"] img {
+  width: 100%;
+  height: 100%;
+  right: 0;
+  bottom: 0;
+  object-fit: cover;
+  object-position: 42% 18%;
+}
+@media (min-width: 1600px) {
+  .anime-mascot-health { right: calc((100vw - 1600px) / 2 - 90px); }
+}
+@media (max-height: 780px) and (min-width: 901px) {
+  .anime-hero { padding-top: 104px; padding-bottom: 164px; }
+  .anime-hero-main { min-height: calc(100svh - 270px); }
+  .anime-scene-copy h1 { font-size: clamp(50px, 5.6vw, 72px); margin-bottom: 18px; }
+  html[lang=vi] .anime-scene-copy h1 { font-size: clamp(46px, 5.1vw, 66px); }
+  .anime-hero-description { font-size: 16px; line-height: 1.55; margin-bottom: 22px; }
+  .anime-mascot-health { top: 24px; right: -80px; width: 66vw; }
+  .anime-mascot-health .anime-handnote { top: 10%; }
+  .anime-mascot-modcare, .anime-mascot-nightwatch { height: 76svh; bottom: 58px; }
+  .anime-scene-navigation { bottom: 54px; }
+}
+@media (min-width: 601px) and (max-width: 900px) {
+  .anime-hero { padding-top: 136px; padding-bottom: 192px; min-height: 820px; }
+  .anime-hero-main { min-height: 480px; align-items: center; }
+  .anime-scene-copy { width: 62%; max-width: 480px; }
+  .anime-scene-copy h1 { font-size: clamp(44px, 7.2vw, 62px); }
+  html[lang=vi] .anime-scene-copy h1 { font-size: clamp(40px, 6.4vw, 54px); }
+  .anime-hero-description { font-size: 16px; line-height: 1.6; max-width: 360px; }
+  .anime-mascot-health { width: 700px; top: 84px; right: -210px; }
+  .anime-mascot-health .anime-handnote { display: none; }
+  .anime-mascot-modcare, .anime-mascot-nightwatch { width: 48%; height: 500px; bottom: 170px; right: -2%; }
+  .anime-hero::after {
+    background: linear-gradient(90deg, #0A131Fe8 0, #0A131Fba 40%, transparent 78%),
+      linear-gradient(0deg, #0A131F 0, #0A131F90 16%, transparent 36%);
+  }
+  .anime-scene-navigation { bottom: 70px; }
+}
+@media (max-width: 600px) {
+  /* Frame Fubuki cleanly in the upper portrait window above a solidifying obsidian scrim so H1, motion button, and tabs never collide. */
+  .anime-hero { padding: 240px 0 164px; min-height: calc(100svh - 64px); }
+  .anime-hero-main { min-height: auto; align-items: flex-start; }
+  .anime-scene-copy { width: 100%; max-width: 100%; }
+  .anime-kicker { margin-bottom: 10px; }
+  .anime-scene-copy h1 { font-size: clamp(36px, 10.5vw, 46px); line-height: 1.08; margin-bottom: 14px; }
+  html[lang=vi] .anime-scene-copy h1 { font-size: clamp(32px, 9.2vw, 42px); line-height: 1.12; }
+  .anime-hero-description { font-size: 14px; line-height: 1.6; max-width: 100%; margin-bottom: 18px; }
+  .anime-scene-status { max-width: 100%; margin-top: 14px; font-size: 12px; }
+  .anime-mascot-health { width: 420px; top: 8px; left: 50%; right: auto; transform: translateX(-44%); }
+  .anime-mascot-health .anime-mascot {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 44%, #00000073 62%, transparent 86%);
+    mask-image: linear-gradient(to bottom, #000 0, #000 44%, #00000073 62%, transparent 86%);
+  }
+  .anime-mascot-modcare, .anime-mascot-nightwatch {
+    top: 12px; bottom: auto; left: 50%; right: auto; transform: translateX(-50%);
+    width: 280px; height: 260px;
+  }
+  .anime-handnote { display: none; }
+  .anime-hero::after {
+    background: linear-gradient(180deg, rgba(10, 19, 31, .05) 0%, rgba(10, 19, 31, .45) 26%, rgba(10, 19, 31, .94) 44%, #0A131F 68%);
+  }
+  .anime-scene-navigation { bottom: 68px; }
+  .anime-hero-foot { bottom: 14px; padding-right: 52px; }
+  .anime-scene-tab[data-anime-slide="0"] img {
+    width: 180%; max-width: none; height: 200%; top: 0; right: -60%; bottom: auto; object-position: 42% 0;
+  }
+}

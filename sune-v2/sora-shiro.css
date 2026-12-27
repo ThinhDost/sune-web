@@ -1,0 +1,701 @@
+:root {
+  --bg: #FAF8F5;
+  --surface: #FFFFFF;
+  --ink: #102B41;
+  --muted: #44596D;
+  --border: #D4D9DF;
+  --ice: #F3EEF5;
+  --sora: #B83254;
+  --sora-soft: #FFE8EE;
+  --sora-hair: #FDA4AF;
+  --shiro: #374EC2;
+  --shiro-soft: #E8EEFF;
+  --shiro-hair: #93A8FF;
+  --hanko: #B83623;
+  --action: #B83254;
+  --on-action: #FFFFFF;
+  --console: #0D1B2A;
+  --console-surface: #132438;
+  --console-text: #F4F7FB;
+  --console-muted: #A6BCD0;
+  --deltarune-bg: #080B10;
+  --deltarune-ink: #FFFFFF;
+}
+
+html[data-theme="dark"] {
+  --bg: #0D1B2A;
+  --surface: #132438;
+  --ink: #F4F7FB;
+  --muted: #A6BCD0;
+  --border: #263E57;
+  --ice: #1A2F46;
+  --sora: #FDA4AF;
+  --sora-soft: #2E1F2D;
+  --shiro: #93A8FF;
+  --shiro-soft: #1B2746;
+  --hanko: #F27B68;
+  --action: #FDA4AF;
+  --on-action: #102B41;
+}
+
+/* Header adapts cleanly to both Light Washi and Dark Navy heroes. */
+:root #app .anime-marketing {
+  --ss-accent: var(--sora);
+  --ss-accent-soft: var(--sora-soft);
+  --ss-accent-hair: var(--sora-hair);
+}
+
+:root #app .anime-marketing[data-active-character="shiro"] {
+  --ss-accent: var(--shiro);
+  --ss-accent-soft: var(--shiro-soft);
+  --ss-accent-hair: var(--shiro-hair);
+}
+
+:root #app .anime-marketing .public-header,
+:root #app .anime-marketing .public-header:not(.anime-header-away) {
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  color: var(--ink);
+  backdrop-filter: blur(8px);
+}
+
+:root #app .anime-marketing .public-header:not(.anime-header-away) .brand,
+:root #app .anime-marketing .public-header:not(.anime-header-away) .lang-control button[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+:root #app .anime-marketing .public-header:not(.anime-header-away) .public-nav-links > a,
+:root #app .anime-marketing .public-header:not(.anime-header-away) .lang-control button,
+:root #app .anime-marketing .public-header:not(.anime-header-away) .theme-control,
+:root #app .anime-marketing .public-header:not(.anime-header-away) .button.ghost {
+  color: var(--muted);
+}
+
+:root #app .anime-marketing .public-header:not(.anime-header-away) .public-nav-links > a:hover,
+:root #app .anime-marketing .public-header:not(.anime-header-away) .lang-control button:hover,
+:root #app .anime-marketing .public-header:not(.anime-header-away) .theme-control:hover,
+:root #app .anime-marketing .public-header:not(.anime-header-away) .button.ghost:hover {
+  color: var(--ink);
+  background: var(--ss-accent-soft);
+}
+
+:root #app .anime-marketing .public-header:not(.anime-header-away) .button.secondary,
+:root #app .anime-marketing .public-header:not(.anime-header-away) .icon-button {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--ink);
+}
+
+:root #app .anime-marketing .public-header:not(.anime-header-away) .button.secondary:hover,
+:root #app .anime-marketing .public-header:not(.anime-header-away) .icon-button:hover {
+  border-color: var(--ss-accent);
+  background: var(--ss-accent-soft);
+  color: var(--ink);
+}
+
+:root #app .anime-marketing .public-nav .button.primary {
+  background: var(--sora);
+  color: var(--on-action);
+  border-color: transparent;
+}
+
+:root #app .anime-marketing .mobile-nav-panel {
+  background: var(--surface);
+  color: var(--ink);
+  border-top: 1px solid var(--border);
+}
+
+/* Single-character Sora x Shiro Dual-Layer Hero stage. */
+:root #app .ss-hero.anime-hero {
+  position: relative;
+  isolation: isolate;
+  margin-top: 0;
+  padding: 56px 0 68px;
+  min-height: calc(100svh - 86px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--bg);
+  color: var(--ink);
+  overflow: hidden;
+  --hero-accent: var(--sora);
+  --hero-soft: var(--sora-soft);
+  --hero-hair: var(--sora-hair);
+}
+
+:root #app .ss-hero.anime-hero::before,
+:root #app .ss-hero.anime-hero::after {
+  content: none;
+  display: none;
+}
+
+:root #app .ss-hero.anime-hero[data-character="shiro"] {
+  --hero-accent: var(--shiro);
+  --hero-soft: var(--shiro-soft);
+  --hero-hair: var(--shiro-hair);
+}
+
+/* Keep the F3 waypoint rail and motion toggle legible and clear of hero controls. */
+html[data-theme="light"] #app .anime-marketing .f3-waypoint-rail,
+html[data-theme="light"] #app .anime-hero .living-motion-control {
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  color: var(--ink);
+  border-color: var(--border);
+}
+
+:root #app .anime-hero .living-motion-control {
+  top: 14px;
+  right: max(24px, calc((100% - 1248px) / 2));
+}
+
+:root #app .ss-hero.anime-hero .ss-stage {
+  padding-top: 34px;
+}
+
+.ss-hero-wrap {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.ss-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: 44px;
+  align-items: center;
+}
+
+.ss-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 600px;
+}
+
+.ss-hero-copy h1 {
+  font-family: var(--heading);
+  font-size: clamp(42px, 4.9vw, 68px);
+  font-weight: 700;
+  line-height: 1.07;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+html[lang="vi"] .ss-hero-copy h1 {
+  font-size: clamp(38px, 4.4vw, 60px);
+  line-height: 1.12;
+}
+
+.ss-hero-copy h1 em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--hero-accent);
+  transition: color 0.18s ease;
+}
+
+.ss-hero-desc {
+  margin-top: 20px;
+  max-width: 490px;
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+.ss-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.ss-btn-primary {
+  min-height: 50px;
+  padding: 12px 22px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--bg);
+  border: 2px solid var(--ink);
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.ss-btn-primary:hover {
+  background: var(--hero-accent);
+  border-color: var(--hero-accent);
+  color: var(--on-action);
+}
+
+.ss-btn-secondary {
+  min-height: 50px;
+  padding: 12px 20px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1.5px solid var(--border);
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.ss-btn-secondary:hover {
+  border-color: var(--hero-accent);
+  background: var(--hero-soft);
+}
+
+.ss-hero-status {
+  margin-top: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 13px/1.5 var(--mono);
+  color: var(--muted);
+}
+
+.ss-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--online);
+  flex-shrink: 0;
+}
+
+/* Single-character editorial stage with halftone card and switcher. */
+.ss-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 470px;
+}
+
+.ss-char-switcher {
+  position: relative;
+  z-index: 4;
+  display: inline-flex;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  box-shadow: 0 6px 18px rgb(16 43 65 / 0.08);
+  margin-bottom: 14px;
+}
+
+.ss-char-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 6px 14px 6px 8px;
+  border: 1.5px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.ss-char-btn:hover {
+  color: var(--ink);
+  background: var(--bg);
+}
+
+.ss-char-btn.is-active[data-char-pick="sora"] {
+  background: var(--sora-soft);
+  border-color: var(--sora);
+  color: var(--ink);
+}
+
+.ss-char-btn.is-active[data-char-pick="shiro"] {
+  background: var(--shiro-soft);
+  border-color: var(--shiro);
+  color: var(--ink);
+}
+
+.ss-char-btn small {
+  font: 11px/1 var(--mono);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.ss-char-btn.is-active small {
+  color: var(--hero-accent);
+}
+
+.ss-char-px-thumb {
+  width: 30px;
+  height: 30px;
+  border-radius: 5px;
+  border: 1.5px solid #080B10;
+  background: #080B10;
+  image-rendering: pixelated;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.ss-stage-frame {
+  position: relative;
+  width: min(440px, 100%);
+  height: 420px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+/* Halftone paper panel anchors the hand-drawn character cutout in the OMORI visual motif. */
+.ss-halftone-plate {
+  position: absolute;
+  inset: 28px 18px 0 18px;
+  border-radius: 14px;
+  border: 2px solid var(--ink);
+  background-color: var(--hero-soft);
+  background-image: radial-gradient(color-mix(in srgb, var(--hero-accent) 26%, transparent) 1.35px, transparent 1.35px);
+  background-size: 10px 10px;
+  box-shadow: 6px 6px 0 color-mix(in srgb, var(--ink) 16%, transparent);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+html[data-theme="dark"] .ss-halftone-plate {
+  border-color: var(--hero-accent);
+  box-shadow: 6px 6px 0 rgb(0 0 0 / 0.45);
+}
+
+.ss-role-plate {
+  position: absolute;
+  left: -10px;
+  bottom: 24px;
+  z-index: 4;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 14px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+html[data-theme="dark"] .ss-role-plate {
+  border-color: var(--hero-accent);
+  box-shadow: 3px 3px 0 #050A12;
+}
+
+.ss-role-plate strong {
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--hero-accent);
+}
+
+.ss-role-plate span {
+  font: 11px/1.3 var(--mono);
+  color: var(--muted);
+}
+
+.ss-character-figure {
+  position: relative;
+  z-index: 3;
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+  display: block;
+  filter: drop-shadow(0 12px 22px rgb(16 43 65 / 0.14));
+  animation: ss-char-in 0.26s ease both;
+}
+
+@keyframes ss-char-in {
+  from { opacity: 0.25; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Deltarune RPG dialogue box anchored at the bottom of the Hero. */
+.ss-deltarune-dock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.ss-deltarune-box {
+  width: min(860px, 100%);
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+  padding: 16px 22px;
+  background: var(--deltarune-bg);
+  color: var(--deltarune-ink);
+  border: 3px solid var(--deltarune-ink);
+  outline: 2px solid var(--deltarune-bg);
+  box-shadow: 6px 6px 0 color-mix(in srgb, var(--ink) 28%, transparent);
+}
+
+.ss-deltarune-avatar {
+  width: 78px;
+  height: 78px;
+  border: 2px solid #FFFFFF;
+  background: #000000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.ss-deltarune-avatar img {
+  width: 72px;
+  height: 72px;
+  image-rendering: pixelated;
+  object-fit: contain;
+  display: block;
+}
+
+.ss-deltarune-text-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ss-deltarune-speaker {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 12px/1 var(--mono);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--hero-hair);
+}
+
+.ss-deltarune-speaker span {
+  color: #9FB3C8;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.ss-deltarune-line {
+  font-family: var(--mono);
+  font-size: 16px;
+  line-height: 1.55;
+  color: #FFFFFF;
+}
+
+.ss-scene-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.ss-scene-pill {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font: 13px/1.3 var(--mono);
+  font-weight: 600;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.ss-scene-pill:hover {
+  color: var(--ink);
+  border-color: var(--hero-accent);
+}
+
+.ss-scene-pill.is-active {
+  background: var(--hero-soft);
+  border-color: var(--hero-accent);
+  color: var(--ink);
+}
+
+/* Closing End Card echoing Trailer Act 5 ("Hey... want to play together?"). */
+.ss-closing-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.ss-omori-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  width: min(390px, 100%);
+}
+
+.ss-omori-card {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  background: #080B10;
+  border: 3px solid #FFFFFF;
+  box-shadow: 5px 5px 0 rgb(0 0 0 / 0.35);
+  overflow: hidden;
+}
+
+.ss-omori-card img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  display: block;
+}
+
+.ss-omori-card figcaption {
+  padding: 7px 10px;
+  font: 11px/1.2 var(--mono);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: center;
+  color: #FFFFFF;
+  background: #080B10;
+}
+
+.ss-omori-card.is-sora figcaption {
+  color: #FDA4AF;
+}
+
+.ss-omori-card.is-shiro figcaption {
+  color: #93A8FF;
+}
+
+.ss-closing-deltarune {
+  width: min(390px, 100%);
+  padding: 12px 16px;
+  background: #080B10;
+  border: 2px solid #FFFFFF;
+  color: #FFFFFF;
+  font: 14px/1.5 var(--mono);
+  text-align: center;
+}
+
+@media (max-width: 960px) {
+  :root #app .ss-hero.anime-hero {
+    padding: 40px 0 56px;
+    min-height: auto;
+    margin-top: 0;
+  }
+
+  .ss-hero-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .ss-hero-copy {
+    max-width: 100%;
+  }
+
+  .ss-stage {
+    min-height: 380px;
+  }
+
+  .ss-stage-frame {
+    height: 360px;
+  }
+
+  .ss-role-plate {
+    left: 6px;
+    bottom: 14px;
+  }
+}
+
+@media (max-width: 600px) {
+  :root #app .ss-hero.anime-hero {
+    padding: 72px 0 44px;
+    min-height: auto;
+    margin-top: 0;
+  }
+
+  :root #app .ss-hero.anime-hero .ss-stage {
+    padding-top: 0;
+  }
+
+  .ss-hero-copy h1,
+  html[lang="vi"] .ss-hero-copy h1 {
+    font-size: clamp(32px, 9vw, 42px);
+  }
+
+  .ss-hero-desc {
+    font-size: 15px;
+    margin-top: 14px;
+  }
+
+  .ss-hero-actions {
+    width: 100%;
+    margin-top: 20px;
+  }
+
+  .ss-hero-actions .button {
+    flex: 1 1 160px;
+  }
+
+  .ss-stage {
+    min-height: 330px;
+  }
+
+  .ss-stage-frame {
+    height: 310px;
+  }
+
+  .ss-char-switcher {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .ss-char-btn {
+    flex: 1;
+    justify-content: center;
+    padding: 6px 8px;
+  }
+
+  .ss-deltarune-box {
+    grid-template-columns: 60px minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px 14px;
+  }
+
+  .ss-deltarune-avatar {
+    width: 60px;
+    height: 60px;
+  }
+
+  .ss-deltarune-avatar img {
+    width: 54px;
+    height: 54px;
+  }
+
+  .ss-deltarune-line {
+    font-size: 14px;
+  }
+
+  .ss-scene-pills {
+    width: 100%;
+  }
+
+  .ss-scene-pill {
+    flex: 1 1 auto;
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ss-character-figure {
+    animation: none;
+  }
+
+  .ss-hero-copy h1 em,
+  .ss-halftone-plate,
+  .ss-char-btn,
+  .ss-scene-pill {
+    transition: none;
+  }
+}
