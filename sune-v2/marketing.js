@@ -2,10 +2,78 @@
   'use strict';
   let activeScene = 0;
   let activeCharacter = 'sora';
+  let activeArchiveChar = 'sora';
+  let activeArchivePose = 0;
+  let archiveSoraRevoked = false;
   let activeConnector = 'rcon';
   let activeDeckTab = 'console';
   let deckApproved = false;
   const logoMark = '<img class="brand-mark sune-logo" src="assets/brand/logo01-small.png" alt="" width="192" height="192" decoding="async" aria-hidden="true">';
+
+  function buildArchiveModel(t) {
+    return {
+      sora: {
+        id: 'sora',
+        index: '01',
+        name: 'Sora',
+        kanji: 'ソラ',
+        role: t('Builder AI', 'AI Xây dựng'),
+        grantTag: 'BUILDER GRANT',
+        tagline: t('World staging & opt-in building under a strict 4,096-block safety cap.', 'Dựng cảnh và xây dựng tự mở dưới giới hạn an toàn cứng 4.096 block.'),
+        pxThumb: 'assets/characters/pixel/sora/sora_px_happy.png',
+        voiceClip: 'assets/characters/voices/sora-online.mp3',
+        quoteActive: t('* Let’s light up Boreal Survival! Just stamp Hanko on my /time and /fill calls.', '* Lên đồ dựng cảnh Boreal Survival nào! Bạn cứ đóng dấu Hanko cho lệnh /time và /fill nhé.'),
+        quoteRevoked: t('* Hey! My token hit HTTP 401 right away… Shiro is still watching 19.9 TPS though.', '* Ủa! Token của mình ăn HTTP 401 ngay lập tức rồi… nhưng Shiro vẫn giữ 19.9 TPS ổn áp đó.'),
+        scopes: [
+          ['allow', 'World (T1)'],
+          ['allow', 'Operator <= 4,096 (T3)'],
+          ['deny', t('No Moderation', 'Cấm Kiểm duyệt')],
+          ['deny', t('Sealed blocked', 'Khóa lệnh phá')]
+        ],
+        stats: [
+          { label: 'AI EYES READ', value: '100%', pct: 100, tone: 'ok' },
+          { label: 'WORLD + /FILL CAP', value: '4,096 BLK', pct: 80, tone: 'accent' },
+          { label: 'MODERATION (T2)', value: 'LOCKED', pct: 0, tone: 'deny' },
+          { label: 'REVOKE ISOLATION', value: '401 < 10ms', pct: 100, tone: 'ok' }
+        ],
+        poses: [
+          { label: t('Wave', 'Chào'), img: 'assets/characters/sora-hero-wave.webp', w: 736, h: 1152, alt: t('Sora waving cheerfully in full-body anime art', 'Sora vẫy tay hào hứng toàn thân') },
+          { label: t('Ready', 'Sẵn sàng'), img: 'assets/characters/sora-hero.webp', w: 491, h: 1040, alt: t('Sora standing ready in full-body anime art', 'Sora đứng sẵn sàng toàn thân') },
+          { label: t('Alert', 'Cảnh báo'), img: 'assets/characters/sora-hero-panic.webp', w: 544, h: 1152, alt: t('Sora reacting with panic when blocked by the Hanko gate', 'Sora hốt hoảng khi bị cổng Hanko chặn') }
+        ]
+      },
+      shiro: {
+        id: 'shiro',
+        index: '02',
+        name: 'Shiro',
+        kanji: 'シロ',
+        role: t('Steward AI', 'AI Quản gia'),
+        grantTag: 'STEWARD GRANT',
+        tagline: t('Read-only TPS diagnostics, IP-scrubbed logs, and safe world saves that never drop.', 'Chẩn đoán TPS chỉ đọc, nhật ký ẩn IP và lưu thế giới an toàn không bao giờ gián đoạn.'),
+        pxThumb: 'assets/characters/pixel/shiro/shiro_px_smug.png',
+        voiceClip: 'assets/characters/voices/shiro-eyes.mp3',
+        quoteActive: t('* 19.9 TPS and clean logs. Even if Sora gets revoked to 401, my Steward token stays 200 OK.', '* 19.9 TPS và nhật ký sạch bóng. Dù Sora bị thu hồi 401, token Steward của mình vẫn 200 OK.'),
+        quoteRevoked: t('* Sora’s grant is quarantined at 401. My read-only AI Eyes stream is completely unaffected.', '* Quyền của Sora đã cách ly ở 401. Luồng AI Eyes chỉ đọc của mình hoàn toàn không bị ảnh hưởng.'),
+        scopes: [
+          ['allow', 'AI Eyes (Read)'],
+          ['allow', 'World saves (T1)'],
+          ['deny', t('No Operator /fill', 'Cấm Operator /fill')],
+          ['deny', t('Sealed blocked', 'Khóa lệnh phá')]
+        ],
+        stats: [
+          { label: 'AI EYES READ', value: '100%', pct: 100, tone: 'ok' },
+          { label: 'WORLD SAVES (T1)', value: 'HANKO', pct: 65, tone: 'accent' },
+          { label: 'OPERATOR /FILL', value: 'LOCKED', pct: 0, tone: 'deny' },
+          { label: 'UPTIME ON SORA 401', value: '200 OK', pct: 100, tone: 'ok' }
+        ],
+        poses: [
+          { label: t('Smug', 'Tự tin'), img: 'assets/characters/shiro-hero-smug.webp', w: 614, h: 1130, alt: t('Shiro smiling smugly in full-body anime art', 'Shiro mỉm cười tự tin toàn thân') },
+          { label: t('Calm', 'Điềm tĩnh'), img: 'assets/characters/shiro-hero.webp', w: 565, h: 1040, alt: t('Shiro standing calmly in full-body anime art', 'Shiro đứng điềm tĩnh toàn thân') },
+          { label: t('Steady', 'Vững vàng'), img: 'assets/characters/shiro-hero-steady.webp', w: 613, h: 1129, alt: t('Shiro standing steadily monitoring server health', 'Shiro đứng vững vàng theo dõi máy chủ') }
+        ]
+      }
+    };
+  }
 
   function buildHeroModel(t) {
     const characters = {
@@ -301,22 +369,22 @@
             </div>
             <div class="ss-omori-deck" aria-label="${t('Dual-AI reaction cards','Thẻ cảm xúc hai nhân vật AI')}">
               <figure class="ss-deck-portrait is-sora" data-omori-sora data-mood="${deckApproved ? 'happy' : 'ecstatic'}">
-                <img data-omori-sora-img src="${deckApproved ? 'assets/characters/sora/sora_happy.webp' : 'assets/characters/sora/sora_ecstatic.webp'}" alt="${t('Sora expression','Biểu cảm của Sora')}" width="320" height="320" loading="lazy" decoding="async">
+                <img data-omori-sora-img src="${deckApproved ? 'assets/characters/pixel/sora/sora_px_happy.png' : 'assets/characters/pixel/sora/sora_px_manic.png'}" alt="${t('Sora pixel avatar','Ảnh pixel của Sora')}" width="48" height="48" loading="lazy" decoding="async">
                 <figcaption class="ss-deck-portrait-info">
                   <span class="ss-deck-portrait-name">Sora <small>Builder</small></span>
                   <div class="ss-deck-portrait-meta">
                     <span class="ss-deck-portrait-state" data-omori-sora-state>${deckApproved ? '200 OK' : 'WAITING'}</span>
-                    <span class="ss-deck-portrait-mood" data-omori-sora-mood>${deckApproved ? 'HAPPY' : 'ECSTATIC'}</span>
+                    <span class="ss-deck-portrait-mood" data-omori-sora-mood>${deckApproved ? 'HAPPY' : 'READY'}</span>
                   </div>
                 </figcaption>
               </figure>
               <figure class="ss-deck-portrait is-shiro" data-omori-shiro data-mood="${deckApproved ? 'happy' : 'neutral'}">
-                <img data-omori-shiro-img src="${deckApproved ? 'assets/characters/shiro/shiro_happy.webp' : 'assets/characters/shiro/shiro_neutral.webp'}" alt="${t('Shiro expression','Biểu cảm của Shiro')}" width="320" height="320" loading="lazy" decoding="async">
+                <img data-omori-shiro-img src="${deckApproved ? 'assets/characters/pixel/shiro/shiro_px_happy.png' : 'assets/characters/pixel/shiro/shiro_px_neutral.png'}" alt="${t('Shiro pixel avatar','Ảnh pixel của Shiro')}" width="48" height="48" loading="lazy" decoding="async">
                 <figcaption class="ss-deck-portrait-info">
                   <span class="ss-deck-portrait-name">Shiro <small>Steward</small></span>
                   <div class="ss-deck-portrait-meta">
                     <span class="ss-deck-portrait-state" data-omori-shiro-state>200 OK</span>
-                    <span class="ss-deck-portrait-mood" data-omori-shiro-mood>${deckApproved ? 'HAPPY' : 'NEUTRAL'}</span>
+                    <span class="ss-deck-portrait-mood" data-omori-shiro-mood>${deckApproved ? 'ONLINE' : 'NEUTRAL'}</span>
                   </div>
                 </figcaption>
               </figure>
@@ -622,46 +690,72 @@
                   </article>`).join('')}
                 </div>
               </div>
-              <div class="ss-role-roster reveal" aria-label="${t('Multi-agent role isolation','Phân vai cách ly đa tác nhân AI')}">
-                <article class="ss-role-card is-sora">
-                  <div class="ss-role-avatar">
-                    <img src="assets/characters/sora/sora_ecstatic.webp" alt="${t('Sora Builder AI portrait','Chân dung Sora Builder AI')}" width="320" height="320" loading="lazy" decoding="async">
-                  </div>
-                  <div class="ss-role-body">
-                    <div class="ss-role-head">
-                      <h3>Sora</h3>
-                      <span class="ss-role-tag">BUILDER GRANT</span>
+              ${(() => {
+                const archiveMap = buildArchiveModel(t);
+                const op = archiveMap[activeArchiveChar] || archiveMap.sora;
+                const isRevokedView = op.id === 'sora' && archiveSoraRevoked;
+                const poseIdx = isRevokedView ? 2 : (activeArchivePose % op.poses.length);
+                const pose = op.poses[poseIdx] || op.poses[0];
+                return `<div class="ss-archive reveal" data-archive data-character="${op.id}" data-revoked="${isRevokedView}" aria-label="${t('AI Operator Archive','Hồ sơ nhân vật AI')}">
+                  <div class="ss-archive-bar">
+                    <div class="ss-archive-tabs" role="group" aria-label="${t('Select AI operator profile','Chọn hồ sơ nhân vật AI')}">
+                      ${['sora','shiro'].map(cid => {
+                        const item = archiveMap[cid];
+                        const on = cid === op.id;
+                        return `<button type="button" class="ss-archive-tab${on ? ' is-active' : ''}" data-archive-char="${cid}" aria-pressed="${on}">
+                          <img src="${item.pxThumb}" alt="" width="48" height="48" aria-hidden="true">
+                          <span><strong>${item.index} ${item.name}</strong><small>${item.role}</small></span>
+                        </button>`;
+                      }).join('')}
                     </div>
-                    <p class="ss-role-summary">${t('Handles world staging and opt-in building tools with strict block caps. Cannot moderate players or run sealed commands.','Phụ trách dựng cảnh và công cụ xây dựng tự mở trong giới hạn block. Không thể kiểm duyệt người chơi hay chạy lệnh bị khóa.')}</p>
-                    <div class="ss-role-scopes">
-                      <span class="ss-scope-chip is-allow">World (T1)</span>
-                      <span class="ss-scope-chip is-allow">Operator &le; 4,096 (T3)</span>
-                      <span class="ss-scope-chip is-deny">${t('No Moderation','Cấm Kiểm duyệt')}</span>
-                      <span class="ss-scope-chip is-deny">${t('Sealed blocked','Khóa lệnh phá')}</span>
-                    </div>
-                    <div class="ss-role-foot">${t('Independent OAuth token · Revoking returns HTTP 401 instantly without touching other agents.','Token OAuth độc lập · Thu hồi trả về HTTP 401 ngay mà không ảnh hưởng tác nhân khác.')}</div>
+                    <span class="ss-archive-code" aria-hidden="true">// OPERATOR ARCHIVE</span>
                   </div>
-                </article>
-                <article class="ss-role-card is-shiro">
-                  <div class="ss-role-avatar">
-                    <img src="assets/characters/shiro/shiro_smug.webp" alt="${t('Shiro Steward AI portrait','Chân dung Shiro Steward AI')}" width="320" height="320" loading="lazy" decoding="async">
-                  </div>
-                  <div class="ss-role-body">
-                    <div class="ss-role-head">
-                      <h3>Shiro</h3>
-                      <span class="ss-role-tag">STEWARD GRANT</span>
+                  <div class="ss-archive-grid">
+                    <div class="ss-archive-dossier">
+                      <div class="ss-archive-title-row">
+                        <h3 data-archive-name>${op.name} <span>${op.kanji}</span></h3>
+                        <span class="ss-archive-grant" data-archive-grant>${op.grantTag}</span>
+                        <span class="ss-archive-state${isRevokedView ? ' is-revoked' : ''}" data-archive-state>${isRevokedView ? 'HTTP 401 · REVOKED' : '200 OK · ACTIVE'}</span>
+                      </div>
+                      <p class="ss-archive-tagline" data-archive-tagline>${op.tagline}</p>
+                      <div class="ss-archive-stats" data-archive-stats>
+                        ${op.stats.map(st => `<div class="ss-stat-row is-${st.tone}">
+                          <div class="ss-stat-meta"><span>${st.label}</span><strong>${st.value}</strong></div>
+                          <div class="ss-stat-track" aria-hidden="true"><span class="ss-stat-fill" style="width:${st.pct}%"></span></div>
+                        </div>`).join('')}
+                      </div>
+                      <div class="ss-archive-scopes" data-archive-scopes>
+                        ${op.scopes.map(([kind, label]) => `<span class="ss-scope-chip is-${kind}">${label}</span>`).join('')}
+                      </div>
+                      <p class="ss-archive-quote" data-archive-quote aria-live="polite">${archiveSoraRevoked ? op.quoteRevoked : op.quoteActive}</p>
+                      <div class="ss-archive-actions">
+                        <button type="button" class="button secondary small ss-archive-voice-btn" data-archive-voice aria-pressed="false">
+                          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                          <span data-archive-voice-label>${t('Voice sample','Nghe thoại')}</span>
+                        </button>
+                        <button type="button" class="button secondary small ss-archive-revoke-btn${archiveSoraRevoked ? ' is-revoked' : ''}" data-archive-revoke aria-pressed="${archiveSoraRevoked}">
+                          ${i('shield', 15)}
+                          <span data-archive-revoke-label>${archiveSoraRevoked ? t('Restore Sora grant','Khôi phục quyền Sora') : t('Simulate Sora 401','Thử Thu hồi Sora 401')}</span>
+                        </button>
+                      </div>
                     </div>
-                    <p class="ss-role-summary">${t('Monitors live TPS, IP-scrubbed console logs, and safe world saves. Stays online even if another assistant is revoked.','Theo dõi TPS trực tiếp, nhật ký đã ẩn IP và lưu thế giới an toàn. Vẫn chạy ổn định ngay cả khi trợ lý khác bị thu hồi.')}</p>
-                    <div class="ss-role-scopes">
-                      <span class="ss-scope-chip is-allow">AI Eyes (Read)</span>
-                      <span class="ss-scope-chip is-allow">World saves (T1)</span>
-                      <span class="ss-scope-chip is-deny">${t('No Operator /fill','Cấm Operator /fill')}</span>
-                      <span class="ss-scope-chip is-deny">${t('Sealed blocked','Khóa lệnh phá')}</span>
+                    <div class="ss-archive-stage">
+                      <div class="ss-archive-backdrop" aria-hidden="true">
+                        <div class="ss-archive-slash"></div>
+                        <span class="ss-archive-kanji" data-archive-kanji>${op.kanji}</span>
+                      </div>
+                      <div class="ss-archive-stamp${isRevokedView ? ' is-visible' : ''}" data-archive-stamp aria-hidden="true">
+                        <strong>401</strong>
+                        <span>REVOKED</span>
+                      </div>
+                      <img class="ss-archive-figure" data-archive-figure src="${pose.img}" alt="${pose.alt}" width="${pose.w}" height="${pose.h}" loading="lazy" decoding="async">
+                      <div class="ss-archive-poses" data-archive-poses role="group" aria-label="${t('Switch character standing pose','Đổi dáng đứng nhân vật')}">
+                        ${op.poses.map((p, idx) => `<button type="button" class="ss-pose-btn${idx === poseIdx ? ' is-active' : ''}" data-archive-pose="${idx}" aria-pressed="${idx === poseIdx}">${p.label}</button>`).join('')}
+                      </div>
                     </div>
-                    <div class="ss-role-foot">${t('Independent OAuth token · Keeps reading 19.9 TPS (200 OK) while Sora is quarantined.','Token OAuth độc lập · Tiếp tục đọc 19.9 TPS (200 OK) trong khi Sora bị cách ly.')}</div>
                   </div>
-                </article>
-              </div>
+                </div>`;
+              })()}
               <div class="shrine-policy-board">
                 <div class="shrine-policy-pillar reveal">
                   <div class="shrine-tategaki" aria-hidden="true"><div class="shrine-tategaki-kanji"><span>権</span><span>限</span><span>管</span><span>理</span></div></div>
@@ -734,15 +828,9 @@
               </div>
               <div class="chronicle-closing-companion reveal">
                 <div class="ss-closing-stage">
-                  <div class="ss-omori-pair">
-                    <figure class="ss-omori-card is-sora">
-                      <img src="assets/characters/sora/sora_happy.webp" alt="${t('Sora smiling happily','Sora cười hào hứng')}" width="320" height="320" loading="lazy" decoding="async">
-                      <figcaption>Sora · Builder</figcaption>
-                    </figure>
-                    <figure class="ss-omori-card is-shiro">
-                      <img src="assets/characters/shiro/shiro_happy.webp" alt="${t('Shiro smiling calmly','Shiro mỉm cười điềm tĩnh')}" width="320" height="320" loading="lazy" decoding="async">
-                      <figcaption>Shiro · Steward</figcaption>
-                    </figure>
+                  <div class="ss-closing-duo">
+                    <img class="ss-closing-figure is-sora" src="assets/characters/sora-hero-wave.webp" alt="${t('Sora waving happily','Sora vẫy tay hào hứng')}" width="736" height="1152" loading="lazy" decoding="async">
+                    <img class="ss-closing-figure is-shiro" src="assets/characters/shiro-hero-smug.webp" alt="${t('Shiro smiling calmly','Shiro mỉm cười điềm tĩnh')}" width="614" height="1130" loading="lazy" decoding="async">
                   </div>
                   <p class="ss-closing-deltarune">${t('* Hey... want to play together?','* Này… chơi chung nhé?')}</p>
                 </div>
@@ -1059,6 +1147,136 @@
           consoleController?.replaySetupCode?.();
         }
       };
+      let archiveVoiceTimer = 0;
+      const stopArchiveVoice = () => {
+        if (archiveVoiceTimer) { clearTimeout(archiveVoiceTimer); archiveVoiceTimer = 0; }
+        const btn = root.querySelector('[data-archive-voice]');
+        if (btn) {
+          btn.classList.remove('is-speaking');
+          btn.setAttribute('aria-pressed', 'false');
+          const lbl = btn.querySelector('[data-archive-voice-label]');
+          if (lbl) lbl.textContent = api.t('Voice sample', 'Nghe thoại');
+        }
+      };
+      cleanups.push(stopArchiveVoice);
+
+      const updateArchiveInPlace = (nextChar, nextPose, toggleRevoke, focusSelector) => {
+        stopArchiveVoice();
+        const archiveMap = buildArchiveModel(api.t);
+        if (nextChar && archiveMap[nextChar]) {
+          if (nextChar !== activeArchiveChar) activeArchivePose = 0;
+          activeArchiveChar = nextChar;
+        }
+        if (typeof toggleRevoke === 'boolean') archiveSoraRevoked = toggleRevoke;
+        const op = archiveMap[activeArchiveChar] || archiveMap.sora;
+        const isRevokedView = op.id === 'sora' && archiveSoraRevoked;
+        if (typeof nextPose === 'number' && !Number.isNaN(nextPose)) {
+          activeArchivePose = ((nextPose % op.poses.length) + op.poses.length) % op.poses.length;
+        }
+        const poseIdx = isRevokedView ? 2 : (activeArchivePose % op.poses.length);
+        const pose = op.poses[poseIdx] || op.poses[0];
+        const box = root.querySelector('[data-archive]');
+        if (!box) return;
+
+        box.dataset.character = op.id;
+        box.dataset.revoked = String(isRevokedView);
+        box.querySelectorAll('[data-archive-char]').forEach((btn) => {
+          const on = btn.dataset.archiveChar === op.id;
+          btn.classList.toggle('is-active', on);
+          btn.setAttribute('aria-pressed', String(on));
+        });
+        const nameEl = box.querySelector('[data-archive-name]');
+        const grantEl = box.querySelector('[data-archive-grant]');
+        const stateEl = box.querySelector('[data-archive-state]');
+        const taglineEl = box.querySelector('[data-archive-tagline]');
+        const statsEl = box.querySelector('[data-archive-stats]');
+        const scopesEl = box.querySelector('[data-archive-scopes]');
+        const quoteEl = box.querySelector('[data-archive-quote]');
+        const revokeBtn = box.querySelector('[data-archive-revoke]');
+        const revokeLbl = box.querySelector('[data-archive-revoke-label]');
+        const kanjiEl = box.querySelector('[data-archive-kanji]');
+        const stampEl = box.querySelector('[data-archive-stamp]');
+        const figureEl = box.querySelector('[data-archive-figure]');
+        const posesEl = box.querySelector('[data-archive-poses]');
+
+        if (nameEl) nameEl.innerHTML = `${op.name} <span>${op.kanji}</span>`;
+        if (grantEl) grantEl.textContent = op.grantTag;
+        if (stateEl) {
+          stateEl.textContent = isRevokedView ? 'HTTP 401 · REVOKED' : '200 OK · ACTIVE';
+          stateEl.classList.toggle('is-revoked', isRevokedView);
+        }
+        if (taglineEl) taglineEl.textContent = op.tagline;
+        if (statsEl) {
+          statsEl.innerHTML = op.stats.map(st => `<div class="ss-stat-row is-${st.tone}"><div class="ss-stat-meta"><span>${st.label}</span><strong>${st.value}</strong></div><div class="ss-stat-track" aria-hidden="true"><span class="ss-stat-fill" style="width:${st.pct}%"></span></div></div>`).join('');
+        }
+        if (scopesEl) {
+          scopesEl.innerHTML = op.scopes.map(([kind, label]) => `<span class="ss-scope-chip is-${kind}">${label}</span>`).join('');
+        }
+        if (quoteEl) quoteEl.textContent = archiveSoraRevoked ? op.quoteRevoked : op.quoteActive;
+        if (revokeBtn) {
+          revokeBtn.classList.toggle('is-revoked', archiveSoraRevoked);
+          revokeBtn.setAttribute('aria-pressed', String(archiveSoraRevoked));
+        }
+        if (revokeLbl) {
+          revokeLbl.textContent = archiveSoraRevoked ? api.t('Restore Sora grant', 'Khôi phục quyền Sora') : api.t('Simulate Sora 401', 'Thử Thu hồi Sora 401');
+        }
+        if (kanjiEl) kanjiEl.textContent = op.kanji;
+        if (stampEl) stampEl.classList.toggle('is-visible', isRevokedView);
+        if (figureEl && figureEl.getAttribute('src') !== pose.img) {
+          figureEl.setAttribute('src', pose.img);
+          figureEl.setAttribute('alt', pose.alt);
+          figureEl.setAttribute('width', String(pose.w));
+          figureEl.setAttribute('height', String(pose.h));
+          figureEl.style.animation = 'none';
+          void figureEl.offsetWidth;
+          figureEl.style.animation = '';
+        }
+        if (posesEl) {
+          posesEl.innerHTML = op.poses.map((p, idx) => `<button type="button" class="ss-pose-btn${idx === poseIdx ? ' is-active' : ''}" data-archive-pose="${idx}" aria-pressed="${idx === poseIdx}">${p.label}</button>`).join('');
+        }
+        if (focusSelector) box.querySelector(focusSelector)?.focus({ preventScroll: true });
+      };
+
+      const playArchiveVoice = () => {
+        const btn = root.querySelector('[data-archive-voice]');
+        if (!btn) return;
+        if (btn.classList.contains('is-speaking')) { stopArchiveVoice(); return; }
+        stopVoicePlayback(true);
+        stopArchiveVoice();
+        const op = buildArchiveModel(api.t)[activeArchiveChar] || buildArchiveModel(api.t).sora;
+        const quote = archiveSoraRevoked ? op.quoteRevoked : op.quoteActive;
+        btn.classList.add('is-speaking');
+        btn.setAttribute('aria-pressed', 'true');
+        const lbl = btn.querySelector('[data-archive-voice-label]');
+        if (lbl) lbl.textContent = api.t('Playing…', 'Đang phát…');
+
+        // Synthesize short Deltarune-style character voice cadence matching Sora/Shiro pitch.
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          try {
+            if (!voiceCtx) voiceCtx = new AC();
+            if (voiceCtx.state === 'suspended') voiceCtx.resume();
+            const baseHz = op.id === 'sora' ? 580 : 305;
+            const steps = Math.min(18, Math.max(8, Math.floor(quote.length / 4)));
+            const now = voiceCtx.currentTime;
+            for (let k = 0; k < steps; k += 1) {
+              const osc = voiceCtx.createOscillator();
+              const gain = voiceCtx.createGain();
+              osc.type = op.id === 'sora' ? 'triangle' : 'sine';
+              osc.frequency.setValueAtTime(baseHz + ((k * 37) % 70) - 20, now + k * 0.068);
+              gain.gain.setValueAtTime(0.0001, now + k * 0.068);
+              gain.gain.exponentialRampToValueAtTime(0.045, now + k * 0.068 + 0.01);
+              gain.gain.exponentialRampToValueAtTime(0.0001, now + k * 0.068 + 0.052);
+              osc.connect(gain);
+              gain.connect(voiceCtx.destination);
+              osc.start(now + k * 0.068);
+              osc.stop(now + k * 0.068 + 0.056);
+            }
+          } catch {}
+        }
+        archiveVoiceTimer = setTimeout(stopArchiveVoice, 1300);
+      };
+
       const delegatedClick = (event) => {
         if (event.target.closest('[data-hero-voice]')) { toggleHeroVoice(); return; }
         const charPick = event.target.closest('[data-char-pick]');
@@ -1067,6 +1285,19 @@
         if (slide) { updateHeroInPlace(Number(slide.dataset.animeSlide), activeCharacter); return; }
         if (event.target.closest('[data-anime-prev]')) { updateHeroInPlace(activeScene - 1, activeCharacter, '[data-anime-prev]'); return; }
         if (event.target.closest('[data-anime-next]')) { updateHeroInPlace(activeScene + 1, activeCharacter, '[data-anime-next]'); return; }
+        const archChar = event.target.closest('[data-archive-char]');
+        if (archChar) { updateArchiveInPlace(archChar.dataset.archiveChar); return; }
+        const archPose = event.target.closest('[data-archive-pose]');
+        if (archPose) {
+          if (activeArchiveChar === 'sora' && archiveSoraRevoked) archiveSoraRevoked = false;
+          updateArchiveInPlace(activeArchiveChar, Number(archPose.dataset.archivePose));
+          return;
+        }
+        if (event.target.closest('[data-archive-voice]')) { playArchiveVoice(); return; }
+        if (event.target.closest('[data-archive-revoke]')) {
+          updateArchiveInPlace(activeArchiveChar, null, !archiveSoraRevoked);
+          return;
+        }
         const deckTab = event.target.closest('[data-deck-tab]');
         if (deckTab) {
           activeDeckTab = deckTab.dataset.deckTab;
@@ -1114,6 +1345,12 @@
           event.preventDefault();
           const nextChar = activeCharacter === 'sora' ? 'shiro' : 'sora';
           updateHeroInPlace(activeScene, nextChar, `[data-char-pick="${nextChar}"]`);
+          return;
+        }
+        if (event.target.matches('[data-archive-char]') && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+          event.preventDefault();
+          const nextChar = activeArchiveChar === 'sora' ? 'shiro' : 'sora';
+          updateArchiveInPlace(nextChar, 0, undefined, `[data-archive-char="${nextChar}"]`);
         }
       };
       root.addEventListener('click', delegatedClick);

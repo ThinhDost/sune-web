@@ -259,25 +259,25 @@
   }
 
   const SORA_PORTRAITS = {
-    neutral: { src: 'assets/characters/sora/sora_neutral.webp', label: 'NEUTRAL' },
-    happy: { src: 'assets/characters/sora/sora_happy.webp', label: 'HAPPY' },
-    ecstatic: { src: 'assets/characters/sora/sora_ecstatic.webp', label: 'ECSTATIC' },
-    manic: { src: 'assets/characters/sora/sora_manic.webp', label: 'MANIC' },
-    sad: { src: 'assets/characters/sora/sora_sad.webp', label: 'SAD' },
-    panic: { src: 'assets/characters/sora/sora_panic.webp', label: 'TIER 2' },
-    angry: { src: 'assets/characters/sora/sora_angry.webp', label: 'ANGRY' },
-    blocked: { src: 'assets/characters/sora/sora_blocked.webp', label: 'BLOCKED' },
-    revoked: { src: 'assets/characters/sora/sora_revoked.webp', label: 'REVOKED' }
+    neutral: { src: 'assets/characters/pixel/sora/sora_px_neutral.png', label: 'NEUTRAL' },
+    happy: { src: 'assets/characters/pixel/sora/sora_px_happy.png', label: 'HAPPY' },
+    ecstatic: { src: 'assets/characters/pixel/sora/sora_px_manic.png', label: 'READY' },
+    manic: { src: 'assets/characters/pixel/sora/sora_px_manic.png', label: 'EXCITED' },
+    sad: { src: 'assets/characters/pixel/sora/sora_px_panic.png', label: 'DENIED' },
+    panic: { src: 'assets/characters/pixel/sora/sora_px_panic.png', label: 'TIER 2' },
+    angry: { src: 'assets/characters/pixel/sora/sora_px_panic.png', label: 'ALERT' },
+    blocked: { src: 'assets/characters/pixel/sora/sora_px_panic.png', label: 'BLOCKED' },
+    revoked: { src: 'assets/characters/pixel/sora/sora_px_neutral.png', label: 'REVOKED' }
   };
 
   const SHIRO_PORTRAITS = {
-    neutral: { src: 'assets/characters/shiro/shiro_neutral.webp', label: 'NEUTRAL' },
-    happy: { src: 'assets/characters/shiro/shiro_happy.webp', label: 'HAPPY' },
-    smug: { src: 'assets/characters/shiro/shiro_smug.webp', label: 'SMUG' },
-    tired: { src: 'assets/characters/shiro/shiro_tired.webp', label: 'TIRED' },
-    sad: { src: 'assets/characters/shiro/shiro_sad.webp', label: 'SAD' },
-    annoyed: { src: 'assets/characters/shiro/shiro_annoyed.webp', label: 'ANNOYED' },
-    serious: { src: 'assets/characters/shiro/shiro_serious.webp', label: 'SERIOUS' }
+    neutral: { src: 'assets/characters/pixel/shiro/shiro_px_neutral.png', label: 'NEUTRAL' },
+    happy: { src: 'assets/characters/pixel/shiro/shiro_px_happy.png', label: 'ONLINE' },
+    smug: { src: 'assets/characters/pixel/shiro/shiro_px_smug.png', label: 'AI EYES' },
+    tired: { src: 'assets/characters/pixel/shiro/shiro_px_tired.png', label: 'TIRED' },
+    sad: { src: 'assets/characters/pixel/shiro/shiro_px_tired.png', label: 'QUIET' },
+    annoyed: { src: 'assets/characters/pixel/shiro/shiro_px_tired.png', label: 'SEALED' },
+    serious: { src: 'assets/characters/pixel/shiro/shiro_px_neutral.png', label: 'REVIEW' }
   };
 
   window.SuneTryLive = {

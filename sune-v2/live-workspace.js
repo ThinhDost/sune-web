@@ -218,12 +218,12 @@
     const persona=agentPersona(name,role);
     const revoked=status==='revoked';
     if(persona==='sora'){
-      const mood=revoked?'sora_revoked':status==='pending'?'sora_ecstatic':status==='rejected'||status==='failed'?'sora_sad':'sora_happy';
-      return `<span class="ss-dash-avatar is-sora${revoked?' is-revoked':''}" aria-hidden="true"><img src="assets/characters/sora/${mood}.webp" alt="" width="48" height="48" loading="lazy" decoding="async"></span>`;
+      const px=revoked?'sora_px_neutral':status==='pending'?'sora_px_manic':status==='rejected'||status==='failed'?'sora_px_panic':'sora_px_happy';
+      return `<span class="ss-dash-avatar is-sora${revoked?' is-revoked':''}" aria-hidden="true"><img src="assets/characters/pixel/sora/${px}.png" alt="" width="48" height="48" loading="lazy" decoding="async"></span>`;
     }
     if(persona==='shiro'){
-      const mood=revoked?'shiro_depressed':status==='pending'?'shiro_serious':status==='rejected'||status==='failed'?'shiro_annoyed':'shiro_smug';
-      return `<span class="ss-dash-avatar is-shiro${revoked?' is-revoked':''}" aria-hidden="true"><img src="assets/characters/shiro/${mood}.webp" alt="" width="48" height="48" loading="lazy" decoding="async"></span>`;
+      const px=revoked?'shiro_px_tired':status==='pending'?'shiro_px_neutral':status==='rejected'||status==='failed'?'shiro_px_tired':'shiro_px_smug';
+      return `<span class="ss-dash-avatar is-shiro${revoked?' is-revoked':''}" aria-hidden="true"><img src="assets/characters/pixel/shiro/${px}.png" alt="" width="48" height="48" loading="lazy" decoding="async"></span>`;
     }
     const initials=Array.from(String(name||'AI').replace(/[^a-zA-Z0-9]/g,'')).slice(0,2).join('').toUpperCase()||'AI';
     return `<span class="ss-dash-avatar is-fallback${revoked?' is-revoked':''}" aria-hidden="true">${e(initials)}</span>`;

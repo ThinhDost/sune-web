@@ -565,65 +565,59 @@ html[data-theme="dark"] .ss-editorial-slash {
   color: var(--ink);
 }
 
-/* Closing End Card echoing Trailer Act 5 ("Hey... want to play together?"). */
+/* Closing End Card: Full-body HD Sora & Shiro standing above the Deltarune box. */
 .ss-closing-stage {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: 0;
 }
 
-.ss-omori-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  width: min(390px, 100%);
-}
-
-.ss-omori-card {
-  margin: 0;
+.ss-closing-duo {
   display: flex;
-  flex-direction: column;
-  background: #080B10;
-  border: 3px solid #FFFFFF;
-  box-shadow: 5px 5px 0 rgb(0 0 0 / 0.35);
-  overflow: hidden;
+  align-items: flex-end;
+  justify-content: center;
+  height: clamp(270px, 34svh, 340px);
+  width: min(440px, 100%);
+  position: relative;
 }
 
-.ss-omori-card img {
-  width: 100%;
-  aspect-ratio: 1;
-  object-fit: cover;
+.ss-closing-figure {
+  height: 100%;
+  width: auto;
+  max-width: 56%;
+  object-fit: contain;
+  object-position: bottom center;
   display: block;
+  filter: drop-shadow(0 14px 24px rgb(0 0 0 / 0.42));
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
 }
 
-.ss-omori-card figcaption {
-  padding: 7px 10px;
-  font: 11px/1.2 var(--mono);
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  text-align: center;
-  color: #FFFFFF;
-  background: #080B10;
+.ss-closing-figure.is-sora {
+  margin-right: -18px;
+  z-index: 2;
 }
 
-.ss-omori-card.is-sora figcaption {
-  color: #FDA4AF;
-}
-
-.ss-omori-card.is-shiro figcaption {
-  color: #93A8FF;
+.ss-closing-figure.is-shiro {
+  margin-left: -18px;
+  height: 96%;
+  z-index: 1;
 }
 
 .ss-closing-deltarune {
-  width: min(390px, 100%);
+  position: relative;
+  z-index: 3;
+  margin-top: -10px;
+  width: min(410px, 100%);
   padding: 12px 16px;
   background: #080B10;
-  border: 2px solid #FFFFFF;
+  border: 2.5px solid #FFFFFF;
+  outline: 2px solid #080B10;
   color: #FFFFFF;
   font: 14px/1.5 var(--mono);
   text-align: center;
+  box-shadow: 5px 5px 0 rgb(0 0 0 / 0.4);
 }
 
 /* Keep BYO-AI tag readable on both Light Berry and Dark Pastel Sakura surfaces. */
@@ -631,17 +625,147 @@ html[data-theme="dark"] .ss-editorial-slash {
   color: var(--on-action);
 }
 
-/* Phase 3: Dual-AI OMORI Reaction Deck inside Try-it-Live (#console-feature). */
+/* Compact desktop Command Deck geometry so ScrollTrigger pins cleanly from 1280x720 upward. */
+@media (min-width: 901px) {
+  :root #app .chronicle-stage-pin .byo-ai-strip {
+    padding: 6px 16px;
+    gap: 8px;
+  }
+
+  :root #app .chronicle-stage-pin .byo-ai-pill {
+    min-height: 28px;
+    padding: 3px 10px;
+    font-size: 11.5px;
+  }
+
+  :root #app .chronicle-stage-pin .chronicle-stage-bar {
+    padding: 6px 16px;
+    gap: 10px;
+  }
+
+  :root #app .chronicle-stage-pin .chronicle-stage-tab {
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+
+  :root #app .chronicle-stage-pin .chronicle-stage-body {
+    padding: 8px 14px;
+  }
+
+  :root #app .chronicle-stage-pin .chronicle-split {
+    gap: 12px;
+  }
+
+  :root #app .chronicle-stage-pin .chronicle-console-head {
+    padding: 6px 12px;
+  }
+
+  :root #app .chronicle-stage-pin .try-preset-bar {
+    padding: 6px 10px;
+    gap: 4px;
+  }
+
+  :root #app .chronicle-stage-pin .try-preset-btn {
+    min-height: 26px;
+    padding: 2px 7px;
+    font-size: 11px;
+  }
+
+  :root #app .chronicle-stage-pin .chronicle-console-body {
+    min-height: 196px;
+    max-height: 222px;
+    overflow-y: auto;
+    padding: 8px 12px;
+    gap: 3px;
+    font-size: 11.5px;
+    line-height: 1.48;
+  }
+
+  :root #app .chronicle-stage-pin .sandbox-cmd-form {
+    padding: 5px 10px;
+  }
+
+  :root #app .chronicle-stage-pin .sandbox-cmd-input {
+    min-height: 30px;
+    font-size: 12px;
+  }
+
+  :root #app .chronicle-stage-pin .sandbox-cmd-run {
+    min-height: 30px;
+    padding: 4px 12px;
+    font-size: 12px;
+  }
+
+  :root #app .chronicle-stage-pin .chronicle-console-foot {
+    padding: 5px 12px;
+    font-size: 10.5px;
+  }
+
+  :root #app .chronicle-stage-pin .world-viewport {
+    aspect-ratio: auto;
+    min-height: 0;
+    height: 164px;
+  }
+
+  :root #app .chronicle-stage-pin .chronicle-hanko-card {
+    padding: 7px 10px;
+    gap: 5px;
+  }
+
+  :root #app .chronicle-stage-pin .chronicle-beat-pill {
+    padding: 3px 6px;
+    font-size: 10px;
+  }
+
+  :root #app .chronicle-stage-pin .chronicle-command-row {
+    padding: 5px 9px;
+    gap: 6px;
+  }
+
+  :root #app .chronicle-stage-pin .chronicle-action-row {
+    gap: 6px;
+  }
+
+  :root #app .chronicle-stage-pin .chronicle-action-row .button {
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+  }
+
+  :root #app .chronicle-stage-pin .chronicle-status-note {
+    font-size: 10.5px;
+    min-height: 14px;
+  }
+
+  :root #app .chronicle-stage-pin .chronicle-stage-footer {
+    padding: 5px 16px;
+    font-size: 10.5px;
+  }
+}
+
+@media (min-width: 901px) and (max-height: 760px) {
+  :root #app .chronicle-stage-pin .world-viewport {
+    height: 140px;
+  }
+
+  :root #app .chronicle-stage-pin .chronicle-console-body {
+    min-height: 174px;
+    max-height: 198px;
+  }
+}
+
+/* Dual-AI Pixel Reaction Deck inside Try-it-Live (#console-feature). */
 .ss-omori-deck {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 
 .ss-deck-portrait {
   margin: 0;
   display: grid;
-  grid-template-columns: 74px minmax(0, 1fr);
+  grid-template-columns: 48px minmax(0, 1fr);
   align-items: stretch;
   background: #080B10;
   border: 2px solid #102B41;
@@ -662,27 +786,28 @@ html[data-theme="dark"] .ss-deck-portrait {
 }
 
 .ss-deck-portrait img {
-  width: 74px;
-  height: 74px;
-  aspect-ratio: 1;
-  object-fit: cover;
+  width: 48px;
+  height: 48px;
+  padding: 2px;
+  image-rendering: pixelated;
+  object-fit: contain;
   display: block;
-  background: #111827;
+  background: #05080D;
   border-right: 1.5px solid #223447;
   transition: filter 0.2s ease, opacity 0.2s ease;
 }
 
 .ss-deck-portrait[data-mood="revoked"] img {
   filter: grayscale(0.95) contrast(1.06);
-  opacity: 0.68;
+  opacity: 0.62;
 }
 
 .ss-deck-portrait-info {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 6px;
-  padding: 7px 10px;
+  gap: 4px;
+  padding: 5px 8px;
   min-width: 0;
   background: #080B10;
 }
@@ -690,8 +815,8 @@ html[data-theme="dark"] .ss-deck-portrait {
 .ss-deck-portrait-name {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  font: 700 12.5px/1.15 var(--mono);
+  gap: 5px;
+  font: 700 12px/1.15 var(--mono);
   letter-spacing: 0.03em;
   color: #FFFFFF;
 }
@@ -705,7 +830,7 @@ html[data-theme="dark"] .ss-deck-portrait {
 }
 
 .ss-deck-portrait-name small {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 500;
   color: #9FB3C8;
   text-transform: uppercase;
@@ -714,16 +839,16 @@ html[data-theme="dark"] .ss-deck-portrait {
 .ss-deck-portrait-meta {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
 }
 
 .ss-deck-portrait-state {
-  padding: 2px 6px;
+  padding: 2px 5px;
   border-radius: 3px;
   background: #193044;
   color: #9CE6B4;
-  font: 700 10px/1.2 var(--mono);
+  font: 700 9.5px/1.15 var(--mono);
   letter-spacing: 0.04em;
 }
 
@@ -742,7 +867,7 @@ html[data-theme="dark"] .ss-deck-portrait {
 }
 
 .ss-deck-portrait-mood {
-  font: 600 9.5px/1.2 var(--mono);
+  font: 600 9px/1.15 var(--mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #A6BCD0;
@@ -756,8 +881,8 @@ html[data-theme="dark"] .ss-deck-portrait {
 .ss-deck-dialogue {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 9px 12px;
+  gap: 3px;
+  padding: 7px 10px;
   background: #080B10;
   border: 2px solid #102B41;
   outline: 1.5px solid #FFFFFF;
@@ -771,7 +896,7 @@ html[data-theme="dark"] .ss-deck-dialogue {
 }
 
 .ss-deck-actor {
-  font: 700 10.5px/1.2 var(--mono);
+  font: 700 10px/1.2 var(--mono);
   letter-spacing: 0.07em;
   text-transform: uppercase;
   color: #FDA4AF;
@@ -787,7 +912,7 @@ html[data-theme="dark"] .ss-deck-dialogue {
 
 .ss-deck-caption {
   margin: 0;
-  font: 12.5px/1.5 var(--mono);
+  font: 11.5px/1.44 var(--mono);
   color: #FFFFFF;
 }
 
@@ -796,99 +921,239 @@ html[data-theme="dark"] .ss-deck-dialogue {
   color: var(--hanko);
 }
 
-/* Phase 3: Multi-Agent Dual-AI Role Roster inside #architecture. */
-.ss-role-roster {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-  margin-bottom: 26px;
-}
-
-.ss-role-card {
-  display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
-  gap: 18px;
-  align-items: start;
-  padding: 18px 20px;
+/* Interactive Operator Archive (Arknights: Endfield / ZZZ inspired) inside #architecture. */
+.ss-archive {
+  margin-bottom: 28px;
   background: var(--surface);
   border: 1.5px solid var(--border);
-  border-left: 4px solid var(--sora);
-  border-radius: 10px;
-}
-
-.ss-role-card.is-shiro {
-  border-left-color: var(--shiro);
-}
-
-.ss-role-avatar {
-  width: 112px;
-  height: 112px;
-  background: #080B10;
-  border: 2.5px solid #102B41;
-  outline: 1.5px solid #FFFFFF;
-  border-radius: 4px;
+  border-radius: 12px;
   overflow: hidden;
-  flex-shrink: 0;
+  --arch-accent: var(--sora);
+  --arch-soft: var(--sora-soft);
+  --arch-hair: var(--sora-hair);
 }
 
-html[data-theme="dark"] .ss-role-avatar {
-  border-color: #FFFFFF;
-  outline-color: #080B10;
+.ss-archive[data-character="shiro"] {
+  --arch-accent: var(--shiro);
+  --arch-soft: var(--shiro-soft);
+  --arch-hair: var(--shiro-hair);
 }
 
-.ss-role-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.ss-role-body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-
-.ss-role-head {
+.ss-archive-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 14px;
+  padding: 10px 18px;
+  background: var(--bg);
+  border-bottom: 1.5px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.ss-archive-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ss-archive-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 6px 14px 6px 8px;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.ss-archive-tab:hover {
+  color: var(--ink);
+  border-color: var(--arch-accent);
+}
+
+.ss-archive-tab.is-active {
+  background: var(--arch-soft);
+  border-color: var(--arch-accent);
+  color: var(--ink);
+}
+
+.ss-archive-tab img {
+  width: 32px;
+  height: 32px;
+  padding: 2px;
+  border-radius: 5px;
+  background: #080B10;
+  border: 1.5px solid #080B10;
+  image-rendering: pixelated;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.ss-archive-tab span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ss-archive-tab strong {
+  font: 700 13px/1.15 var(--mono);
+  letter-spacing: 0.03em;
+  color: inherit;
+}
+
+.ss-archive-tab small {
+  font: 600 11px/1.1 var(--sans);
+  color: var(--muted);
+}
+
+.ss-archive-tab.is-active small {
+  color: var(--arch-accent);
+}
+
+.ss-archive-code {
+  font: 700 11.5px/1.2 var(--mono);
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+.ss-archive-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: 20px;
+  align-items: stretch;
+  padding: 24px 26px 0;
+}
+
+.ss-archive-dossier {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 24px;
+  min-width: 0;
+}
+
+.ss-archive-title-row {
+  display: flex;
+  align-items: center;
   gap: 10px;
   flex-wrap: wrap;
 }
 
-.ss-role-head h3 {
+.ss-archive-title-row h3 {
   margin: 0;
-  font-size: 20px;
-  line-height: 1.2;
+  font-family: var(--heading);
+  font-size: clamp(26px, 2.6vw, 34px);
+  line-height: 1.1;
   color: var(--ink);
 }
 
-.ss-role-tag {
-  padding: 4px 9px;
+.ss-archive-title-row h3 span {
+  font-size: 0.56em;
+  font-weight: 700;
+  color: var(--arch-accent);
+  margin-left: 6px;
+}
+
+.ss-archive-grant {
+  padding: 4px 10px;
   border-radius: 5px;
-  font: 700 10.5px/1.2 var(--mono);
+  font: 700 11px/1.2 var(--mono);
   letter-spacing: 0.06em;
-  background: var(--sora-soft);
-  color: var(--sora);
-  border: 1px solid color-mix(in srgb, var(--sora) 38%, transparent);
+  background: var(--arch-soft);
+  color: var(--arch-accent);
+  border: 1px solid color-mix(in srgb, var(--arch-accent) 40%, transparent);
 }
 
-.ss-role-card.is-shiro .ss-role-tag {
-  background: var(--shiro-soft);
-  color: var(--shiro);
-  border-color: color-mix(in srgb, var(--shiro) 38%, transparent);
+.ss-archive-state {
+  padding: 4px 10px;
+  border-radius: 5px;
+  font: 700 11px/1.2 var(--mono);
+  letter-spacing: 0.05em;
+  background: color-mix(in srgb, var(--online) 14%, var(--surface));
+  color: #166534;
+  border: 1px solid color-mix(in srgb, var(--online) 40%, var(--border));
 }
 
-.ss-role-summary {
+html[data-theme="dark"] .ss-archive-state {
+  color: #86EFAC;
+}
+
+.ss-archive-state.is-revoked {
+  background: color-mix(in srgb, var(--hanko) 16%, var(--surface));
+  color: var(--hanko);
+  border-color: color-mix(in srgb, var(--hanko) 45%, var(--border));
+}
+
+.ss-archive-tagline {
   margin: 0;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.55;
   color: var(--muted);
 }
 
-.ss-role-scopes {
+.ss-archive-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.ss-stat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ss-stat-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font: 700 10.5px/1.2 var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.ss-stat-meta strong {
+  color: var(--ink);
+}
+
+.ss-stat-row.is-deny .ss-stat-meta strong {
+  color: var(--hanko);
+}
+
+.ss-stat-track {
+  height: 7px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--border) 65%, transparent);
+  overflow: hidden;
+}
+
+.ss-stat-fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--arch-accent);
+  transition: width 0.28s ease;
+}
+
+.ss-stat-row.is-ok .ss-stat-fill {
+  background: var(--online);
+}
+
+.ss-stat-row.is-deny .ss-stat-fill {
+  background: var(--hanko);
+}
+
+.ss-archive-scopes {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -916,11 +1181,185 @@ html[data-theme="dark"] .ss-scope-chip.is-allow {
   border: 1px solid color-mix(in srgb, var(--hanko) 35%, var(--border));
 }
 
-.ss-role-foot {
-  padding-top: 8px;
-  border-top: 1px dashed var(--border);
-  font: 12px/1.45 var(--mono);
+.ss-archive-quote {
+  margin: 0;
+  padding: 10px 13px;
+  border-radius: 6px;
+  background: #080B10;
+  border: 2px solid #102B41;
+  outline: 1.5px solid #FFFFFF;
+  color: #FFFFFF;
+  font: 12.5px/1.55 var(--mono);
+}
+
+html[data-theme="dark"] .ss-archive-quote {
+  border-color: #FFFFFF;
+  outline-color: #080B10;
+}
+
+.ss-archive-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ss-archive-actions .button {
+  min-height: 44px;
+}
+
+.ss-archive-voice-btn.is-speaking {
+  background: var(--arch-soft);
+  border-color: var(--arch-accent);
+  color: var(--arch-accent);
+}
+
+.ss-archive-revoke-btn.is-revoked {
+  border-color: var(--hanko);
+  color: var(--hanko);
+  background: color-mix(in srgb, var(--hanko) 12%, var(--surface));
+}
+
+.ss-archive-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: clamp(390px, 50svh, 470px);
+  overflow: hidden;
+}
+
+.ss-archive-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ss-archive-slash {
+  position: absolute;
+  width: 78%;
+  height: 84%;
+  right: 4%;
+  bottom: 0;
+  border-radius: 20px 20px 0 0;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--arch-hair) 32%, transparent) 0%, color-mix(in srgb, var(--arch-soft) 64%, transparent) 62%, transparent 100%);
+  transform: skewX(-8deg);
+  transition: background 0.22s ease;
+}
+
+html[data-theme="dark"] .ss-archive-slash {
+  background: linear-gradient(155deg, color-mix(in srgb, var(--arch-hair) 22%, transparent) 0%, color-mix(in srgb, var(--arch-soft) 50%, transparent) 60%, transparent 100%);
+}
+
+.ss-archive-kanji {
+  position: absolute;
+  right: 8px;
+  top: 12px;
+  writing-mode: vertical-rl;
+  font-family: var(--heading);
+  font-size: clamp(68px, 6vw, 96px);
+  font-weight: 800;
+  line-height: 0.92;
+  color: color-mix(in srgb, var(--arch-accent) 18%, transparent);
+  user-select: none;
+}
+
+.ss-archive-figure {
+  position: relative;
+  z-index: 2;
+  height: 98%;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+  display: block;
+  filter: drop-shadow(0 16px 26px rgb(16 43 65 / 0.16));
+  animation: ss-char-in 0.26s ease both;
+  transition: filter 0.22s ease, opacity 0.22s ease;
+}
+
+.ss-archive[data-revoked="true"] .ss-archive-figure {
+  filter: grayscale(0.95) contrast(1.06) drop-shadow(0 12px 20px rgb(0 0 0 / 0.22));
+  opacity: 0.72;
+}
+
+.ss-archive-stamp {
+  position: absolute;
+  top: 22px;
+  left: 16px;
+  z-index: 4;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 78px;
+  height: 78px;
+  border: 3px solid #E5484D;
+  border-radius: 10px;
+  background: rgba(184, 54, 35, 0.18);
+  color: #E5484D;
+  transform: scale(1.3) rotate(-10deg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html[data-theme="dark"] .ss-archive-stamp {
+  color: #FF9A9E;
+  border-color: #FF8A8E;
+  background: rgba(184, 54, 35, 0.28);
+}
+
+.ss-archive-stamp strong {
+  font: 800 22px/1 var(--mono);
+}
+
+.ss-archive-stamp span {
+  font: 700 9.5px/1.2 var(--mono);
+  letter-spacing: 0.08em;
+  margin-top: 3px;
+}
+
+.ss-archive-stamp.is-visible {
+  opacity: 1;
+  transform: scale(1) rotate(-7deg);
+}
+
+.ss-archive-poses {
+  position: absolute;
+  right: 12px;
+  bottom: 14px;
+  z-index: 5;
+  display: inline-flex;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1.5px solid var(--border);
+  backdrop-filter: blur(6px);
+}
+
+.ss-pose-btn {
+  min-height: 36px;
+  padding: 5px 11px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
   color: var(--muted);
+  font: 600 12px/1.2 var(--mono);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.ss-pose-btn:hover {
+  color: var(--ink);
+  background: var(--bg);
+}
+
+.ss-pose-btn.is-active {
+  background: var(--arch-soft);
+  border-color: var(--arch-accent);
+  color: var(--ink);
 }
 
 /* Phase 3: Sora x Shiro Deltarune Pixel Scroll Companion (bottom-left, clear of Jukebox & F3 rail). */
@@ -1061,8 +1500,17 @@ html[data-theme="dark"] .ss-scope-chip.is-allow {
     margin-top: -12px;
   }
 
-  .ss-role-roster {
+  .ss-archive-grid {
     grid-template-columns: 1fr;
+    padding: 18px 18px 0;
+  }
+
+  .ss-archive-dossier {
+    padding-bottom: 10px;
+  }
+
+  .ss-archive-stage {
+    height: 360px;
   }
 
   /* Keep mobile viewports completely unobstructed by floating scroll companions. */
@@ -1166,19 +1614,44 @@ html[data-theme="dark"] .ss-scope-chip.is-allow {
     grid-template-columns: 1fr;
   }
 
-  .ss-role-card {
-    grid-template-columns: 1fr;
-    gap: 14px;
+  .ss-archive-bar {
+    padding: 10px 12px;
   }
 
-  .ss-role-avatar {
-    width: 84px;
-    height: 84px;
+  .ss-archive-code {
+    display: none;
+  }
+
+  .ss-archive-tabs {
+    width: 100%;
+  }
+
+  .ss-archive-tab {
+    flex: 1 1 140px;
+  }
+
+  .ss-archive-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .ss-archive-stage {
+    height: 320px;
+  }
+
+  .ss-archive-poses {
+    right: 50%;
+    transform: translateX(50%);
+    bottom: 10px;
+  }
+
+  .ss-closing-duo {
+    height: 250px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ss-character-figure {
+  .ss-character-figure,
+  .ss-archive-figure {
     animation: none;
   }
 
@@ -1190,7 +1663,13 @@ html[data-theme="dark"] .ss-scope-chip.is-allow {
   .ss-voice-btn,
   .ss-deck-portrait,
   .ss-deck-portrait img,
-  .ss-companion-avatar {
+  .ss-companion-avatar,
+  .ss-archive-tab,
+  .ss-archive-slash,
+  .ss-archive-figure,
+  .ss-archive-stamp,
+  .ss-stat-fill,
+  .ss-pose-btn {
     transition: none;
   }
 }

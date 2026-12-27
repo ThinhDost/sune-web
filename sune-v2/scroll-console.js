@@ -240,7 +240,7 @@
         const isConsoleTab = pinBox.dataset.activeTab === 'console';
         const desktop = !compact.matches;
         const motionAllowed = !!(window.gsap && window.ScrollTrigger && !reduced.matches && !state.livingMotion?.paused && desktop && isConsoleTab);
-        const fits = pinBox.offsetHeight > 0 && pinBox.offsetHeight <= innerHeight - 92;
+        const fits = pinBox.offsetHeight > 0 && pinBox.offsetHeight <= innerHeight - 68;
         const nextConfig = [motionAllowed, fits, isConsoleTab].join(':');
         if (configuration === nextConfig) return;
         configuration = nextConfig;
@@ -276,7 +276,7 @@
               scrollTrigger: {
                 id: 'sune-console-type',
                 trigger: pinBox,
-                start: fits ? 'top 86px' : 'top 76%',
+                start: fits ? 'top 64px' : 'top 76%',
                 end: fits ? () => `+=${Math.round(innerHeight * 1.45)}` : 'bottom 42%',
                 pin: fits ? pinBox : false,
                 scrub: 0.2,
@@ -571,6 +571,7 @@
       reduced.addEventListener('change', rebuildAll);
       compact.addEventListener('change', rebuildAll);
       rebuildAll();
+      Promise.resolve(document.fonts?.ready).then(() => { if (!disposed) rebuildAll(); });
 
       return {
         enterSandbox,
