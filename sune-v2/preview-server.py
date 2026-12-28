@@ -64,6 +64,9 @@ class PreviewHandler(http.server.SimpleHTTPRequestHandler):
 
     def end_headers(self):
         self.send_header("Accept-Ranges", "bytes")
+        req_path = self.path.split("?", 1)[0].lower()
+        if req_path.endswith(("/", ".html", ".js", ".css")):
+            self.send_header("Cache-Control", "no-store, must-revalidate")
         super().end_headers()
 
     def copyfile(self, source, outputfile):
