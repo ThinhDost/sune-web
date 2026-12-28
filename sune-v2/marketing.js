@@ -4,7 +4,6 @@
   let activeCharacter = 'sora';
   let activeArchiveChar = 'sora';
   let activeArchivePose = 0;
-  let archiveSoraRevoked = false;
   let activeConnector = 'rcon';
   let activeDeckTab = 'console';
   let deckApproved = false;
@@ -18,23 +17,18 @@
         name: 'Sora',
         kanji: 'ソラ',
         role: t('Builder AI', 'AI Xây dựng'),
-        grantTag: 'BUILDER GRANT',
-        tagline: t('World staging & opt-in building under a strict 4,096-block safety cap.', 'Dựng cảnh và xây dựng tự mở dưới giới hạn an toàn cứng 4.096 block.'),
-        pxThumb: 'assets/characters/pixel/sora/sora_px_happy.png',
+        grantTag: 'role: "builder"',
+        tagline: t('Scoped OAuth grant for world staging and bounded building tools without player moderation privileges.', 'OAuth grant giới hạn cho dựng cảnh và công cụ xây dựng trong ngưỡng an toàn, không có quyền kiểm duyệt người chơi.'),
+        pxIdle: 'assets/characters/pixel/sora/sora_px_happy.png',
+        pxTalk: 'assets/characters/pixel/sora/sora_px_happy_talk.png',
         voiceClip: 'assets/characters/voices/sora-online.mp3',
-        quoteActive: t('* Let’s light up Boreal Survival! Just stamp Hanko on my /time and /fill calls.', '* Lên đồ dựng cảnh Boreal Survival nào! Bạn cứ đóng dấu Hanko cho lệnh /time và /fill nhé.'),
-        quoteRevoked: t('* Hey! My token hit HTTP 401 right away… Shiro is still watching 19.9 TPS though.', '* Ủa! Token của mình ăn HTTP 401 ngay lập tức rồi… nhưng Shiro vẫn giữ 19.9 TPS ổn áp đó.'),
-        scopes: [
-          ['allow', 'World (T1)'],
-          ['allow', 'Operator <= 4,096 (T3)'],
-          ['deny', t('No Moderation', 'Cấm Kiểm duyệt')],
-          ['deny', t('Sealed blocked', 'Khóa lệnh phá')]
-        ],
-        stats: [
-          { label: 'AI EYES READ', value: '100%', pct: 100, tone: 'ok' },
-          { label: 'WORLD + /FILL CAP', value: '4,096 BLK', pct: 80, tone: 'accent' },
-          { label: 'MODERATION (T2)', value: 'LOCKED', pct: 0, tone: 'deny' },
-          { label: 'REVOKE ISOLATION', value: '401 < 10ms', pct: 100, tone: 'ok' }
+        quote: t('* My grant unlocks World (T1) and Operator /fill up to 4,096 blocks. Moderation and sealed verbs are rejected at the gate.', '* Grant của mình mở Tầng 1 Thế giới và /fill tối đa 4.096 block. Lệnh kiểm duyệt và lệnh phá hoại đều bị chặn tại cổng.'),
+        contractMeta: 'allowedTiers: ["world", "operator"] · scopes: ["mcp:read", "mcp:write"]',
+        contractRows: [
+          ['get_server_status() · read_console_logs()', t('ALLOW · Read-only', 'CHO PHÉP · Chỉ đọc'), 'allow'],
+          ['run_command (/time, /weather, /save-all)', t('HANKO · Tier 1', 'DUYỆT · Tầng 1'), 'hanko'],
+          ['run_command (/fill <= 4,096, /setblock)', t('HANKO · Tier 3', 'DUYỆT · Tầng 3'), 'hanko'],
+          ['run_command (/kick, /ban, /stop, /op)', t('BLOCKED · Role & Seal', 'CHẶN · Vai trò & Niêm phong'), 'deny']
         ],
         poses: [
           { label: t('Wave', 'Chào'), img: 'assets/characters/sora-hero-wave.webp', w: 736, h: 1152, alt: t('Sora waving cheerfully in full-body anime art', 'Sora vẫy tay hào hứng toàn thân') },
@@ -48,23 +42,18 @@
         name: 'Shiro',
         kanji: 'シロ',
         role: t('Steward AI', 'AI Quản gia'),
-        grantTag: 'STEWARD GRANT',
-        tagline: t('Read-only TPS diagnostics, IP-scrubbed logs, and safe world saves that never drop.', 'Chẩn đoán TPS chỉ đọc, nhật ký ẩn IP và lưu thế giới an toàn không bao giờ gián đoạn.'),
-        pxThumb: 'assets/characters/pixel/shiro/shiro_px_smug.png',
+        grantTag: 'role: "steward"',
+        tagline: t('Minimal-privilege OAuth grant for live TPS monitoring, IP-scrubbed logs, and safe world saves.', 'OAuth grant quyền tối thiểu để theo dõi TPS, đọc nhật ký đã ẩn IP và lưu thế giới an toàn.'),
+        pxIdle: 'assets/characters/pixel/shiro/shiro_px_smug.png',
+        pxTalk: 'assets/characters/pixel/shiro/shiro_px_smug_talk.png',
         voiceClip: 'assets/characters/voices/shiro-eyes.mp3',
-        quoteActive: t('* 19.9 TPS and clean logs. Even if Sora gets revoked to 401, my Steward token stays 200 OK.', '* 19.9 TPS và nhật ký sạch bóng. Dù Sora bị thu hồi 401, token Steward của mình vẫn 200 OK.'),
-        quoteRevoked: t('* Sora’s grant is quarantined at 401. My read-only AI Eyes stream is completely unaffected.', '* Quyền của Sora đã cách ly ở 401. Luồng AI Eyes chỉ đọc của mình hoàn toàn không bị ảnh hưởng.'),
-        scopes: [
-          ['allow', 'AI Eyes (Read)'],
-          ['allow', 'World saves (T1)'],
-          ['deny', t('No Operator /fill', 'Cấm Operator /fill')],
-          ['deny', t('Sealed blocked', 'Khóa lệnh phá')]
-        ],
-        stats: [
-          { label: 'AI EYES READ', value: '100%', pct: 100, tone: 'ok' },
-          { label: 'WORLD SAVES (T1)', value: 'HANKO', pct: 65, tone: 'accent' },
-          { label: 'OPERATOR /FILL', value: 'LOCKED', pct: 0, tone: 'deny' },
-          { label: 'UPTIME ON SORA 401', value: '200 OK', pct: 100, tone: 'ok' }
+        quote: t('* My token is issued separately from Sora’s. Revoking one OAuth grant only invalidates that token on the gateway.', '* Token của mình được cấp tách biệt với Sora. Thu hồi một OAuth grant chỉ vô hiệu hóa đúng token đó trên gateway.'),
+        contractMeta: 'allowedTiers: ["world"] · scopes: ["mcp:read", "mcp:write"]',
+        contractRows: [
+          ['get_server_status() · read_console_logs()', t('ALLOW · Read-only', 'CHO PHÉP · Chỉ đọc'), 'allow'],
+          ['save_world() · run_command (/time, /weather)', t('HANKO · Tier 1', 'DUYỆT · Tầng 1'), 'hanko'],
+          ['run_command (/fill, /setblock, /give)', t('DENIED · Outside role', 'TỪ CHỐI · Ngoài vai trò'), 'deny'],
+          ['run_command (/kick, /ban, /stop, /op)', t('BLOCKED · Role & Seal', 'CHẶN · Vai trò & Niêm phong'), 'deny']
         ],
         poses: [
           { label: t('Smug', 'Tự tin'), img: 'assets/characters/shiro-hero-smug.webp', w: 614, h: 1130, alt: t('Shiro smiling smugly in full-body anime art', 'Shiro mỉm cười tự tin toàn thân') },
@@ -693,60 +682,59 @@
               ${(() => {
                 const archiveMap = buildArchiveModel(t);
                 const op = archiveMap[activeArchiveChar] || archiveMap.sora;
-                const isRevokedView = op.id === 'sora' && archiveSoraRevoked;
-                const poseIdx = isRevokedView ? 2 : (activeArchivePose % op.poses.length);
+                const poseIdx = activeArchivePose % op.poses.length;
                 const pose = op.poses[poseIdx] || op.poses[0];
-                return `<div class="ss-archive reveal" data-archive data-character="${op.id}" data-revoked="${isRevokedView}" aria-label="${t('AI Operator Archive','Hồ sơ nhân vật AI')}">
+                return `<div class="ss-archive reveal" data-archive data-character="${op.id}" aria-label="${t('Multi-agent role presets','Hồ sơ phân quyền đa tác nhân AI')}">
                   <div class="ss-archive-bar">
-                    <div class="ss-archive-tabs" role="group" aria-label="${t('Select AI operator profile','Chọn hồ sơ nhân vật AI')}">
+                    <div class="ss-archive-tabs" role="group" aria-label="${t('Select AI role preset','Chọn vai trò nhân vật AI')}">
                       ${['sora','shiro'].map(cid => {
                         const item = archiveMap[cid];
                         const on = cid === op.id;
                         return `<button type="button" class="ss-archive-tab${on ? ' is-active' : ''}" data-archive-char="${cid}" aria-pressed="${on}">
-                          <img src="${item.pxThumb}" alt="" width="48" height="48" aria-hidden="true">
+                          <img src="${item.pxIdle}" alt="" width="48" height="48" aria-hidden="true">
                           <span><strong>${item.index} ${item.name}</strong><small>${item.role}</small></span>
                         </button>`;
                       }).join('')}
                     </div>
-                    <span class="ss-archive-code" aria-hidden="true">// OPERATOR ARCHIVE</span>
+                    <span class="ss-archive-code" aria-hidden="true">// ROLE PRESET · OAUTH 2.1</span>
                   </div>
                   <div class="ss-archive-grid">
                     <div class="ss-archive-dossier">
                       <div class="ss-archive-title-row">
                         <h3 data-archive-name>${op.name} <span>${op.kanji}</span></h3>
-                        <span class="ss-archive-grant" data-archive-grant>${op.grantTag}</span>
-                        <span class="ss-archive-state${isRevokedView ? ' is-revoked' : ''}" data-archive-state>${isRevokedView ? 'HTTP 401 · REVOKED' : '200 OK · ACTIVE'}</span>
+                        <code class="ss-archive-grant" data-archive-grant>${op.grantTag}</code>
                       </div>
                       <p class="ss-archive-tagline" data-archive-tagline>${op.tagline}</p>
-                      <div class="ss-archive-stats" data-archive-stats>
-                        ${op.stats.map(st => `<div class="ss-stat-row is-${st.tone}">
-                          <div class="ss-stat-meta"><span>${st.label}</span><strong>${st.value}</strong></div>
-                          <div class="ss-stat-track" aria-hidden="true"><span class="ss-stat-fill" style="width:${st.pct}%"></span></div>
-                        </div>`).join('')}
+                      <div class="ss-grant-contract">
+                        <div class="ss-grant-contract-meta" data-archive-contract-meta>${op.contractMeta}</div>
+                        <div class="ss-grant-rows" data-archive-contract-rows>
+                          ${op.contractRows.map(([tool, policy, kind]) => `<div class="ss-grant-row">
+                            <code>${tool}</code>
+                            <span class="ss-grant-pill is-${kind}">${policy}</span>
+                          </div>`).join('')}
+                        </div>
                       </div>
-                      <div class="ss-archive-scopes" data-archive-scopes>
-                        ${op.scopes.map(([kind, label]) => `<span class="ss-scope-chip is-${kind}">${label}</span>`).join('')}
+                      <div class="ss-archive-deltarune" role="region" aria-label="${t('Character note','Lời thoại nhân vật')}">
+                        <div class="ss-archive-deltarune-avatar">
+                          <img data-archive-px src="${op.pxIdle}" alt="${op.name}" width="48" height="48" decoding="async">
+                        </div>
+                        <div class="ss-archive-deltarune-text">
+                          <div class="ss-archive-deltarune-speaker" data-archive-speaker>${op.name} <span>· ${op.role}</span></div>
+                          <p class="ss-archive-quote" data-archive-quote aria-live="polite">${op.quote}</p>
+                        </div>
+                        <button type="button" class="ss-voice-btn ss-archive-voice-btn" data-archive-voice aria-pressed="false" aria-label="${t('Play character voice line','Phát tiếng thoại nhân vật')}" title="${t('Play voice','Phát tiếng thoại')}">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+                          <span data-archive-voice-label>${t('Voice','Thoại')}</span>
+                        </button>
                       </div>
-                      <p class="ss-archive-quote" data-archive-quote aria-live="polite">${archiveSoraRevoked ? op.quoteRevoked : op.quoteActive}</p>
-                      <div class="ss-archive-actions">
-                        <button type="button" class="button secondary small ss-archive-voice-btn" data-archive-voice aria-pressed="false">
-                          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
-                          <span data-archive-voice-label>${t('Voice sample','Nghe thoại')}</span>
-                        </button>
-                        <button type="button" class="button secondary small ss-archive-revoke-btn${archiveSoraRevoked ? ' is-revoked' : ''}" data-archive-revoke aria-pressed="${archiveSoraRevoked}">
-                          ${i('shield', 15)}
-                          <span data-archive-revoke-label>${archiveSoraRevoked ? t('Restore Sora grant','Khôi phục quyền Sora') : t('Simulate Sora 401','Thử Thu hồi Sora 401')}</span>
-                        </button>
+                      <div class="ss-archive-foot-link">
+                        <a class="text-link" href="#/dashboard/permissions?demo=1">${t('Inspect & edit real agent grants in Workspace','Xem & chỉnh sửa grant thật trong Không gian làm việc')}</a>
                       </div>
                     </div>
                     <div class="ss-archive-stage">
                       <div class="ss-archive-backdrop" aria-hidden="true">
                         <div class="ss-archive-slash"></div>
                         <span class="ss-archive-kanji" data-archive-kanji>${op.kanji}</span>
-                      </div>
-                      <div class="ss-archive-stamp${isRevokedView ? ' is-visible' : ''}" data-archive-stamp aria-hidden="true">
-                        <strong>401</strong>
-                        <span>REVOKED</span>
                       </div>
                       <img class="ss-archive-figure" data-archive-figure src="${pose.img}" alt="${pose.alt}" width="${pose.w}" height="${pose.h}" loading="lazy" decoding="async">
                       <div class="ss-archive-poses" data-archive-poses role="group" aria-label="${t('Switch character standing pose','Đổi dáng đứng nhân vật')}">
@@ -1147,39 +1135,84 @@
           consoleController?.replaySetupCode?.();
         }
       };
-      let archiveVoiceTimer = 0;
-      const stopArchiveVoice = () => {
-        if (archiveVoiceTimer) { clearTimeout(archiveVoiceTimer); archiveVoiceTimer = 0; }
-        const btn = root.querySelector('[data-archive-voice]');
-        if (btn) {
-          btn.classList.remove('is-speaking');
-          btn.setAttribute('aria-pressed', 'false');
-          const lbl = btn.querySelector('[data-archive-voice-label]');
-          if (lbl) lbl.textContent = api.t('Voice sample', 'Nghe thoại');
-        }
-      };
-      cleanups.push(stopArchiveVoice);
+      let archiveTypeTimer = 0;
+      let archiveTalkInterval = 0;
+      let archiveTalkStopTimer = 0;
+      let archiveAudio = null;
+      let archiveSpeaking = false;
 
-      const updateArchiveInPlace = (nextChar, nextPose, toggleRevoke, focusSelector) => {
-        stopArchiveVoice();
+      const setArchiveVoiceUi = (speaking) => {
+        archiveSpeaking = speaking;
+        const btn = root.querySelector('[data-archive-voice]');
+        if (!btn) return;
+        btn.classList.toggle('is-speaking', speaking);
+        btn.setAttribute('aria-pressed', String(speaking));
+        btn.setAttribute('aria-label', speaking ? api.t('Stop character voice', 'Dừng tiếng thoại') : api.t('Play character voice line', 'Phát tiếng thoại nhân vật'));
+        const lbl = btn.querySelector('[data-archive-voice-label]');
+        if (lbl) lbl.textContent = speaking ? api.t('Stop', 'Dừng') : api.t('Voice', 'Thoại');
+      };
+
+      const stopArchiveVoice = (restoreText = true) => {
+        if (archiveTypeTimer) { clearInterval(archiveTypeTimer); archiveTypeTimer = 0; }
+        if (archiveTalkInterval) { clearInterval(archiveTalkInterval); archiveTalkInterval = 0; }
+        if (archiveTalkStopTimer) { clearTimeout(archiveTalkStopTimer); archiveTalkStopTimer = 0; }
+        if (archiveAudio) {
+          try { archiveAudio.pause(); archiveAudio.currentTime = 0; } catch {}
+          archiveAudio = null;
+        }
+        const op = buildArchiveModel(api.t)[activeArchiveChar] || buildArchiveModel(api.t).sora;
+        const pxEl = root.querySelector('[data-archive-px]');
+        const quoteEl = root.querySelector('[data-archive-quote]');
+        if (pxEl) pxEl.setAttribute('src', op.pxIdle);
+        if (restoreText && quoteEl) quoteEl.textContent = op.quote;
+        setArchiveVoiceUi(false);
+      };
+      cleanups.push(() => stopArchiveVoice(false));
+
+      const runArchiveSynthVoice = (op) => {
+        const pxEl = root.querySelector('[data-archive-px]');
+        const quoteEl = root.querySelector('[data-archive-quote]');
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const fullChars = [...op.quote];
+        let idx = 0;
+        let mouthOpen = false;
+        if (quoteEl && !reduced) quoteEl.textContent = '';
+
+        archiveTypeTimer = setInterval(() => {
+          idx += 1;
+          const ch = fullChars[idx - 1] || '';
+          if (quoteEl && !reduced) quoteEl.textContent = fullChars.slice(0, idx).join('');
+          if (ch.trim() && ch !== '*') {
+            if (idx % 2 === 1) playRpgBlip(op.id, idx);
+            if (pxEl && !reduced) {
+              mouthOpen = !mouthOpen;
+              pxEl.setAttribute('src', mouthOpen ? op.pxTalk : op.pxIdle);
+            }
+          }
+          if (idx >= fullChars.length) {
+            stopArchiveVoice(true);
+          }
+        }, op.id === 'sora' ? 34 : 44);
+      };
+
+      const updateArchiveInPlace = (nextChar, nextPose, focusSelector) => {
+        stopArchiveVoice(false);
         const archiveMap = buildArchiveModel(api.t);
+        const charChanged = Boolean(nextChar && archiveMap[nextChar] && nextChar !== activeArchiveChar);
         if (nextChar && archiveMap[nextChar]) {
-          if (nextChar !== activeArchiveChar) activeArchivePose = 0;
+          if (charChanged) activeArchivePose = 0;
           activeArchiveChar = nextChar;
         }
-        if (typeof toggleRevoke === 'boolean') archiveSoraRevoked = toggleRevoke;
         const op = archiveMap[activeArchiveChar] || archiveMap.sora;
-        const isRevokedView = op.id === 'sora' && archiveSoraRevoked;
         if (typeof nextPose === 'number' && !Number.isNaN(nextPose)) {
           activeArchivePose = ((nextPose % op.poses.length) + op.poses.length) % op.poses.length;
         }
-        const poseIdx = isRevokedView ? 2 : (activeArchivePose % op.poses.length);
+        const poseIdx = activeArchivePose % op.poses.length;
         const pose = op.poses[poseIdx] || op.poses[0];
         const box = root.querySelector('[data-archive]');
         if (!box) return;
 
         box.dataset.character = op.id;
-        box.dataset.revoked = String(isRevokedView);
         box.querySelectorAll('[data-archive-char]').forEach((btn) => {
           const on = btn.dataset.archiveChar === op.id;
           btn.classList.toggle('is-active', on);
@@ -1187,41 +1220,26 @@
         });
         const nameEl = box.querySelector('[data-archive-name]');
         const grantEl = box.querySelector('[data-archive-grant]');
-        const stateEl = box.querySelector('[data-archive-state]');
         const taglineEl = box.querySelector('[data-archive-tagline]');
-        const statsEl = box.querySelector('[data-archive-stats]');
-        const scopesEl = box.querySelector('[data-archive-scopes]');
+        const metaEl = box.querySelector('[data-archive-contract-meta]');
+        const rowsEl = box.querySelector('[data-archive-contract-rows]');
+        const pxEl = box.querySelector('[data-archive-px]');
+        const speakerEl = box.querySelector('[data-archive-speaker]');
         const quoteEl = box.querySelector('[data-archive-quote]');
-        const revokeBtn = box.querySelector('[data-archive-revoke]');
-        const revokeLbl = box.querySelector('[data-archive-revoke-label]');
         const kanjiEl = box.querySelector('[data-archive-kanji]');
-        const stampEl = box.querySelector('[data-archive-stamp]');
         const figureEl = box.querySelector('[data-archive-figure]');
         const posesEl = box.querySelector('[data-archive-poses]');
 
         if (nameEl) nameEl.innerHTML = `${op.name} <span>${op.kanji}</span>`;
         if (grantEl) grantEl.textContent = op.grantTag;
-        if (stateEl) {
-          stateEl.textContent = isRevokedView ? 'HTTP 401 · REVOKED' : '200 OK · ACTIVE';
-          stateEl.classList.toggle('is-revoked', isRevokedView);
-        }
         if (taglineEl) taglineEl.textContent = op.tagline;
-        if (statsEl) {
-          statsEl.innerHTML = op.stats.map(st => `<div class="ss-stat-row is-${st.tone}"><div class="ss-stat-meta"><span>${st.label}</span><strong>${st.value}</strong></div><div class="ss-stat-track" aria-hidden="true"><span class="ss-stat-fill" style="width:${st.pct}%"></span></div></div>`).join('');
+        if (metaEl) metaEl.textContent = op.contractMeta;
+        if (rowsEl) {
+          rowsEl.innerHTML = op.contractRows.map(([tool, policy, kind]) => `<div class="ss-grant-row"><code>${tool}</code><span class="ss-grant-pill is-${kind}">${policy}</span></div>`).join('');
         }
-        if (scopesEl) {
-          scopesEl.innerHTML = op.scopes.map(([kind, label]) => `<span class="ss-scope-chip is-${kind}">${label}</span>`).join('');
-        }
-        if (quoteEl) quoteEl.textContent = archiveSoraRevoked ? op.quoteRevoked : op.quoteActive;
-        if (revokeBtn) {
-          revokeBtn.classList.toggle('is-revoked', archiveSoraRevoked);
-          revokeBtn.setAttribute('aria-pressed', String(archiveSoraRevoked));
-        }
-        if (revokeLbl) {
-          revokeLbl.textContent = archiveSoraRevoked ? api.t('Restore Sora grant', 'Khôi phục quyền Sora') : api.t('Simulate Sora 401', 'Thử Thu hồi Sora 401');
-        }
+        if (speakerEl) speakerEl.innerHTML = `${op.name} <span>· ${op.role}</span>`;
+        if (quoteEl) quoteEl.textContent = op.quote;
         if (kanjiEl) kanjiEl.textContent = op.kanji;
-        if (stampEl) stampEl.classList.toggle('is-visible', isRevokedView);
         if (figureEl && figureEl.getAttribute('src') !== pose.img) {
           figureEl.setAttribute('src', pose.img);
           figureEl.setAttribute('alt', pose.alt);
@@ -1234,51 +1252,73 @@
         if (posesEl) {
           posesEl.innerHTML = op.poses.map((p, idx) => `<button type="button" class="ss-pose-btn${idx === poseIdx ? ' is-active' : ''}" data-archive-pose="${idx}" aria-pressed="${idx === poseIdx}">${p.label}</button>`).join('');
         }
+        if (pxEl) {
+          pxEl.setAttribute('alt', op.name);
+          pxEl.setAttribute('src', op.pxIdle);
+          const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if (charChanged && !reduced) {
+            let open = true;
+            pxEl.setAttribute('src', op.pxTalk);
+            archiveTalkInterval = setInterval(() => {
+              open = !open;
+              pxEl.setAttribute('src', open ? op.pxTalk : op.pxIdle);
+            }, 160);
+            archiveTalkStopTimer = setTimeout(() => {
+              if (archiveTalkInterval) { clearInterval(archiveTalkInterval); archiveTalkInterval = 0; }
+              archiveTalkStopTimer = 0;
+              if (!archiveSpeaking) pxEl.setAttribute('src', op.pxIdle);
+            }, 1100);
+          }
+        }
         if (focusSelector) box.querySelector(focusSelector)?.focus({ preventScroll: true });
       };
 
-      const playArchiveVoice = () => {
-        const btn = root.querySelector('[data-archive-voice]');
-        if (!btn) return;
-        if (btn.classList.contains('is-speaking')) { stopArchiveVoice(); return; }
-        stopVoicePlayback(true);
-        stopArchiveVoice();
-        const op = buildArchiveModel(api.t)[activeArchiveChar] || buildArchiveModel(api.t).sora;
-        const quote = archiveSoraRevoked ? op.quoteRevoked : op.quoteActive;
-        btn.classList.add('is-speaking');
-        btn.setAttribute('aria-pressed', 'true');
-        const lbl = btn.querySelector('[data-archive-voice-label]');
-        if (lbl) lbl.textContent = api.t('Playing…', 'Đang phát…');
-
-        // Synthesize short Deltarune-style character voice cadence matching Sora/Shiro pitch.
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) {
-          try {
-            if (!voiceCtx) voiceCtx = new AC();
-            if (voiceCtx.state === 'suspended') voiceCtx.resume();
-            const baseHz = op.id === 'sora' ? 580 : 305;
-            const steps = Math.min(18, Math.max(8, Math.floor(quote.length / 4)));
-            const now = voiceCtx.currentTime;
-            for (let k = 0; k < steps; k += 1) {
-              const osc = voiceCtx.createOscillator();
-              const gain = voiceCtx.createGain();
-              osc.type = op.id === 'sora' ? 'triangle' : 'sine';
-              osc.frequency.setValueAtTime(baseHz + ((k * 37) % 70) - 20, now + k * 0.068);
-              gain.gain.setValueAtTime(0.0001, now + k * 0.068);
-              gain.gain.exponentialRampToValueAtTime(0.045, now + k * 0.068 + 0.01);
-              gain.gain.exponentialRampToValueAtTime(0.0001, now + k * 0.068 + 0.052);
-              osc.connect(gain);
-              gain.connect(voiceCtx.destination);
-              osc.start(now + k * 0.068);
-              osc.stop(now + k * 0.068 + 0.056);
-            }
-          } catch {}
+      const toggleArchiveVoice = async () => {
+        if (archiveSpeaking) {
+          stopArchiveVoice(true);
+          return;
         }
-        archiveVoiceTimer = setTimeout(stopArchiveVoice, 1300);
+        stopVoicePlayback(true);
+        stopArchiveVoice(false);
+        const op = buildArchiveModel(api.t)[activeArchiveChar] || buildArchiveModel(api.t).sora;
+        const pxEl = root.querySelector('[data-archive-px]');
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        setArchiveVoiceUi(true);
+
+        const manifest = await loadVoiceManifest();
+        if (!archiveSpeaking) return;
+        const clipFile = manifest && typeof manifest[`${op.id}-archive`] === 'string' ? manifest[`${op.id}-archive`] : '';
+        if (clipFile && typeof Audio !== 'undefined') {
+          const audio = new Audio(`assets/characters/voices/${clipFile}`);
+          archiveAudio = audio;
+          let fellBack = false;
+          const fallback = () => {
+            if (fellBack || archiveAudio !== audio) return;
+            fellBack = true;
+            archiveAudio = null;
+            runArchiveSynthVoice(op);
+          };
+          audio.addEventListener('error', fallback, { once: true });
+          audio.addEventListener('ended', () => {
+            if (archiveAudio === audio) stopArchiveVoice(true);
+          }, { once: true });
+          audio.addEventListener('playing', () => {
+            if (archiveAudio !== audio || !pxEl || reduced) return;
+            let open = true;
+            pxEl.setAttribute('src', op.pxTalk);
+            archiveTalkInterval = setInterval(() => {
+              open = !open;
+              pxEl.setAttribute('src', open ? op.pxTalk : op.pxIdle);
+            }, 145);
+          }, { once: true });
+          audio.play().catch(fallback);
+          return;
+        }
+        runArchiveSynthVoice(op);
       };
 
       const delegatedClick = (event) => {
-        if (event.target.closest('[data-hero-voice]')) { toggleHeroVoice(); return; }
+        if (event.target.closest('[data-hero-voice]')) { stopArchiveVoice(true); toggleHeroVoice(); return; }
         const charPick = event.target.closest('[data-char-pick]');
         if (charPick) { updateHeroInPlace(activeScene, charPick.dataset.charPick); return; }
         const slide = event.target.closest('[data-anime-slide]');
@@ -1288,16 +1328,8 @@
         const archChar = event.target.closest('[data-archive-char]');
         if (archChar) { updateArchiveInPlace(archChar.dataset.archiveChar); return; }
         const archPose = event.target.closest('[data-archive-pose]');
-        if (archPose) {
-          if (activeArchiveChar === 'sora' && archiveSoraRevoked) archiveSoraRevoked = false;
-          updateArchiveInPlace(activeArchiveChar, Number(archPose.dataset.archivePose));
-          return;
-        }
-        if (event.target.closest('[data-archive-voice]')) { playArchiveVoice(); return; }
-        if (event.target.closest('[data-archive-revoke]')) {
-          updateArchiveInPlace(activeArchiveChar, null, !archiveSoraRevoked);
-          return;
-        }
+        if (archPose) { updateArchiveInPlace(activeArchiveChar, Number(archPose.dataset.archivePose)); return; }
+        if (event.target.closest('[data-archive-voice]')) { toggleArchiveVoice(); return; }
         const deckTab = event.target.closest('[data-deck-tab]');
         if (deckTab) {
           activeDeckTab = deckTab.dataset.deckTab;
