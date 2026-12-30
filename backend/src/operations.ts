@@ -7,14 +7,28 @@ import { adminAccess,prior,record } from './lifecycle.js';
 import { serverAccess,policyDTO } from './reads.js';
 import { agentAccess,type AgentProps } from './agent-access.js';
 import { connectorIdentity,lockedConnector } from './connector.js';
-import { canonicalArguments,classifyMinecraftCommand,jobHash,operationGroup,sanitizeActorLabel,uuidPattern,type CommandTier,type WriteTool,type OperationJob } from './operation-contract.js';
+import { canonicalArguments,classifyMinecraftCommand,extractModNamespaces,jobHash,operationGroup,sanitizeActorLabel,uuidPattern,type CommandTier,type SceneBlueprint,type WriteTool,type OperationJob } from './operation-contract.js';
+import { extractAllowedModsFromRules } from './server-capabilities.js';
 
 type Row=pg.QueryResultRow;
 type Context={workspaceId:string;userId:string;requestId:string;method:string;path:string;key:string};
 const notFound=()=>new ApiError(404,'NOT_FOUND','Resource not found');
+const modSlugPattern=/^[a-z][a-z0-9_-]{1,31}$/;
 function requiredTier(tool:WriteTool,args:unknown):CommandTier {
   if(tool==='run_command')return classifyMinecraftCommand((args as {command?:unknown})?.command).tier;
+  if(tool==='stage_event_scene')return 'operator';
   return 'world';
+}
+function missingModNamespaces(tool:WriteTool,args:unknown,rules:Record<string,unknown>|null|undefined):string[] {
+  if(tool!=='stage_event_scene')return [];
+  const bp=args as SceneBlueprint;
+  const needed=new Set<string>(bp.modNamespaces ?? []);
+  for(const beat of bp.beats ?? []) {
+    for(const ns of extractModNamespaces(beat.command))needed.add(ns);
+  }
+  if(!needed.size)return [];
+  const allowed=new Set(extractAllowedModsFromRules(rules));
+  return [...needed].filter(ns=>!allowed.has(ns)).sort();
 }
 export function operationDTO(row:Row) {
   return {id:row.id,serverId:row.server_id,instanceId:row.instance_id,tool:row.tool,arguments:row.arguments,payloadHash:row.payload_hash,
@@ -69,8 +83,10 @@ async function authority(client:pg.PoolClient,row:Row,approved:boolean) {
   try {
     const tier=requiredTier(row.tool as WriteTool,row.arguments);
     const grantTierOk=Array.isArray(grant?.allowed_tiers) && grant.allowed_tiers.includes(tier);
-    const connectorTierOk=row.tool!=='run_command' || (Array.isArray(report?.body?.commandTiers) && report.body.commandTiers.includes(tier));
-    tierAllowed=grantTierOk && connectorTierOk;
+    const needsConnectorTier=row.tool==='run_command' || row.tool==='stage_event_scene';
+    const connectorTierOk=!needsConnectorTier || (Array.isArray(report?.body?.commandTiers) && report.body.commandTiers.includes(tier));
+    const modsOk=missingModNamespaces(row.tool as WriteTool,row.arguments,policy?.rules).length===0;
+    tierAllowed=grantTierOk && connectorTierOk && modsOk;
   }catch{tierAllowed=false;}
   return Boolean(grant?.state==='active' && grant.expires_at>now && grant.revision===row.grant_revision && grant.scopes.includes('mcp:write') &&
     grant.user_id===row.requester_id && grant.client_id===row.client_id && grant.instance_id===row.instance_id && grant.binding_version===row.binding_version &&
@@ -102,6 +118,8 @@ export async function proposeOperation(pool:pg.Pool,config:Config,instanceId:str
     if(!grant || !connector || !grant.scopes.includes('mcp:write'))throw new ApiError(403,'WRITE_SCOPE_REQUIRED','Authorize mcp:write for a supported connector');
     const tier=requiredTier(tool,args);
     if(!Array.isArray(grant.allowed_tiers) || !grant.allowed_tiers.includes(tier))throw new ApiError(403,'AGENT_ROLE_RESTRICTED','This agent role is not permitted for this command tier');
+    const missingMods=missingModNamespaces(tool,args,live.rules);
+    if(missingMods.length)throw new ApiError(403,'MOD_NAMESPACE_NOT_ALLOWED',`Enable mod namespace(s) in server policy before staging this scene: ${missingMods.join(', ')}`);
     // Expired proposals must not consume capacity just because no admin has
     // opened their history yet. Read/poll still reconciles their stored state.
     const limits=(await client.query("SELECT count(*) FILTER(WHERE state='executing' OR (state IN ('pending','approved') AND expires_at>clock_timestamp()))::int AS pending,count(*) FILTER(WHERE grant_id=$2 AND created_at>clock_timestamp()-interval '1 minute')::int AS recent FROM operations WHERE workspace_id=$1",[props.workspaceId,props.grantId])).rows[0];
@@ -170,12 +188,22 @@ export async function decideOperation(pool:pg.Pool,config:Config,ctx:Context,ser
     await record(client,ctx,body,id,'operation.'+(decision==='approve'?'approved':'rejected'),'operation');return operationDTO({...row,_agent_name:agentName});
   });
 }
-export async function updateApprovalPolicy(pool:pg.Pool,config:Config,ctx:Context,serverId:string,rules:{messages:'approval'|'block';commands:'approval'|'block';moderate?:'approval'|'block'},revision:number) {
-  const body={rules,revision};return transaction(pool,async client=>{
+export async function updateApprovalPolicy(pool:pg.Pool,config:Config,ctx:Context,serverId:string,input:{messages:'approval'|'block';commands:'approval'|'block';moderate?:'approval'|'block';allowedMods?:string[]},revision:number) {
+  const normalizedMods=input.allowedMods===undefined?undefined:[...new Set(input.allowedMods.map(m=>m.trim().toLowerCase()).filter(m=>modSlugPattern.test(m) && m!=='minecraft' && m!=='sune'))].sort().slice(0,40);
+  const body={rules:{messages:input.messages,commands:input.commands,...(input.moderate?{moderate:input.moderate}:{})},...(normalizedMods!==undefined?{allowedMods:normalizedMods}:{}),revision};
+  return transaction(pool,async client=>{
     await adminAccess(client,ctx.workspaceId,ctx.userId,true);const server=await serverAccess(client as unknown as pg.Pool,config,ctx.workspaceId,serverId,ctx.userId);
     if(await prior(client,ctx,body))return policyDTO(server);
     if(server.policy_revision!==revision)throw new ApiError(412,'REVISION_CONFLICT','Refresh the policy first');
-    await client.query('UPDATE policies SET rules=rules||$3::jsonb,revision=revision+1 WHERE workspace_id=$1 AND server_id=$2',[ctx.workspaceId,serverId,rules]);
+    const nextRules:Record<string,string>={...(server.rules ?? {})};
+    nextRules.messages=input.messages;
+    nextRules.commands=input.commands;
+    if(input.moderate!==undefined)nextRules.moderate=input.moderate;
+    if(normalizedMods!==undefined) {
+      for(const key of Object.keys(nextRules))if(key.startsWith('mod:'))delete nextRules[key];
+      for(const slug of normalizedMods)nextRules['mod:'+slug]='allow';
+    }
+    await client.query('UPDATE policies SET rules=$3::jsonb,revision=revision+1 WHERE workspace_id=$1 AND server_id=$2',[ctx.workspaceId,serverId,nextRules]);
     await record(client,ctx,body,serverId,'policy.updated','server');return policyDTO(await serverAccess(client as unknown as pg.Pool,config,ctx.workspaceId,serverId,ctx.userId));
   });
 }

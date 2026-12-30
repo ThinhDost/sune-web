@@ -4,6 +4,7 @@ import type { Config } from './config.js';
 import { ApiError } from './security.js';
 import { metricNames, policyDefaults, tools } from './registry.js';
 import { writeTools, type WriteTool } from './operation-contract.js';
+import { extractAllowedModsFromRules, normalizeStoredCapabilities } from './server-capabilities.js';
 
 export async function workspaceAccess(pool: pg.Pool, workspaceId: string, userId: string) {
   const result = await pool.query('SELECT w.*,m.role FROM workspaces w JOIN memberships m ON m.workspace_id=w.id WHERE w.id=$1 AND m.user_id=$2',[workspaceId,userId]);
@@ -22,8 +23,9 @@ export function workspaceDTO(row: pg.QueryResultRow) { return { id:row.id,name:r
 export function serverDTO(row: pg.QueryResultRow) { return { id:row.id,workspaceId:row.workspace_id,name:row.name,connectionId:row.connection_id,hostType:row.host_type,externalServerId:row.external_server_id,revision:row.revision,createdAt:row.created_at.toISOString() }; }
 export function capabilities(server:pg.QueryResultRow) { return tools.map(tool => {
   const isWrite=writeTools.includes(tool.name as WriteTool);
-  const supported=tool.name==='get_operation'?server.capabilities?.includes('get_server_status'):
-    (tool.readOnly || isWrite) && server.capabilities?.includes(tool.name);
+  const supported=(tool.name==='get_operation' || tool.name==='get_server_capabilities')
+    ? server.capabilities?.includes('get_server_status') || server.capabilities?.includes(tool.name)
+    : (tool.readOnly || isWrite) && server.capabilities?.includes(tool.name);
   return {tool:tool.name,supported:Boolean(supported),reason:supported?null:isWrite?'HOST_WRITE_UNAVAILABLE':tool.readOnly?'UNSUPPORTED':'NOT_IMPLEMENTED',revision:server.binding_version,features:[]};
 }); }
 function deterministicEntryId(serverId: string, index: number, occurredAt: string, text: string) {
@@ -56,7 +58,7 @@ export function snapshotFromObservation(config: Config, server: pg.QueryResultRo
       serverId:server.id, observedAt:null,receivedAt:null,source:{kind:server.provenance,connectionId:server.connection_id,adapterVersion:null},
       connectionState:server.connection_state==='revoked' ? 'revoked' : 'unreachable',serverState:'unknown',freshness:{state:'unavailable',maxAgeSeconds:30},
       metrics:Object.fromEntries(metricNames.map(name => [name,null])),metricAvailability:Object.fromEntries(metricNames.map(name => [name,'no_sample'])),
-      software:null,world:null,lastRestartAt:null,mspt:null,plugins:null,capabilities:capabilities(server)
+      software:null,world:null,lastRestartAt:null,mspt:null,plugins:null,serverCapabilities:null,capabilities:capabilities(server)
     };
   }
   const data = observation.payload;
@@ -72,6 +74,7 @@ export function snapshotFromObservation(config: Config, server: pg.QueryResultRo
     software:data.software ?? null,world:data.world ?? null,lastRestartAt:data.lastRestartAt ?? null,
     mspt:typeof data.mspt==='number' ? data.mspt : null,
     plugins:Array.isArray(data.plugins) ? data.plugins : null,
+    serverCapabilities:normalizeStoredCapabilities(data.serverCapabilities,data.software,data.plugins),
     capabilities:capabilities(server)
   };
 }
@@ -80,7 +83,8 @@ export async function snapshot(pool: pg.Pool, config: Config, server: pg.QueryRe
   return snapshotFromObservation(config, server, result.rows[0]);
 }
 export function policyDTO(server: pg.QueryResultRow) {
-  return { serverId:server.id,revision:server.policy_revision,rules:server.rules ?? policyDefaults,effectiveTools:capabilities(server).map(tool => ({tool:tool.tool,mode:server.rules[tools.find(item=>item.name===tool.tool)!.group],supported:tool.supported,reason:tool.reason})) };
+  const rules = server.rules ?? policyDefaults;
+  return { serverId:server.id,revision:server.policy_revision,rules,allowedMods:extractAllowedModsFromRules(rules),effectiveTools:capabilities(server).map(tool => ({tool:tool.tool,mode:rules[tools.find(item=>item.name===tool.tool)!.group],supported:tool.supported,reason:tool.reason})) };
 }
 export async function instanceAccess(pool: pg.Pool, config: Config, instanceId: string, userId: string) {
   const result = await pool.query(`SELECT i.*,s.connection_id,c.provenance FROM mcp_instances i

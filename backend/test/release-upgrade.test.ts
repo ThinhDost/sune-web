@@ -38,7 +38,7 @@ before(async()=>{
   await cluster.initialise();await cluster.start();await cluster.createDatabase(database);
   config=readConfig({NODE_ENV:'test',DATABASE_URL:`postgresql://sune_upgrade_admin:${password}@127.0.0.1:${port}/${database}`});
   pool=createPool(config);admin=await pool.connect();
-  const manifest=await migrationManifest();assert.equal(manifest.length,10);
+  const manifest=await migrationManifest();assert.equal(manifest.length,11);
   await admin.query('BEGIN');
   try{
     await admin.query('CREATE TABLE schema_migrations(name text PRIMARY KEY,checksum text NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())');
@@ -84,14 +84,14 @@ const upload=(sequence:string,secret=credential)=>app.inject({method:'POST',url:
 async function assertBaselinePreserved(){
   // captureSnapshot serializes timestamps in UTC; compare the same representation.
   await admin.query("SET TIME ZONE 'UTC'");
-  const added:Record<string,string[]>={connectors:['credential_generation','credential_rotated_at'],agent_grants:['scopes']};
+  const added:Record<string,string[]>={connectors:['credential_generation','credential_rotated_at'],agent_grants:['scopes','agent_name','allowed_tiers']};
   for(const table of baseline.tables){
     if(table.name==='schema_migrations')continue;
     const rows=(await admin.query<{row:string}>(`SELECT (to_jsonb(t)-$1::text[])::text AS row FROM public.${table.name} t ORDER BY (to_jsonb(t)-$1::text[])::text COLLATE "C"`,[added[table.name] ?? []])).rows.map(row=>row.row);
     assert.deepEqual(rows,table.rows,'Upgrade preserves existing '+table.name+' rows');
   }
   const history=(await admin.query('SELECT name,checksum FROM schema_migrations ORDER BY name')).rows;
-  assert.deepEqual(history.slice(0,4),baseline.history);assert.equal(history.length,10);
+  assert.deepEqual(history.slice(0,4),baseline.history);assert.equal(history.length,11);
 }
 
 test('Release 004 saved encrypted snapshot restores and quarantines only the rehearsal target',async()=>{

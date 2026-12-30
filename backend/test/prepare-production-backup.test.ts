@@ -27,7 +27,7 @@ const dependencies=(persistPassword:(password:string)=>Promise<void>,existingPas
   ...(existingPassword?{existingPassword}:{}),persistPassword,connectOperator:(secret:string)=>connect('sune_production',login,secret)
 });
 async function migratePrefix(client:pg.Client,count:number) {
-  const manifest=await migrationManifest();assert.equal(manifest.length,10);
+  const manifest=await migrationManifest();assert.equal(manifest.length,11);
   await client.query('BEGIN');
   try {
     await client.query('CREATE TABLE schema_migrations(name text PRIMARY KEY,checksum text NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())');

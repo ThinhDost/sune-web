@@ -31,7 +31,7 @@ type ListQuery = { limit?: string; cursor?: string };
 const data = (request: FastifyRequest, value: unknown) => ({ data: value, meta: { requestId: request.id } });
 const userId = (request: FastifyRequest) => request.principal!.userId;
 const consoleSchema = object({ id: uuid, serverId:uuid, sequence:{type:'string',pattern:'^[1-9][0-9]*$'}, occurredAt: { type: 'string', format: 'date-time' }, type: { enum: ['INPUT','INFO','WARNING','SUCCESS','ERROR'] }, text, operationId:{type:['string','null'],format:'uuid'} });
-const policySchema = object({ serverId: uuid, revision: { type: 'integer' }, rules: { type: 'object', additionalProperties: { enum: ['allow','approval','block'] } }, effectiveTools: { type: 'array', items: object({ tool: text, mode: text, supported: { type: 'boolean' }, reason: { type: ['string','null'] } }) } });
+const policySchema = object({ serverId: uuid, revision: { type: 'integer' }, rules: { type: 'object', additionalProperties: { enum: ['allow','approval','block'] } }, allowedMods: { type: 'array', items: { type: 'string' } }, effectiveTools: { type: 'array', items: object({ tool: text, mode: text, supported: { type: 'boolean' }, reason: { type: ['string','null'] } }) } });
 const responses = (success: unknown, status = 200) => ({ [status]: success, '4xx': errorSchema, '5xx': errorSchema });
 class QuietLogController extends Fastify.LogController {
   constructor() { super({ disableRequestLogging: true }); }

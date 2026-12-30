@@ -7,9 +7,10 @@ import { adminAccess,prior,record } from './lifecycle.js';
 import { VerificationError,type HostVerifier } from './host-verifier.js';
 import type { CommandTier,WriteTool } from './operation-contract.js';
 import type { ConnectorLogEntry } from './log-reader.js';
+import type { ServerCapabilities } from './server-capabilities.js';
 
 export type ConnectorReport={version:1;sequence:string;deploymentId:string;connectionState:'connected'|'unreachable';observedAt:string|null;
-  sample:{playersOnline:number;maxPlayers:number;players:string[]|null;tps?:number|null;mspt?:number|null;software?:string|null;plugins?:string[]|null;recentLogs?:ConnectorLogEntry[]|null}|null;
+  sample:{playersOnline:number;maxPlayers:number;players:string[]|null;tps?:number|null;mspt?:number|null;software?:string|null;plugins?:string[]|null;recentLogs?:ConnectorLogEntry[]|null;capabilities?:ServerCapabilities|null}|null;
   writeTools?:WriteTool[];commandTiers?:CommandTier[]};
 type Context={workspaceId:string;userId:string;requestId:string;method:string;path:string;key:string};
 const enrollmentKey=(config:Config)=>createHmac('sha256',config.flowKey).update('sune-connector-enrollment:v1').digest();
@@ -106,6 +107,7 @@ function reportedCapabilities(report:ConnectorReport) {
     'get_server_status',
     ...(report.sample!.players===null?[]:['get_online_players']),
     ...(Array.isArray(report.sample!.recentLogs)?['read_console_logs']:[]),
+    ...(report.sample!.capabilities?['get_server_capabilities']:[]),
     ...(report.writeTools ?? [])
   ];
 }
@@ -147,6 +149,7 @@ export async function ingestReport(pool:pg.Pool,id:string,credential:string,repo
         ...(typeof sample.software==='string' && sample.software?{software:sample.software}:{}),
         ...(Array.isArray(sample.plugins)?{plugins:sample.plugins}:{}),
         ...(Array.isArray(sample.recentLogs)?{recentLogs:sample.recentLogs}:{}),
+        ...(sample.capabilities?{serverCapabilities:sample.capabilities}:{}),
         ...(Array.isArray(report.commandTiers)?{commandTiers:report.commandTiers}:{})
       };
       const players=sample.players?.map(name=>({uuid:null,name,gameRole:null,sessionStartedAt:null,pingMs:null})) ?? [];
