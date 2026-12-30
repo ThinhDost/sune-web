@@ -1444,13 +1444,15 @@
                   },
                   "writeTools": {
                     "type": "array",
-                    "maxItems": 3,
+                    "maxItems": 5,
                     "uniqueItems": true,
                     "items": {
                       "enum": [
                         "send_message",
                         "save_world",
-                        "run_command"
+                        "run_command",
+                        "stage_event_scene",
+                        "rollback_scene"
                       ]
                     }
                   },
@@ -1576,6 +1578,91 @@
                                     "text"
                                   ]
                                 }
+                              }
+                            ]
+                          },
+                          "capabilities": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "loader": {
+                                    "enum": [
+                                      "vanilla",
+                                      "paper",
+                                      "fabric",
+                                      "forge",
+                                      "neoforge",
+                                      "unknown"
+                                    ]
+                                  },
+                                  "mcVersion": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 24
+                                  },
+                                  "installedMods": {
+                                    "type": "array",
+                                    "maxItems": 80,
+                                    "uniqueItems": true,
+                                    "items": {
+                                      "type": "string",
+                                      "pattern": "^[a-z][a-z0-9_-]{1,31}$"
+                                    }
+                                  },
+                                  "curatedProps": {
+                                    "type": "array",
+                                    "maxItems": 24,
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "namespace": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 32
+                                        },
+                                        "label": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 64
+                                        },
+                                        "entityPrefix": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 36
+                                        },
+                                        "itemPrefix": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 36
+                                        },
+                                        "griefWarning": {
+                                          "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "namespace",
+                                        "label",
+                                        "entityPrefix",
+                                        "itemPrefix",
+                                        "griefWarning"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "loader",
+                                  "mcVersion",
+                                  "installedMods",
+                                  "curatedProps"
+                                ]
                               }
                             ]
                           }
@@ -2218,7 +2305,9 @@
                           "enum": [
                             "send_message",
                             "save_world",
-                            "run_command"
+                            "run_command",
+                            "stage_event_scene",
+                            "rollback_scene"
                           ]
                         },
                         "arguments": {
@@ -7472,7 +7561,9 @@
                                 "enum": [
                                   "send_message",
                                   "save_world",
-                                  "run_command"
+                                  "run_command",
+                                  "stage_event_scene",
+                                  "rollback_scene"
                                 ]
                               },
                               "arguments": {
@@ -7769,7 +7860,9 @@
                           "enum": [
                             "send_message",
                             "save_world",
-                            "run_command"
+                            "run_command",
+                            "stage_event_scene",
+                            "rollback_scene"
                           ]
                         },
                         "arguments": {
@@ -8087,7 +8180,9 @@
                           "enum": [
                             "send_message",
                             "save_world",
-                            "run_command"
+                            "run_command",
+                            "stage_event_scene",
+                            "rollback_scene"
                           ]
                         },
                         "arguments": {
@@ -8340,6 +8435,15 @@
                       "approval",
                       "block"
                     ]
+                  },
+                  "allowedMods": {
+                    "type": "array",
+                    "maxItems": 40,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_-]{1,31}$"
+                    }
                   }
                 },
                 "required": [
@@ -8565,6 +8669,12 @@
                             ]
                           }
                         },
+                        "allowedMods": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
                         "effectiveTools": {
                           "type": "array",
                           "items": {
@@ -8600,6 +8710,7 @@
                         "serverId",
                         "revision",
                         "rules",
+                        "allowedMods",
                         "effectiveTools"
                       ]
                     },
@@ -10457,6 +10568,78 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "serverCapabilities": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "loader": {
+                                  "enum": [
+                                    "vanilla",
+                                    "paper",
+                                    "fabric",
+                                    "forge",
+                                    "neoforge",
+                                    "unknown"
+                                  ]
+                                },
+                                "mcVersion": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "installedMods": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "curatedProps": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "namespace": {
+                                        "type": "string"
+                                      },
+                                      "label": {
+                                        "type": "string"
+                                      },
+                                      "entityPrefix": {
+                                        "type": "string"
+                                      },
+                                      "itemPrefix": {
+                                        "type": "string"
+                                      },
+                                      "griefWarning": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "namespace",
+                                      "label",
+                                      "entityPrefix",
+                                      "itemPrefix",
+                                      "griefWarning"
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "loader",
+                                "mcVersion",
+                                "installedMods",
+                                "curatedProps"
+                              ]
+                            }
+                          ]
                         },
                         "capabilities": {
                           "type": "array",

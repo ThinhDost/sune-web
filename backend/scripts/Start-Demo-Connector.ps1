@@ -15,7 +15,9 @@ $backendRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $backendRoot '..'))
 $demoRoot = [IO.Path]::GetFullPath((Join-Path $backendRoot '.local\minecraft-demo'))
 $demoConfigPath = Join-Path $demoRoot 'config.private.json'
-$connectorMjs = Join-Path $repoRoot 'sune-preview\assets\connector\sune-connector.mjs'
+$connectorV2 = Join-Path $repoRoot 'sune-v2\assets\connector\sune-connector.mjs'
+$connectorFallback = Join-Path $repoRoot 'sune-preview\assets\connector\sune-connector.mjs'
+$connectorMjs = if (Test-Path -LiteralPath $connectorV2) { $connectorV2 } else { $connectorFallback }
 
 if ($LocalStudio) {
   $Origin = "http://127.0.0.1:$StudioPort"
@@ -31,7 +33,7 @@ if (-not (Test-Path -LiteralPath $demoConfigPath)) {
   throw 'Missing backend\.local\minecraft-demo\config.private.json. Start the local Minecraft world first with Start-Demo-Minecraft.ps1.'
 }
 if (-not (Test-Path -LiteralPath $connectorMjs)) {
-  throw 'Missing sune-preview\assets\connector\sune-connector.mjs.'
+  throw 'Missing sune-connector.mjs in sune-v2 or sune-preview.'
 }
 
 $mcConfig = Get-Content -LiteralPath $demoConfigPath -Raw | ConvertFrom-Json
@@ -39,6 +41,7 @@ $allowWrites = -not $ReadOnly
 $allowedTiers = if ($allowWrites) { @('world', 'moderation', 'operator') } else { @() }
 $logFilePath = Join-Path $demoRoot 'logs\latest.log'
 $pluginsDir = Join-Path $demoRoot 'plugins'
+$eventsLogPath = Join-Path $demoRoot 'agent-events.jsonl'
 
 function Set-JsonProp($Obj, [string]$Name, $Value) {
   if ($Obj.PSObject.Properties[$Name]) {
@@ -68,6 +71,8 @@ if ((-not (Test-Path -LiteralPath $connectorSettingsPath)) -or (-not [string]::I
     collectDiagnostics  = $true
     logFilePath         = $logFilePath
     pluginsDir          = $pluginsDir
+    serverDir           = $demoRoot
+    eventsLogPath       = $eventsLogPath
     inGameFeedback      = $true
   }
   [IO.File]::WriteAllText($connectorSettingsPath, ($newSettings | ConvertTo-Json -Depth 10), $utf8NoBom)
@@ -82,6 +87,8 @@ if ((-not (Test-Path -LiteralPath $connectorSettingsPath)) -or (-not [string]::I
   Set-JsonProp $existingObj 'collectDiagnostics' $true
   Set-JsonProp $existingObj 'logFilePath' $logFilePath
   Set-JsonProp $existingObj 'pluginsDir' $pluginsDir
+  Set-JsonProp $existingObj 'serverDir' $demoRoot
+  Set-JsonProp $existingObj 'eventsLogPath' $eventsLogPath
   Set-JsonProp $existingObj 'inGameFeedback' $true
   [IO.File]::WriteAllText($connectorSettingsPath, ($existingObj | ConvertTo-Json -Depth 10), $utf8NoBom)
   Write-Output "Loaded Goi A enrolled connector settings for $($existingObj.origin) (writes=$allowWrites, diagnostics=true)."

@@ -16,6 +16,7 @@ import {
   stripAccents,
   verifyServerBroadcastTag
 } from './demo-world-shared.mjs';
+import { parsePuppetEventLine, planPuppetReaction } from './puppet-events.mjs';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const backendRoot = resolve(scriptsDir, '..');
@@ -818,6 +819,49 @@ async function handleDualAiEvent(ev) {
     return;
   }
 
+  const scenePlan = planPuppetReaction(parsePuppetEventLine(JSON.stringify(ev)));
+  if (scenePlan) {
+    const primary = scenePlan.speaker === 'shiro' ? (shiro || leader) : (sora || leader);
+    const secondary = scenePlan.followUpSpeaker === 'shiro' ? (shiro || leader) : (sora || leader);
+    if (primary?.entity) {
+      setBotBusy(primary, 3200);
+      await lookAtHuman(primary, humanTarget);
+      if (scenePlan.motion === 'jump_wave') {
+        primary.setControlState('jump', true);
+        try { primary.swingArm('right'); } catch {}
+        schedule(() => stopBotMotion(primary), 650);
+      } else if (scenePlan.motion === 'panic_vanish') {
+        primary.setControlState('back', true);
+        schedule(() => stopBotMotion(primary), 550);
+      } else {
+        try { primary.swingArm('right'); } catch {}
+      }
+    }
+    if (rcon && scenePlan.particle) {
+      const targetName = primary?.username || atSelector;
+      await runLocalRconCommands({
+        ...rcon,
+        commands: [`execute at ${targetName} run particle ${scenePlan.particle}`]
+      }).catch(() => {});
+    }
+    say(primary || leader, scenePlan.chat);
+    if (scenePlan.disconnectSora && sora) {
+      schedule(() => {
+        try { sora.quit('401 Revoked'); } catch {}
+      }, 950);
+    }
+    if (scenePlan.followUpChat) {
+      schedule(() => {
+        if (secondary?.entity) {
+          lookAtHuman(secondary, humanTarget).catch(() => {});
+          try { secondary.swingArm('right'); } catch {}
+        }
+        say(secondary || leader, scenePlan.followUpChat);
+      }, 1150);
+    }
+    return;
+  }
+
   if (!leader?.entity || opts.silent) return;
   const actorBot = ev.actor && String(ev.actor).toLowerCase().includes('shiro') ? (shiro || leader) : leader;
   const actorPrefix = ev.actor ? `[${ev.actor}] ` : '';
@@ -863,8 +907,9 @@ async function startAgentEventWatcher() {
             if (!line.trim()) continue;
             let ev;
             try { ev = JSON.parse(line); } catch { continue; }
+            if (!ev || typeof ev !== 'object' || Array.isArray(ev)) continue;
             await handleDualAiEvent(ev).catch((err) => {
-              console.error(`[${stamp()}] ⚠️ Lỗi xử lý sự kiện "${ev.type}": ${err.message}`);
+              console.error(`[${stamp()}] ⚠️ Lỗi xử lý sự kiện "${ev.event || ev.type || 'unknown'}": ${err.message}`);
             });
           }
         } finally {

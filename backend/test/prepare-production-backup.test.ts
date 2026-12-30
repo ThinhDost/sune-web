@@ -211,7 +211,7 @@ test('Prefix008 also prepares without migration after a synthetic local-only upg
   catch(error){await admin.query('ROLLBACK');throw error;}
   const before=JSON.stringify((await admin.query('SELECT * FROM schema_migrations ORDER BY name')).rows);
   const proof=await prepareProductionBackup(admin,target,dependencies(async secret=>{assert.equal(secret,ownedPassword);},ownedPassword));
-  assert.equal(proof.migrationCount,10);assert.equal(proof.tableCount,30);assert.equal(proof.migrationsApplied,false);
+  assert.equal(proof.migrationCount,11);assert.equal(proof.tableCount,30);assert.equal(proof.migrationsApplied,false);
   assert.equal(JSON.stringify((await admin.query('SELECT * FROM schema_migrations ORDER BY name')).rows),before);
   const reader=await connect('sune_production',login,ownedPassword);
   try{await assertProductionBackupIdentity(reader);await reader.query('SELECT * FROM operations');}

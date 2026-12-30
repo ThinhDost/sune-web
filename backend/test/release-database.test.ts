@@ -50,7 +50,7 @@ test('Credential persistence precedes role creation; staging migration/grants le
     runtimePassword=secret;const url=`postgresql://sune_runtime_staging:${secret}@127.0.0.1:${port}/sune_staging`;
     await saveStagingEnvironment(directory,stagingValues({},url));
   }});
-  assert.equal(proof.tableCount,30);assert.equal(proof.migrationCount,9);assert.equal(proof.fixturesSeeded,false);assert.ok(!JSON.stringify(proof).includes(runtimePassword));
+  assert.equal(proof.tableCount,30);assert.equal(proof.migrationCount,11);assert.equal(proof.fixturesSeeded,false);assert.ok(!JSON.stringify(proof).includes(runtimePassword));
   const saved=parseEnv(await readFile(join(directory,'.env.staging'),'utf8'));assert.equal(saved.RUNTIME_PASSWORD,runtimePassword);assert.equal(saved.PUBLIC_ORIGIN,target.origin);
   const runtime=await connect('sune_staging',target.runtimeRole,runtimePassword),stage=await connect('sune_staging');
   try{

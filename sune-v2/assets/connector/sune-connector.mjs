@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 // src/connector-client.ts
 import { readFile, rename, open as open2, unlink, realpath, stat } from "node:fs/promises";
 import { setTimeout as pause } from "node:timers/promises";
-import { dirname } from "node:path";
+import { dirname as dirname2 } from "node:path";
 import { randomUUID, randomBytes } from "node:crypto";
 
 // src/rcon-reader.ts
@@ -246,13 +246,23 @@ import { createConnection as createConnection2 } from "node:net";
 
 // src/operation-contract.ts
 import { createHash } from "node:crypto";
-var writeTools = ["send_message", "save_world", "run_command"];
+var writeTools = ["send_message", "save_world", "run_command", "stage_event_scene", "rollback_scene"];
 var commandTiers = ["world", "moderation", "operator"];
 var MAX_FILL_VOLUME = 4096;
+var MAX_SCENE_BEATS = 24;
+var MAX_SCENE_DURATION_SEC = 300;
+var MIN_SCENE_DURATION_SEC = 10;
+var MAX_SCENE_SUMMONS = 12;
 var tier1World = /* @__PURE__ */ new Set(["time", "weather", "difficulty", "gamerule", "save-all"]);
 var tier2Moderation = /* @__PURE__ */ new Set(["kick", "ban", "pardon", "whitelist"]);
-var tier3Operator = /* @__PURE__ */ new Set(["gamemode", "tp", "teleport", "give", "summon", "effect", "enchant", "xp", "experience", "title", "playsound", "particle", "setblock", "fill"]);
+var tier3Operator = /* @__PURE__ */ new Set(["gamemode", "tp", "teleport", "give", "summon", "effect", "enchant", "xp", "experience", "title", "playsound", "particle", "setblock", "fill", "bossbar", "tellraw"]);
+var sceneThemes = /* @__PURE__ */ new Set(["festival", "boss", "mystery", "rescue", "custom"]);
+var modRefVerbs = /* @__PURE__ */ new Set(["summon", "give", "setblock", "fill", "particle", "playsound", "effect", "enchant"]);
 var controlPattern2 = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+var suneBossbarId = /^sune:[a-z0-9_.-]{1,48}$/;
+var safeTargetPattern = /^(?:@[aprs](?:\[[^\]]{1,64}\])?|[A-Za-z0-9_]{1,16})$/;
+var modNamespaceToken = /^([a-z][a-z0-9_-]{1,31}):[a-z0-9_./-]+$/i;
+var modSlugPattern = /^[a-z][a-z0-9_-]{1,31}$/;
 function parseCoord(token) {
   if (token === "~") return { rel: true, value: 0 };
   const rel = /^~(-?\d+)$/.exec(token);
@@ -275,6 +285,75 @@ function validateFillBounds(tokens) {
   const dx = Math.abs(x2.value - x1.value) + 1, dy = Math.abs(y2.value - y1.value) + 1, dz = Math.abs(z2.value - z1.value) + 1;
   if (dx > MAX_FILL_VOLUME || dy > MAX_FILL_VOLUME || dz > MAX_FILL_VOLUME || dx * dy * dz > MAX_FILL_VOLUME) throw new Error("OPERATION_ARGUMENTS_INVALID");
 }
+function assertSafeJsonTextNode(node, depth = 0) {
+  if (depth > 10) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  if (typeof node === "string" || typeof node === "number" || typeof node === "boolean") return;
+  if (Array.isArray(node)) {
+    for (const item of node) assertSafeJsonTextNode(item, depth + 1);
+    return;
+  }
+  if (!node || typeof node !== "object") throw new Error("OPERATION_ARGUMENTS_INVALID");
+  const record = node;
+  for (const [key, val] of Object.entries(record)) {
+    const lower = key.toLowerCase();
+    if (lower === "clickevent" || lower === "click_event") {
+      const action = val && typeof val === "object" && !Array.isArray(val) ? String(val.action ?? "").toLowerCase() : "";
+      if (!action || ["run_command", "suggest_command", "open_file", "change_page", "copy_to_clipboard"].includes(action)) {
+        throw new Error("OPERATION_ARGUMENTS_INVALID");
+      }
+    }
+    if (val !== null && val !== void 0) assertSafeJsonTextNode(val, depth + 1);
+  }
+}
+function validateJsonTextPayload(rawJson) {
+  let parsed;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    throw new Error("OPERATION_ARGUMENTS_INVALID");
+  }
+  assertSafeJsonTextNode(parsed);
+}
+function validateBossbarCommand(tokens) {
+  const sub = tokens[1]?.toLowerCase();
+  if (!sub) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  if (sub === "list") {
+    if (tokens.length !== 2) throw new Error("OPERATION_ARGUMENTS_INVALID");
+    return;
+  }
+  if (!["add", "set", "remove", "get"].includes(sub)) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  const id = tokens[2];
+  if (!id || !suneBossbarId.test(id)) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  if (sub === "add") {
+    if (tokens.length < 4) throw new Error("OPERATION_ARGUMENTS_INVALID");
+    validateJsonTextPayload(tokens.slice(3).join(" "));
+  } else if (sub === "set") {
+    if (tokens.length < 4) throw new Error("OPERATION_ARGUMENTS_INVALID");
+    if (tokens[3]?.toLowerCase() === "name") {
+      if (tokens.length < 5) throw new Error("OPERATION_ARGUMENTS_INVALID");
+      validateJsonTextPayload(tokens.slice(4).join(" "));
+    }
+  }
+}
+function validateTellrawCommand(tokens) {
+  if (tokens.length < 3 || !safeTargetPattern.test(tokens[1])) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  validateJsonTextPayload(tokens.slice(2).join(" "));
+}
+function extractModNamespaces(rawCommand) {
+  const command = rawCommand.trim().replace(/^\/+/, "");
+  const tokens = command.split(/\s+/);
+  const verb = tokens[0]?.toLowerCase() ?? "";
+  if (!modRefVerbs.has(verb)) return [];
+  const found = /* @__PURE__ */ new Set();
+  for (const tok of tokens.slice(1)) {
+    const clean = tok.replace(/[\[{].*$/, "");
+    const match = modNamespaceToken.exec(clean);
+    if (!match) continue;
+    const ns = match[1].toLowerCase();
+    if (ns !== "minecraft" && ns !== "sune") found.add(ns);
+  }
+  return [...found].sort();
+}
 function classifyMinecraftCommand(raw) {
   if (typeof raw !== "string" || controlPattern2.test(raw) || raw.includes(";")) throw new Error("OPERATION_ARGUMENTS_INVALID");
   let command = raw.trim();
@@ -291,11 +370,79 @@ function classifyMinecraftCommand(raw) {
   }
   if (tier3Operator.has(verb)) {
     if (verb === "fill") validateFillBounds(tokens);
+    if (verb === "bossbar") validateBossbarCommand(tokens);
+    if (verb === "tellraw") validateTellrawCommand(tokens);
     return { tier: "operator", command };
   }
   throw new Error("OPERATION_ARGUMENTS_INVALID");
 }
 var uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function canonicalSceneBlueprint(args) {
+  const allowedKeys = /* @__PURE__ */ new Set(["sceneId", "title", "theme", "durationSec", "guardMobGriefing", "restoreWeather", "modNamespaces", "beats"]);
+  if (Object.keys(args).some((k) => !allowedKeys.has(k))) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  if (typeof args.sceneId !== "string" || !uuidPattern.test(args.sceneId)) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  if (typeof args.title !== "string" || controlPattern2.test(args.title)) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  const title = args.title.trim();
+  if ([...title].length < 1 || [...title].length > 64) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  if (typeof args.theme !== "string" || !sceneThemes.has(args.theme)) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  if (typeof args.durationSec !== "number" || !Number.isInteger(args.durationSec) || args.durationSec < MIN_SCENE_DURATION_SEC || args.durationSec > MAX_SCENE_DURATION_SEC) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  const guardMobGriefing = args.guardMobGriefing === void 0 ? true : args.guardMobGriefing;
+  const restoreWeather = args.restoreWeather === void 0 ? true : args.restoreWeather;
+  if (typeof guardMobGriefing !== "boolean" || typeof restoreWeather !== "boolean") throw new Error("OPERATION_ARGUMENTS_INVALID");
+  const declaredMods = /* @__PURE__ */ new Set();
+  if (args.modNamespaces !== void 0) {
+    if (!Array.isArray(args.modNamespaces) || args.modNamespaces.length > 12) throw new Error("OPERATION_ARGUMENTS_INVALID");
+    for (const item of args.modNamespaces) {
+      if (typeof item !== "string" || !modSlugPattern.test(item) || item === "minecraft" || item === "sune") throw new Error("OPERATION_ARGUMENTS_INVALID");
+      declaredMods.add(item);
+    }
+  }
+  if (!Array.isArray(args.beats) || args.beats.length < 1 || args.beats.length > MAX_SCENE_BEATS) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  let summonCount = 0;
+  const normalizedBeats = [];
+  for (let idx = 0; idx < args.beats.length; idx++) {
+    const rawBeat = args.beats[idx];
+    if (!rawBeat || typeof rawBeat !== "object" || Array.isArray(rawBeat)) throw new Error("OPERATION_ARGUMENTS_INVALID");
+    const b = rawBeat;
+    if (Object.keys(b).some((k) => !["atSec", "command", "caption"].includes(k))) throw new Error("OPERATION_ARGUMENTS_INVALID");
+    if (typeof b.atSec !== "number" || !Number.isInteger(b.atSec) || b.atSec < 0 || b.atSec > args.durationSec) throw new Error("OPERATION_ARGUMENTS_INVALID");
+    const classified = classifyMinecraftCommand(b.command);
+    if (classified.tier === "moderation") throw new Error("OPERATION_ARGUMENTS_INVALID");
+    if (classified.command.split(/\s+/)[0].toLowerCase() === "summon") summonCount += 1;
+    for (const ns of extractModNamespaces(classified.command)) declaredMods.add(ns);
+    let caption;
+    if (b.caption !== void 0) {
+      if (typeof b.caption !== "string" || controlPattern2.test(b.caption)) throw new Error("OPERATION_ARGUMENTS_INVALID");
+      const trimmed = b.caption.trim();
+      if ([...trimmed].length < 1 || [...trimmed].length > 80) throw new Error("OPERATION_ARGUMENTS_INVALID");
+      caption = trimmed;
+    }
+    normalizedBeats.push({ order: idx, beat: { atSec: b.atSec, command: classified.command, ...caption ? { caption } : {} } });
+  }
+  if (summonCount > MAX_SCENE_SUMMONS) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  normalizedBeats.sort((a, b) => a.beat.atSec - b.beat.atSec || a.order - b.order);
+  return {
+    sceneId: args.sceneId.toLowerCase(),
+    title,
+    theme: args.theme,
+    durationSec: args.durationSec,
+    guardMobGriefing,
+    restoreWeather,
+    modNamespaces: [...declaredMods].sort(),
+    beats: normalizedBeats.map((entry) => entry.beat)
+  };
+}
+function canonicalRollbackScene(args) {
+  if (Object.keys(args).some((k) => !["sceneId", "reason"].includes(k))) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  if (typeof args.sceneId !== "string" || !uuidPattern.test(args.sceneId)) throw new Error("OPERATION_ARGUMENTS_INVALID");
+  if (args.reason !== void 0) {
+    if (typeof args.reason !== "string" || controlPattern2.test(args.reason)) throw new Error("OPERATION_ARGUMENTS_INVALID");
+    const reason = args.reason.trim();
+    if ([...reason].length < 1 || [...reason].length > 120) throw new Error("OPERATION_ARGUMENTS_INVALID");
+    return { sceneId: args.sceneId.toLowerCase(), reason };
+  }
+  return { sceneId: args.sceneId.toLowerCase() };
+}
 function canonicalArguments(tool, input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("OPERATION_ARGUMENTS_INVALID");
   const args = input;
@@ -304,6 +451,8 @@ function canonicalArguments(tool, input) {
     if (Object.keys(args).join(",") !== "command") throw new Error("OPERATION_ARGUMENTS_INVALID");
     return { command: classifyMinecraftCommand(args.command).command };
   }
+  if (tool === "stage_event_scene") return canonicalSceneBlueprint(args);
+  if (tool === "rollback_scene") return canonicalRollbackScene(args);
   if (tool !== "send_message" || Object.keys(args).sort().join(",") !== "message,target" || typeof args.message !== "string" || [...args.message].length < 1 || [...args.message].length > 300 || controlPattern2.test(args.message) || !args.target || typeof args.target !== "object" || Array.isArray(args.target) || Object.keys(args.target).join(",") !== "kind" || args.target.kind !== "broadcast") throw new Error("OPERATION_ARGUMENTS_INVALID");
   return { message: args.message, target: { kind: "broadcast" } };
 }
@@ -447,6 +596,325 @@ async function sendRconFeedback(options, label) {
     });
   });
 }
+async function runRawRconCommand(options, command) {
+  if (!privateAddress(options.host) || !Number.isInteger(options.port) || options.port < 1 || options.port > 65535 || !options.password || Buffer.byteLength(options.password) > 512 || /[\u0000\r\n]/.test(options.password)) throw new Error("RCON_CONFIGURATION_INVALID");
+  return new Promise((resolve2, reject) => {
+    const socket = createConnection2({ host: options.host, port: options.port });
+    let buffer = Buffer.alloc(0), authenticated = false, ended = false, reply = "";
+    const done = (err) => {
+      if (ended) return;
+      ended = true;
+      clearTimeout(timer);
+      socket.destroy();
+      if (err) reject(err);
+      else resolve2(stripMcFormatting(reply));
+    };
+    const timer = setTimeout(() => done(new Error("RCON_TIMEOUT")), options.timeoutMs ?? 4e3);
+    socket.on("error", () => done(new Error("RCON_ERROR")));
+    socket.on("end", () => done(new Error("RCON_CLOSED")));
+    socket.on("connect", () => socket.write(packet(1, 3, options.password)));
+    socket.on("data", (chunk) => {
+      buffer = Buffer.concat([buffer, chunk]);
+      while (buffer.length >= 4) {
+        const length = buffer.readInt32LE(0);
+        if (length < 10 || length > 4096) return done(new Error("RCON_INVALID_FRAME"));
+        if (buffer.length < length + 4) return;
+        const frame = buffer.subarray(0, length + 4);
+        buffer = buffer.subarray(length + 4);
+        const id = frame.readInt32LE(4), type = frame.readInt32LE(8);
+        if (id === -1) return done(new Error("RCON_AUTH_FAILED"));
+        if (!authenticated && id === 1 && type === 2) {
+          authenticated = true;
+          socket.write(packet(2, 2, command));
+        } else if (authenticated && id === 2 && type === 0) {
+          reply += frame.subarray(12, length + 2).toString("utf8");
+          return done();
+        }
+      }
+    });
+  });
+}
+
+// src/server-capabilities.ts
+import { readdir as readdir2 } from "node:fs/promises";
+import { join } from "node:path";
+var MOD_SLUG_RULES = [
+  {
+    pattern: /cataclysm/i,
+    prop: { namespace: "cataclysm", label: "L_Ender's Cataclysm", entityPrefix: "cataclysm:", itemPrefix: "cataclysm:", griefWarning: true }
+  },
+  {
+    pattern: /cobblemon/i,
+    prop: { namespace: "cobblemon", label: "Cobblemon", entityPrefix: "cobblemon:", itemPrefix: "cobblemon:", griefWarning: false }
+  },
+  {
+    pattern: /iceandfire|ice_and_fire/i,
+    prop: { namespace: "iceandfire", label: "Ice and Fire", entityPrefix: "iceandfire:", itemPrefix: "iceandfire:", griefWarning: true }
+  },
+  {
+    pattern: /mowziesmobs|mowzie/i,
+    prop: { namespace: "mowziesmobs", label: "Mowzie's Mobs", entityPrefix: "mowziesmobs:", itemPrefix: "mowziesmobs:", griefWarning: true }
+  },
+  {
+    pattern: /twilightforest|twilight_forest/i,
+    prop: { namespace: "twilightforest", label: "The Twilight Forest", entityPrefix: "twilightforest:", itemPrefix: "twilightforest:", griefWarning: true }
+  },
+  {
+    pattern: /mythicmobs|mythic_mobs/i,
+    prop: { namespace: "mythicmobs", label: "MythicMobs", entityPrefix: "mythicmobs:", itemPrefix: "mythicmobs:", griefWarning: true }
+  }
+];
+var CURATED_MOD_PROPS = MOD_SLUG_RULES.map((rule) => rule.prop);
+var slugPattern = /^[a-z][a-z0-9_-]{1,31}$/;
+function normalizeModSlug(raw) {
+  const base = raw.replace(/\.jar$/i, "").trim();
+  for (const rule of MOD_SLUG_RULES) {
+    if (rule.pattern.test(base)) return rule.prop.namespace;
+  }
+  const token = base.toLowerCase().replace(/-(?:fabric|forge|neoforge|quilt|paper|spigot|mc\d[\d.]*|v?\d[\d.+_-]*).*$/i, "").replace(/[^a-z0-9_-]+/g, "_").replace(/^[^a-z]+/, "").replace(/_+$/, "").slice(0, 32);
+  return slugPattern.test(token) ? token : null;
+}
+function detectLoader(software, rootFiles, hasModsDir, hasPluginsDir) {
+  const joined = `${software ?? ""} ${rootFiles.join(" ")}`.toLowerCase();
+  if (joined.includes("neoforge")) return "neoforge";
+  if (joined.includes("fabric")) return "fabric";
+  if (joined.includes("forge")) return "forge";
+  if (joined.includes("paper") || joined.includes("purpur") || joined.includes("spigot") || joined.includes("bukkit")) return "paper";
+  if (joined.includes("vanilla")) return "vanilla";
+  if (hasModsDir) return "fabric";
+  if (hasPluginsDir) return "paper";
+  return "vanilla";
+}
+function extractMcVersion(software) {
+  if (!software) return null;
+  const match = /\b(1\.\d{1,2}(?:\.\d{1,2})?|2\d\.\d{1,2}(?:\.\d{1,2})?)\b/.exec(software);
+  return match ? match[1] : null;
+}
+async function listJarNames(dirPath) {
+  try {
+    const entries = await readdir2(dirPath, { withFileTypes: true });
+    return entries.filter((e) => e.isFile() && /\.jar$/i.test(e.name)).map((e) => e.name);
+  } catch {
+    return null;
+  }
+}
+async function scanServerCapabilities(options) {
+  let rootFiles = [];
+  let modsJars = null;
+  let pluginsJars = null;
+  if (options.serverDir) {
+    try {
+      const entries = await readdir2(options.serverDir, { withFileTypes: true });
+      rootFiles = entries.map((e) => e.name);
+    } catch {
+      rootFiles = [];
+    }
+    modsJars = await listJarNames(join(options.serverDir, "mods"));
+    pluginsJars = await listJarNames(join(options.serverDir, "plugins"));
+  }
+  if (!pluginsJars && options.pluginsDir) {
+    pluginsJars = await listJarNames(options.pluginsDir);
+  }
+  const rawNames = [
+    ...modsJars ?? [],
+    ...pluginsJars ?? [],
+    ...options.plugins ?? []
+  ];
+  const installedSet = /* @__PURE__ */ new Set();
+  for (const raw of rawNames) {
+    const slug = normalizeModSlug(raw);
+    if (slug && slug !== "minecraft" && slug !== "sune") installedSet.add(slug);
+  }
+  const installedMods = [...installedSet].sort().slice(0, 80);
+  const curatedProps = CURATED_MOD_PROPS.filter((prop) => installedSet.has(prop.namespace));
+  const loader = detectLoader(options.software, rootFiles, modsJars !== null, pluginsJars !== null || Boolean(options.plugins?.length));
+  return {
+    loader,
+    mcVersion: extractMcVersion(options.software),
+    installedMods,
+    curatedProps
+  };
+}
+
+// src/scene-runner.ts
+import { appendFile, mkdir } from "node:fs/promises";
+import { dirname } from "node:path";
+function sceneEntityTag(sceneId) {
+  return "sune_scene_" + sceneId.replace(/-/g, "").slice(0, 10);
+}
+function tagSummonCommand(command, sceneTag) {
+  const trimmed = command.trim();
+  if (!/^summon\s+/i.test(trimmed)) return trimmed;
+  const nbtIdx = trimmed.indexOf("{");
+  if (nbtIdx >= 0 && trimmed.endsWith("}")) {
+    const head = trimmed.slice(0, nbtIdx).trimEnd();
+    const nbt = trimmed.slice(nbtIdx);
+    const existingTags = /Tags\s*:\s*\[([^\]]*)\]/i.exec(nbt);
+    if (existingTags) {
+      const inner = existingTags[1].trim();
+      const updatedTags = inner.length ? `Tags:["${sceneTag}",${inner}]` : `Tags:["${sceneTag}"]`;
+      return `${head} ${nbt.replace(existingTags[0], updatedTags)}`;
+    }
+    const innerNbt = nbt.slice(1, -1).trim();
+    return innerNbt.length ? `${head} {Tags:["${sceneTag}"],${innerNbt}}` : `${head} {Tags:["${sceneTag}"]}`;
+  }
+  const tokens = trimmed.split(/\s+/);
+  if (tokens.length === 2) return `${trimmed} ~ ~ ~ {Tags:["${sceneTag}"]}`;
+  return `${trimmed} {Tags:["${sceneTag}"]}`;
+}
+function extractBossbarIds(beats) {
+  const ids = /* @__PURE__ */ new Set();
+  for (const beat of beats) {
+    const match = /^bossbar\s+(?:add|set)\s+(sune:[a-z0-9_.-]{1,48})\b/i.exec(beat.command.trim());
+    if (match) ids.add(match[1]);
+  }
+  return [...ids];
+}
+var SceneRunner = class {
+  active = /* @__PURE__ */ new Map();
+  sendCommand;
+  eventsLogPath;
+  timeScaleMs;
+  constructor(options) {
+    this.sendCommand = options.sendCommand;
+    this.eventsLogPath = options.eventsLogPath;
+    this.timeScaleMs = options.timeScaleMs ?? 1e3;
+  }
+  activeSceneIds() {
+    return [...this.active.keys()];
+  }
+  async emit(event) {
+    if (!this.eventsLogPath) return;
+    try {
+      await mkdir(dirname(this.eventsLogPath), { recursive: true });
+      await appendFile(this.eventsLogPath, JSON.stringify(event) + "\n", "utf8");
+    } catch {
+    }
+  }
+  clearHandle(sceneId) {
+    const handle = this.active.get(sceneId);
+    if (!handle) return void 0;
+    for (const timer of handle.timers) clearTimeout(timer);
+    handle.timers.clear();
+    this.active.delete(sceneId);
+    return handle;
+  }
+  async runCleanup(handle, removeEntities) {
+    for (const id of handle.bossbarIds) {
+      await this.sendCommand(`bossbar remove ${id}`).catch(() => {
+      });
+    }
+    if (removeEntities) {
+      await this.sendCommand(`kill @e[tag=${handle.sceneTag}]`).catch(() => {
+      });
+    }
+    if (handle.guardMobGriefing) {
+      await this.sendCommand("gamerule mobGriefing true").catch(() => {
+      });
+    }
+    if (handle.restoreWeather) {
+      await this.sendCommand("weather clear").catch(() => {
+      });
+    }
+  }
+  async startScene(blueprint, actorLabel) {
+    const sceneId = blueprint.sceneId.toLowerCase();
+    this.clearHandle(sceneId);
+    const sceneTag = sceneEntityTag(sceneId);
+    const bossbarIds = extractBossbarIds(blueprint.beats);
+    const handle = {
+      sceneId,
+      title: blueprint.title,
+      sceneTag,
+      bossbarIds,
+      guardMobGriefing: blueprint.guardMobGriefing,
+      restoreWeather: blueprint.restoreWeather,
+      timers: /* @__PURE__ */ new Set()
+    };
+    try {
+      if (blueprint.guardMobGriefing) {
+        await this.sendCommand("gamerule mobGriefing false");
+      }
+      const immediateBeats = blueprint.beats.filter((b) => b.atSec === 0);
+      for (const beat of immediateBeats) {
+        await this.sendCommand(tagSummonCommand(beat.command, sceneTag));
+      }
+    } catch {
+      await this.runCleanup(handle, true);
+      return { state: "failed", code: "RCON_NOT_SENT" };
+    }
+    this.active.set(sceneId, handle);
+    await this.emit({
+      at: (/* @__PURE__ */ new Date()).toISOString(),
+      event: "scene.started",
+      sceneId,
+      title: blueprint.title,
+      theme: blueprint.theme,
+      ...actorLabel ? { actor: actorLabel } : {}
+    });
+    const delayedBeats = blueprint.beats.filter((b) => b.atSec > 0);
+    for (const beat of delayedBeats) {
+      const delayMs = Math.max(1, beat.atSec * this.timeScaleMs);
+      const timer = setTimeout(() => {
+        handle.timers.delete(timer);
+        if (this.active.get(sceneId) !== handle) return;
+        void this.sendCommand(tagSummonCommand(beat.command, sceneTag)).catch(() => {
+        });
+        void this.emit({
+          at: (/* @__PURE__ */ new Date()).toISOString(),
+          event: "scene.beat",
+          sceneId,
+          ...actorLabel ? { actor: actorLabel } : {},
+          ...beat.caption ? { caption: beat.caption } : {}
+        });
+      }, delayMs);
+      timer.unref?.();
+      handle.timers.add(timer);
+    }
+    const endMs = Math.max(1, blueprint.durationSec * this.timeScaleMs);
+    const endTimer = setTimeout(() => {
+      if (this.active.get(sceneId) !== handle) return;
+      this.clearHandle(sceneId);
+      void this.runCleanup(handle, false).then(
+        () => this.emit({
+          at: (/* @__PURE__ */ new Date()).toISOString(),
+          event: "scene.completed",
+          sceneId,
+          title: blueprint.title,
+          ...actorLabel ? { actor: actorLabel } : {}
+        })
+      );
+    }, endMs);
+    endTimer.unref?.();
+    handle.timers.add(endTimer);
+    return { state: "succeeded", code: "RCON_CONFIRMED" };
+  }
+  async rollbackScene(args, actorLabel) {
+    const sceneId = args.sceneId.toLowerCase();
+    const existing = this.clearHandle(sceneId);
+    const cleanupTarget = existing ?? {
+      sceneTag: sceneEntityTag(sceneId),
+      bossbarIds: [`sune:scene_${sceneId.replace(/-/g, "").slice(0, 10)}`],
+      guardMobGriefing: true,
+      restoreWeather: true
+    };
+    await this.runCleanup(cleanupTarget, true);
+    await this.emit({
+      at: (/* @__PURE__ */ new Date()).toISOString(),
+      event: "scene.rolled_back",
+      sceneId,
+      ...existing?.title ? { title: existing.title } : {},
+      ...actorLabel ? { actor: actorLabel } : {},
+      ...args.reason ? { reason: args.reason } : {}
+    });
+    return { state: "succeeded", code: "RCON_CONFIRMED" };
+  }
+  dispose() {
+    for (const id of [...this.active.keys()]) {
+      this.clearHandle(id);
+    }
+  }
+};
 
 // src/connector-client.ts
 var secret = /^[A-Za-z0-9_-]{43}$/;
@@ -483,7 +951,7 @@ async function save(file, settings) {
     });
   }
   if (process.platform !== "win32") {
-    const directory = await open2(dirname(file), "r");
+    const directory = await open2(dirname2(file), "r");
     try {
       await directory.sync();
     } finally {
@@ -599,6 +1067,8 @@ async function load(file) {
   if (settings.inGameFeedback !== void 0 && typeof settings.inGameFeedback !== "boolean") throw failure("CONNECTOR_SETTINGS_INVALID");
   if (settings.logFilePath !== void 0 && (typeof settings.logFilePath !== "string" || settings.logFilePath.length > 512)) throw failure("CONNECTOR_SETTINGS_INVALID");
   if (settings.pluginsDir !== void 0 && (typeof settings.pluginsDir !== "string" || settings.pluginsDir.length > 512)) throw failure("CONNECTOR_SETTINGS_INVALID");
+  if (settings.serverDir !== void 0 && (typeof settings.serverDir !== "string" || settings.serverDir.length > 512)) throw failure("CONNECTOR_SETTINGS_INVALID");
+  if (settings.eventsLogPath !== void 0 && (typeof settings.eventsLogPath !== "string" || settings.eventsLogPath.length > 512)) throw failure("CONNECTOR_SETTINGS_INVALID");
   if (settings.allowedCommandTiers !== void 0 && (!Array.isArray(settings.allowedCommandTiers) || settings.allowedCommandTiers.some((tier) => !commandTiers.includes(tier)))) throw failure("CONNECTOR_SETTINGS_INVALID");
   if (settings.pendingOperation) {
     const pending = settings.pendingOperation;
@@ -607,7 +1077,7 @@ async function load(file) {
   }
   return settings;
 }
-async function approvedOperation(file, settings, signal) {
+async function approvedOperation(file, settings, signal, sceneRunner) {
   const path = "/api/v1/connectors/" + settings.connectorId;
   if (!settings.pendingOperation && settings.allowApprovedWrites === true) {
     const value = await request(settings.origin, path + "/jobs/poll", signal, settings.credential, { deploymentId: settings.deploymentId });
@@ -638,11 +1108,19 @@ async function approvedOperation(file, settings, signal) {
   }
   if (pending.phase === "executing") {
     const tiers = configuredCommandTiers(settings);
-    pending.outcome = freshPermit && deadline > Date.now() && !signal.aborted ? await executeRconOperation({ host: settings.rconHost, port: settings.rconPort, password: settings.rconPassword }, pending.job.tool, pending.job.arguments, tiers) : { state: "unknown", code: "CONNECTOR_RECOVERY_UNKNOWN" };
+    if (!(freshPermit && deadline > Date.now() && !signal.aborted)) {
+      pending.outcome = { state: "unknown", code: "CONNECTOR_RECOVERY_UNKNOWN" };
+    } else if (pending.job.tool === "stage_event_scene") {
+      pending.outcome = tiers.includes("operator") ? await sceneRunner.startScene(pending.job.arguments, pending.job.actorLabel) : { state: "failed", code: "RCON_NOT_SENT" };
+    } else if (pending.job.tool === "rollback_scene") {
+      pending.outcome = await sceneRunner.rollbackScene(pending.job.arguments, pending.job.actorLabel);
+    } else {
+      pending.outcome = await executeRconOperation({ host: settings.rconHost, port: settings.rconPort, password: settings.rconPassword }, pending.job.tool, pending.job.arguments, tiers);
+    }
     pending.phase = "receipt";
     await save(file, settings);
     if (settings.inGameFeedback === true && pending.outcome.state === "succeeded" && pending.job.tool !== "send_message") {
-      const cmdLabel = pending.job.tool === "save_world" ? "save-all" : pending.job.arguments.command ?? pending.job.tool;
+      const cmdLabel = pending.job.tool === "save_world" ? "save-all" : pending.job.tool === "stage_event_scene" ? pending.job.arguments.title : pending.job.tool === "rollback_scene" ? "rollback scene" : pending.job.arguments.command ?? pending.job.tool;
       const label = pending.job.actorLabel ? `[${pending.job.actorLabel}] ${cmdLabel}` : cmdLabel;
       await sendRconFeedback({ host: settings.rconHost, port: settings.rconPort, password: settings.rconPassword }, label).catch(() => {
       });
@@ -659,74 +1137,92 @@ async function approvedOperation(file, settings, signal) {
 async function run(file, options) {
   const settings = await load(file);
   let failures = 0, refresh = true, forceRotate = options.rotate === true;
-  while (!options.signal.aborted) {
-    let delay = 18e3;
-    try {
-      if (!settings.credential) {
-        if (!settings.enrollmentCode) throw failure("ENROLLMENT_CODE_REQUIRED");
-        const value = await request(settings.origin, "/api/v1/connectors/enroll", options.signal, void 0, { code: settings.enrollmentCode, deploymentId: settings.deploymentId });
-        const row = identity(value, settings), credential = value.credential;
-        if (!credential || !secret.test(credential)) throw failure("SUNE_RESPONSE_INVALID");
-        metadata(settings, row);
-        settings.credential = credential;
-        settings.sequence = "0";
-        delete settings.enrollmentCode;
-        await save(file, settings);
-        refresh = false;
-      }
-      if (await maintainCredential(file, settings, options.signal, refresh, forceRotate)) forceRotate = false;
-      refresh = false;
-      const next = BigInt(settings.sequence ?? "0") + 1n;
-      if (next > 9223372036854775807n) throw failure("SEQUENCE_EXHAUSTED");
-      settings.sequence = next.toString();
-      await save(file, settings);
-      const report = { version: 1, sequence: settings.sequence, deploymentId: settings.deploymentId, connectionState: "unreachable", observedAt: null, sample: null };
+  const serverDir = options.serverDir ?? settings.serverDir ?? process.env.SUNE_SERVER_DIR;
+  const eventsLogPath = options.eventsLogPath ?? settings.eventsLogPath ?? process.env.SUNE_EVENTS_LOG;
+  const sceneRunner = new SceneRunner({
+    sendCommand: async (cmd) => {
+      await runRawRconCommand({ host: settings.rconHost, port: settings.rconPort, password: settings.rconPassword }, cmd);
+    },
+    ...eventsLogPath ? { eventsLogPath } : {}
+  });
+  try {
+    while (!options.signal.aborted) {
+      let delay = 18e3;
       try {
-        const obs = await readRconObservation({ host: settings.rconHost, port: settings.rconPort, password: settings.rconPassword, collectDiagnostics: settings.collectDiagnostics === true });
-        const [recentLogs, plugins] = await Promise.all([
-          settings.logFilePath ? readRecentLogs(settings.logFilePath, 30) : Promise.resolve(null),
-          settings.pluginsDir ? readPluginList(settings.pluginsDir, 50) : Promise.resolve(null)
-        ]);
-        report.sample = {
-          playersOnline: obs.playersOnline,
-          maxPlayers: obs.maxPlayers,
-          players: obs.players,
-          ...obs.tps !== void 0 ? { tps: obs.tps } : {},
-          ...obs.mspt !== void 0 ? { mspt: obs.mspt } : {},
-          ...obs.software !== void 0 ? { software: obs.software } : {},
-          ...plugins !== null ? { plugins } : {},
-          ...recentLogs !== null ? { recentLogs } : {}
-        };
-        report.connectionState = "connected";
-        report.observedAt = (/* @__PURE__ */ new Date()).toISOString();
+        if (!settings.credential) {
+          if (!settings.enrollmentCode) throw failure("ENROLLMENT_CODE_REQUIRED");
+          const value = await request(settings.origin, "/api/v1/connectors/enroll", options.signal, void 0, { code: settings.enrollmentCode, deploymentId: settings.deploymentId });
+          const row = identity(value, settings), credential = value.credential;
+          if (!credential || !secret.test(credential)) throw failure("SUNE_RESPONSE_INVALID");
+          metadata(settings, row);
+          settings.credential = credential;
+          settings.sequence = "0";
+          delete settings.enrollmentCode;
+          await save(file, settings);
+          refresh = false;
+        }
+        if (await maintainCredential(file, settings, options.signal, refresh, forceRotate)) forceRotate = false;
+        refresh = false;
+        const next = BigInt(settings.sequence ?? "0") + 1n;
+        if (next > 9223372036854775807n) throw failure("SEQUENCE_EXHAUSTED");
+        settings.sequence = next.toString();
+        await save(file, settings);
+        const report = { version: 1, sequence: settings.sequence, deploymentId: settings.deploymentId, connectionState: "unreachable", observedAt: null, sample: null };
+        try {
+          const obs = await readRconObservation({ host: settings.rconHost, port: settings.rconPort, password: settings.rconPassword, collectDiagnostics: settings.collectDiagnostics === true });
+          const [recentLogs, plugins] = await Promise.all([
+            settings.logFilePath ? readRecentLogs(settings.logFilePath, 30) : Promise.resolve(null),
+            settings.pluginsDir ? readPluginList(settings.pluginsDir, 50) : Promise.resolve(null)
+          ]);
+          const caps = serverDir || settings.collectDiagnostics === true ? await scanServerCapabilities({ ...serverDir ? { serverDir } : {}, ...settings.pluginsDir ? { pluginsDir: settings.pluginsDir } : {}, ...obs.software !== void 0 ? { software: obs.software } : {}, plugins }) : null;
+          report.sample = {
+            playersOnline: obs.playersOnline,
+            maxPlayers: obs.maxPlayers,
+            players: obs.players,
+            ...obs.tps !== void 0 ? { tps: obs.tps } : {},
+            ...obs.mspt !== void 0 ? { mspt: obs.mspt } : {},
+            ...obs.software !== void 0 ? { software: obs.software } : {},
+            ...plugins !== null ? { plugins } : {},
+            ...recentLogs !== null ? { recentLogs } : {},
+            ...caps !== null ? { capabilities: caps } : {}
+          };
+          report.connectionState = "connected";
+          report.observedAt = (/* @__PURE__ */ new Date()).toISOString();
+        } catch (error) {
+          if (error instanceof Error && error.message === "RCON_CONFIGURATION_INVALID") throw error;
+          console.log("Minecraft observation unavailable");
+        }
+        if (options.signal.aborted) break;
+        if (settings.allowApprovedWrites === true) {
+          const tiers = configuredCommandTiers(settings);
+          const extraTools = [];
+          if (tiers.length) extraTools.push("run_command");
+          if (tiers.includes("operator")) extraTools.push("stage_event_scene");
+          if (tiers.includes("world")) extraTools.push("rollback_scene");
+          report.writeTools = ["send_message", "save_world", ...extraTools];
+          if (tiers.length) report.commandTiers = tiers;
+        }
+        let hasJobs = null;
+        await request(settings.origin, "/api/v1/connectors/" + settings.connectorId + "/reports", options.signal, settings.credential, report, (headers) => {
+          hasJobs = headers.get("x-sune-has-jobs");
+        });
+        const shouldCheckJobs = Boolean(settings.pendingOperation) || settings.allowApprovedWrites === true && report.connectionState === "connected" && hasJobs !== "0";
+        if (shouldCheckJobs && await approvedOperation(file, settings, options.signal, sceneRunner)) delay = 2e3;
+        failures = 0;
       } catch (error) {
-        if (error instanceof Error && error.message === "RCON_CONFIGURATION_INVALID") throw error;
-        console.log("Minecraft observation unavailable");
+        if (options.signal.aborted) break;
+        if (error instanceof DeliveryError && !error.transient) throw error;
+        if (!(error instanceof DeliveryError) && !(error instanceof TypeError) && !(error instanceof DOMException)) throw error;
+        console.log("Sune connection unavailable; retrying with bounded backoff");
+        if (options.once) throw failure("SUNE_DELIVERY_UNAVAILABLE");
+        delay = retryDelay(++failures, error instanceof DeliveryError ? error.retryAfter : 0);
       }
-      if (options.signal.aborted) break;
-      if (settings.allowApprovedWrites === true) {
-        const tiers = configuredCommandTiers(settings);
-        report.writeTools = tiers.length ? ["send_message", "save_world", "run_command"] : ["send_message", "save_world"];
-        if (tiers.length) report.commandTiers = tiers;
-      }
-      let hasJobs = null;
-      await request(settings.origin, "/api/v1/connectors/" + settings.connectorId + "/reports", options.signal, settings.credential, report, (headers) => {
-        hasJobs = headers.get("x-sune-has-jobs");
+      if (options.once) break;
+      await pause(delay, void 0, { signal: options.signal }).catch(() => {
       });
-      const shouldCheckJobs = Boolean(settings.pendingOperation) || settings.allowApprovedWrites === true && report.connectionState === "connected" && hasJobs !== "0";
-      if (shouldCheckJobs && await approvedOperation(file, settings, options.signal)) delay = 2e3;
-      failures = 0;
-    } catch (error) {
-      if (options.signal.aborted) break;
-      if (error instanceof DeliveryError && !error.transient) throw error;
-      if (!(error instanceof DeliveryError) && !(error instanceof TypeError) && !(error instanceof DOMException)) throw error;
-      console.log("Sune connection unavailable; retrying with bounded backoff");
-      if (options.once) throw failure("SUNE_DELIVERY_UNAVAILABLE");
-      delay = retryDelay(++failures, error instanceof DeliveryError ? error.retryAfter : 0);
     }
-    if (options.once) break;
-    await pause(delay, void 0, { signal: options.signal }).catch(() => {
-    });
+  } finally {
+    sceneRunner.dispose();
   }
 }
 async function recover(lockPath) {
@@ -774,9 +1270,19 @@ var controller = new AbortController();
 process.once("SIGINT", () => controller.abort());
 process.once("SIGTERM", () => controller.abort());
 async function main() {
-  const flags = process.argv.slice(3);
-  if (flags.some((flag) => !["--once", "--rotate", "--recover-lock"].includes(flag)) || new Set(flags).size !== flags.length) throw new Error("CONNECTOR_ARGUMENT_INVALID");
-  await runLockedConnector(resolve(process.argv[2] ?? ".local/connector/settings.json"), { once: flags.includes("--once"), rotate: flags.includes("--rotate"), recoverLock: flags.includes("--recover-lock"), signal: controller.signal });
+  const args = process.argv.slice(3);
+  let once = false, rotate = false, recoverLock = false;
+  let serverDir, eventsLogPath;
+  for (let i = 0; i < args.length; i++) {
+    const flag = args[i];
+    if (flag === "--once" && !once) once = true;
+    else if (flag === "--rotate" && !rotate) rotate = true;
+    else if (flag === "--recover-lock" && !recoverLock) recoverLock = true;
+    else if (flag === "--server-dir" && !serverDir && args[i + 1]) serverDir = resolve(args[++i]);
+    else if (flag === "--events-log" && !eventsLogPath && args[i + 1]) eventsLogPath = resolve(args[++i]);
+    else throw new Error("CONNECTOR_ARGUMENT_INVALID");
+  }
+  await runLockedConnector(resolve(process.argv[2] ?? ".local/connector/settings.json"), { once, rotate, recoverLock, ...serverDir ? { serverDir } : {}, ...eventsLogPath ? { eventsLogPath } : {}, signal: controller.signal });
 }
 main().catch((error) => {
   const code = error instanceof Error && /^(CONNECTOR_[A-Z_]+|CREDENTIAL_REJECTED|ENROLLMENT_CODE_REQUIRED|SUNE_[A-Z_]+|SEQUENCE_EXHAUSTED|RCON_CONFIGURATION_INVALID)$/.test(error.message) ? error.message : "CONNECTOR_START_FAILED";
