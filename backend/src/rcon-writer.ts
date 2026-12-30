@@ -95,3 +95,27 @@ export async function sendRconFeedback(options:{host:string;port:number;password
     });
   });
 }
+
+// Send one pre-validated command over local RCON for SceneRunner timeline beats/cleanup.
+export async function runRawRconCommand(options:{host:string;port:number;password:string;timeoutMs?:number},command:string):Promise<string> {
+  if(!privateAddress(options.host) || !Number.isInteger(options.port) || options.port<1 || options.port>65535 || !options.password ||
+    Buffer.byteLength(options.password)>512 || /[\u0000\r\n]/.test(options.password))throw new Error('RCON_CONFIGURATION_INVALID');
+  return new Promise((resolve,reject)=>{
+    const socket=createConnection({host:options.host,port:options.port});let buffer=Buffer.alloc(0),authenticated=false,ended=false,reply='';
+    const done=(err?:Error)=>{if(ended)return;ended=true;clearTimeout(timer);socket.destroy();if(err)reject(err);else resolve(stripMcFormatting(reply));};
+    const timer=setTimeout(()=>done(new Error('RCON_TIMEOUT')),options.timeoutMs ?? 4000);
+    socket.on('error',()=>done(new Error('RCON_ERROR')));
+    socket.on('end',()=>done(new Error('RCON_CLOSED')));
+    socket.on('connect',()=>socket.write(packet(1,3,options.password)));
+    socket.on('data',chunk=>{
+      buffer=Buffer.concat([buffer,chunk]);
+      while(buffer.length>=4) {
+        const length=buffer.readInt32LE(0);if(length<10 || length>4096)return done(new Error('RCON_INVALID_FRAME'));if(buffer.length<length+4)return;
+        const frame=buffer.subarray(0,length+4);buffer=buffer.subarray(length+4);
+        const id=frame.readInt32LE(4),type=frame.readInt32LE(8);if(id===-1)return done(new Error('RCON_AUTH_FAILED'));
+        if(!authenticated && id===1 && type===2){authenticated=true;socket.write(packet(2,2,command));}
+        else if(authenticated && id===2 && type===0){reply+=frame.subarray(12,length+2).toString('utf8');return done();}
+      }
+    });
+  });
+}

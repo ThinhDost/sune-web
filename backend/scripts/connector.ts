@@ -4,9 +4,19 @@ import { runLockedConnector } from '../src/connector-client.js';
 const controller=new AbortController();
 process.once('SIGINT',()=>controller.abort());process.once('SIGTERM',()=>controller.abort());
 async function main() {
-  const flags=process.argv.slice(3);
-  if(flags.some(flag=>!['--once','--rotate','--recover-lock'].includes(flag)) || new Set(flags).size!==flags.length)throw new Error('CONNECTOR_ARGUMENT_INVALID');
-  await runLockedConnector(resolve(process.argv[2] ?? '.local/connector/settings.json'),{once:flags.includes('--once'),rotate:flags.includes('--rotate'),recoverLock:flags.includes('--recover-lock'),signal:controller.signal});
+  const args=process.argv.slice(3);
+  let once=false,rotate=false,recoverLock=false;
+  let serverDir:string|undefined,eventsLogPath:string|undefined;
+  for(let i=0;i<args.length;i++) {
+    const flag=args[i]!;
+    if(flag==='--once' && !once)once=true;
+    else if(flag==='--rotate' && !rotate)rotate=true;
+    else if(flag==='--recover-lock' && !recoverLock)recoverLock=true;
+    else if(flag==='--server-dir' && !serverDir && args[i+1])serverDir=resolve(args[++i]!);
+    else if(flag==='--events-log' && !eventsLogPath && args[i+1])eventsLogPath=resolve(args[++i]!);
+    else throw new Error('CONNECTOR_ARGUMENT_INVALID');
+  }
+  await runLockedConnector(resolve(process.argv[2] ?? '.local/connector/settings.json'),{once,rotate,recoverLock,...(serverDir?{serverDir}:{}),...(eventsLogPath?{eventsLogPath}:{}),signal:controller.signal});
 }
 main().catch(error=>{
   // Only constant codes; never a URL, settings, response or stack.

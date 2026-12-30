@@ -5,17 +5,19 @@ import { randomUUID,randomBytes } from 'node:crypto';
 import { readRconObservation } from './rcon-reader.js';
 import { readRecentLogs,readPluginList } from './log-reader.js';
 import type { ConnectorReport } from './connector.js';
-import { executeRconOperation,sendRconFeedback } from './rcon-writer.js';
-import { commandTiers,validateJob,type CommandTier,type OperationJob } from './operation-contract.js';
+import { executeRconOperation,runRawRconCommand,sendRconFeedback } from './rcon-writer.js';
+import { commandTiers,validateJob,type CommandTier,type OperationJob,type RollbackSceneArguments,type SceneBlueprint } from './operation-contract.js';
+import { scanServerCapabilities } from './server-capabilities.js';
+import { SceneRunner } from './scene-runner.js';
 import type { OperationOutcome } from './operations.js';
 
 type Identity={connectorId:string;connectionId:string;deploymentId:string;bindingVersion:number;generation:number;expiresAt:string;pollSeconds:10};
 export type ConnectorSettings={origin:string;rconHost:string;rconPort:number;rconPassword:string;enrollmentCode?:string;
   connectorId?:string;credential?:string;deploymentId?:string;sequence?:string;connectionId?:string;bindingVersion?:number;generation?:number;expiresAt?:string;
   pendingRotation?:{rotationId:string;nextCredential:string};allowApprovedWrites?:boolean;
-  allowedCommandTiers?:CommandTier[];collectDiagnostics?:boolean;logFilePath?:string;pluginsDir?:string;inGameFeedback?:boolean;
+  allowedCommandTiers?:CommandTier[];collectDiagnostics?:boolean;logFilePath?:string;pluginsDir?:string;serverDir?:string;eventsLogPath?:string;inGameFeedback?:boolean;
   pendingOperation?:{job:OperationJob;executionId:string;phase:'intent'|'executing'|'receipt';outcome?:OperationOutcome}};
-type Options={once?:boolean;rotate?:boolean;recoverLock?:boolean;signal:AbortSignal};
+type Options={once?:boolean;rotate?:boolean;recoverLock?:boolean;serverDir?:string;eventsLogPath?:string;signal:AbortSignal};
 const secret=/^[A-Za-z0-9_-]{43}$/,uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const failure=(code:string)=>new Error(code);
 class DeliveryError extends Error {
@@ -105,6 +107,8 @@ async function load(file:string) {
   if(settings.inGameFeedback!==undefined && typeof settings.inGameFeedback!=='boolean')throw failure('CONNECTOR_SETTINGS_INVALID');
   if(settings.logFilePath!==undefined && (typeof settings.logFilePath!=='string' || settings.logFilePath.length>512))throw failure('CONNECTOR_SETTINGS_INVALID');
   if(settings.pluginsDir!==undefined && (typeof settings.pluginsDir!=='string' || settings.pluginsDir.length>512))throw failure('CONNECTOR_SETTINGS_INVALID');
+  if(settings.serverDir!==undefined && (typeof settings.serverDir!=='string' || settings.serverDir.length>512))throw failure('CONNECTOR_SETTINGS_INVALID');
+  if(settings.eventsLogPath!==undefined && (typeof settings.eventsLogPath!=='string' || settings.eventsLogPath.length>512))throw failure('CONNECTOR_SETTINGS_INVALID');
   if(settings.allowedCommandTiers!==undefined && (!Array.isArray(settings.allowedCommandTiers) || settings.allowedCommandTiers.some(tier=>!commandTiers.includes(tier))))throw failure('CONNECTOR_SETTINGS_INVALID');
   if(settings.pendingOperation) {
     const pending=settings.pendingOperation;
@@ -115,7 +119,7 @@ async function load(file:string) {
   }
   return settings;
 }
-async function approvedOperation(file:string,settings:ConnectorSettings,signal:AbortSignal):Promise<boolean> {
+async function approvedOperation(file:string,settings:ConnectorSettings,signal:AbortSignal,sceneRunner:SceneRunner):Promise<boolean> {
   const path='/api/v1/connectors/'+settings.connectorId;
   if(!settings.pendingOperation && settings.allowApprovedWrites===true) {
     const value=await request(settings.origin,path+'/jobs/poll',signal,settings.credential,{deploymentId:settings.deploymentId});
@@ -140,12 +144,23 @@ async function approvedOperation(file:string,settings:ConnectorSettings,signal:A
   if(pending.phase==='executing') {
     const tiers=configuredCommandTiers(settings);
     // On restart/lost start reply there is no new permit: never repeat RCON.
-    pending.outcome=freshPermit && deadline>Date.now() && !signal.aborted?
-      await executeRconOperation({host:settings.rconHost,port:settings.rconPort,password:settings.rconPassword},pending.job.tool,pending.job.arguments,tiers):
-      {state:'unknown',code:'CONNECTOR_RECOVERY_UNKNOWN'};
+    if(!(freshPermit && deadline>Date.now() && !signal.aborted)) {
+      pending.outcome={state:'unknown',code:'CONNECTOR_RECOVERY_UNKNOWN'};
+    } else if(pending.job.tool==='stage_event_scene') {
+      pending.outcome=tiers.includes('operator')
+        ? await sceneRunner.startScene(pending.job.arguments as SceneBlueprint,pending.job.actorLabel)
+        : {state:'failed',code:'RCON_NOT_SENT'};
+    } else if(pending.job.tool==='rollback_scene') {
+      pending.outcome=await sceneRunner.rollbackScene(pending.job.arguments as RollbackSceneArguments,pending.job.actorLabel);
+    } else {
+      pending.outcome=await executeRconOperation({host:settings.rconHost,port:settings.rconPort,password:settings.rconPassword},pending.job.tool,pending.job.arguments,tiers);
+    }
     pending.phase='receipt';await save(file,settings);
     if(settings.inGameFeedback===true && pending.outcome.state==='succeeded' && pending.job.tool!=='send_message') {
-      const cmdLabel=pending.job.tool==='save_world'?'save-all':(pending.job.arguments as {command?:string}).command ?? pending.job.tool;
+      const cmdLabel=pending.job.tool==='save_world'?'save-all'
+        :pending.job.tool==='stage_event_scene'?(pending.job.arguments as SceneBlueprint).title
+        :pending.job.tool==='rollback_scene'?'rollback scene'
+        :(pending.job.arguments as {command?:string}).command ?? pending.job.tool;
       const label=pending.job.actorLabel?`[${pending.job.actorLabel}] ${cmdLabel}`:cmdLabel;
       await sendRconFeedback({host:settings.rconHost,port:settings.rconPort,password:settings.rconPassword},label).catch(()=>{});
     }
@@ -159,60 +174,78 @@ async function approvedOperation(file:string,settings:ConnectorSettings,signal:A
 }
 async function run(file:string,options:Options) {
   const settings=await load(file);let failures=0,refresh=true,forceRotate=options.rotate===true;
-  while(!options.signal.aborted) {
-    // Keep reports safely inside the 30s freshness window while halving idle DB queries.
-    let delay=18000;
-    try {
-      if(!settings.credential) {
-        if(!settings.enrollmentCode)throw failure('ENROLLMENT_CODE_REQUIRED');
-        const value=await request(settings.origin,'/api/v1/connectors/enroll',options.signal,undefined,{code:settings.enrollmentCode,deploymentId:settings.deploymentId});
-        const row=identity(value,settings),credential=(value as {credential?:string}).credential;
-        if(!credential || !secret.test(credential))throw failure('SUNE_RESPONSE_INVALID');
-        metadata(settings,row);settings.credential=credential;settings.sequence='0';delete settings.enrollmentCode;await save(file,settings);refresh=false;
+  const serverDir=options.serverDir ?? settings.serverDir ?? process.env.SUNE_SERVER_DIR;
+  const eventsLogPath=options.eventsLogPath ?? settings.eventsLogPath ?? process.env.SUNE_EVENTS_LOG;
+  const sceneRunner=new SceneRunner({
+    sendCommand:async(cmd)=>{await runRawRconCommand({host:settings.rconHost,port:settings.rconPort,password:settings.rconPassword},cmd);},
+    ...(eventsLogPath?{eventsLogPath}:{})
+  });
+  try {
+    while(!options.signal.aborted) {
+      // Keep reports safely inside the 30s freshness window while halving idle DB queries.
+      let delay=18000;
+      try {
+        if(!settings.credential) {
+          if(!settings.enrollmentCode)throw failure('ENROLLMENT_CODE_REQUIRED');
+          const value=await request(settings.origin,'/api/v1/connectors/enroll',options.signal,undefined,{code:settings.enrollmentCode,deploymentId:settings.deploymentId});
+          const row=identity(value,settings),credential=(value as {credential?:string}).credential;
+          if(!credential || !secret.test(credential))throw failure('SUNE_RESPONSE_INVALID');
+          metadata(settings,row);settings.credential=credential;settings.sequence='0';delete settings.enrollmentCode;await save(file,settings);refresh=false;
+        }
+        if(await maintainCredential(file,settings,options.signal,refresh,forceRotate))forceRotate=false;
+        refresh=false;
+        const next=BigInt(settings.sequence ?? '0')+1n;if(next>9223372036854775807n)throw failure('SEQUENCE_EXHAUSTED');
+        settings.sequence=next.toString();await save(file,settings);
+        const report:ConnectorReport={version:1,sequence:settings.sequence,deploymentId:settings.deploymentId!,connectionState:'unreachable',observedAt:null,sample:null};
+        try{
+          const obs=await readRconObservation({host:settings.rconHost,port:settings.rconPort,password:settings.rconPassword,collectDiagnostics:settings.collectDiagnostics===true});
+          const [recentLogs,plugins]=await Promise.all([
+            settings.logFilePath?readRecentLogs(settings.logFilePath,30):Promise.resolve(null),
+            settings.pluginsDir?readPluginList(settings.pluginsDir,50):Promise.resolve(null)
+          ]);
+          const caps=(serverDir || settings.collectDiagnostics===true)
+            ? await scanServerCapabilities({...(serverDir?{serverDir}:{}),...(settings.pluginsDir?{pluginsDir:settings.pluginsDir}:{}),...(obs.software!==undefined?{software:obs.software}:{}),plugins})
+            : null;
+          report.sample={
+            playersOnline:obs.playersOnline,maxPlayers:obs.maxPlayers,players:obs.players,
+            ...(obs.tps!==undefined?{tps:obs.tps}:{}),
+            ...(obs.mspt!==undefined?{mspt:obs.mspt}:{}),
+            ...(obs.software!==undefined?{software:obs.software}:{}),
+            ...(plugins!==null?{plugins}:{}),
+            ...(recentLogs!==null?{recentLogs}:{}),
+            ...(caps!==null?{capabilities:caps}:{})
+          };
+          report.connectionState='connected';report.observedAt=new Date().toISOString();
+        }
+        catch(error){if(error instanceof Error && error.message==='RCON_CONFIGURATION_INVALID')throw error;console.log('Minecraft observation unavailable');}
+        if(options.signal.aborted)break;
+        if(settings.allowApprovedWrites===true) {
+          const tiers=configuredCommandTiers(settings);
+          const extraTools:Array<'run_command'|'stage_event_scene'|'rollback_scene'>=[];
+          if(tiers.length)extraTools.push('run_command');
+          if(tiers.includes('operator'))extraTools.push('stage_event_scene');
+          if(tiers.includes('world'))extraTools.push('rollback_scene');
+          report.writeTools=['send_message','save_world',...extraTools];
+          if(tiers.length)report.commandTiers=tiers;
+        }
+        let hasJobs:string|null=null;
+        await request(settings.origin,'/api/v1/connectors/'+settings.connectorId+'/reports',options.signal,settings.credential,report,headers=>{hasJobs=headers.get('x-sune-has-jobs');});
+        const shouldCheckJobs=Boolean(settings.pendingOperation) || (settings.allowApprovedWrites===true && report.connectionState==='connected' && hasJobs!=='0');
+        if(shouldCheckJobs && await approvedOperation(file,settings,options.signal,sceneRunner))delay=2000;
+        failures=0;
+      }catch(error) {
+        if(options.signal.aborted)break;
+        if(error instanceof DeliveryError && !error.transient)throw error;
+        if(!(error instanceof DeliveryError) && !(error instanceof TypeError) && !(error instanceof DOMException))throw error;
+        console.log('Sune connection unavailable; retrying with bounded backoff');
+        if(options.once)throw failure('SUNE_DELIVERY_UNAVAILABLE');
+        delay=retryDelay(++failures,error instanceof DeliveryError?error.retryAfter:0);
       }
-      if(await maintainCredential(file,settings,options.signal,refresh,forceRotate))forceRotate=false;
-      refresh=false;
-      const next=BigInt(settings.sequence ?? '0')+1n;if(next>9223372036854775807n)throw failure('SEQUENCE_EXHAUSTED');
-      settings.sequence=next.toString();await save(file,settings);
-      const report:ConnectorReport={version:1,sequence:settings.sequence,deploymentId:settings.deploymentId!,connectionState:'unreachable',observedAt:null,sample:null};
-      try{
-        const obs=await readRconObservation({host:settings.rconHost,port:settings.rconPort,password:settings.rconPassword,collectDiagnostics:settings.collectDiagnostics===true});
-        const [recentLogs,plugins]=await Promise.all([
-          settings.logFilePath?readRecentLogs(settings.logFilePath,30):Promise.resolve(null),
-          settings.pluginsDir?readPluginList(settings.pluginsDir,50):Promise.resolve(null)
-        ]);
-        report.sample={
-          playersOnline:obs.playersOnline,maxPlayers:obs.maxPlayers,players:obs.players,
-          ...(obs.tps!==undefined?{tps:obs.tps}:{}),
-          ...(obs.mspt!==undefined?{mspt:obs.mspt}:{}),
-          ...(obs.software!==undefined?{software:obs.software}:{}),
-          ...(plugins!==null?{plugins}:{}),
-          ...(recentLogs!==null?{recentLogs}:{})
-        };
-        report.connectionState='connected';report.observedAt=new Date().toISOString();
-      }
-      catch(error){if(error instanceof Error && error.message==='RCON_CONFIGURATION_INVALID')throw error;console.log('Minecraft observation unavailable');}
-      if(options.signal.aborted)break;
-      if(settings.allowApprovedWrites===true) {
-        const tiers=configuredCommandTiers(settings);
-        report.writeTools=tiers.length?['send_message','save_world','run_command']:['send_message','save_world'];
-        if(tiers.length)report.commandTiers=tiers;
-      }
-      let hasJobs:string|null=null;
-      await request(settings.origin,'/api/v1/connectors/'+settings.connectorId+'/reports',options.signal,settings.credential,report,headers=>{hasJobs=headers.get('x-sune-has-jobs');});
-      const shouldCheckJobs=Boolean(settings.pendingOperation) || (settings.allowApprovedWrites===true && report.connectionState==='connected' && hasJobs!=='0');
-      if(shouldCheckJobs && await approvedOperation(file,settings,options.signal))delay=2000;
-      failures=0;
-    }catch(error) {
-      if(options.signal.aborted)break;
-      if(error instanceof DeliveryError && !error.transient)throw error;
-      if(!(error instanceof DeliveryError) && !(error instanceof TypeError) && !(error instanceof DOMException))throw error;
-      console.log('Sune connection unavailable; retrying with bounded backoff');
-      if(options.once)throw failure('SUNE_DELIVERY_UNAVAILABLE');
-      delay=retryDelay(++failures,error instanceof DeliveryError?error.retryAfter:0);
+      if(options.once)break;
+      await pause(delay,undefined,{signal:options.signal}).catch(()=>{});
     }
-    if(options.once)break;
-    await pause(delay,undefined,{signal:options.signal}).catch(()=>{});
+  } finally {
+    sceneRunner.dispose();
   }
 }
 async function recover(lockPath:string) {
