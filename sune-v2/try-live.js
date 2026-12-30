@@ -4,7 +4,7 @@
   const MAX_FILL_VOLUME = 4096;
   const TIER_1_WORLD = new Set(['time', 'weather', 'difficulty', 'gamerule', 'save-all']);
   const TIER_2_MOD = new Set(['kick', 'ban', 'pardon', 'whitelist']);
-  const TIER_3_OP = new Set(['gamemode', 'tp', 'teleport', 'give', 'summon', 'effect', 'enchant', 'xp', 'experience', 'title', 'playsound', 'particle', 'setblock', 'fill']);
+  const TIER_3_OP = new Set(['gamemode', 'tp', 'teleport', 'give', 'summon', 'effect', 'enchant', 'xp', 'experience', 'title', 'playsound', 'particle', 'setblock', 'fill', 'bossbar', 'tellraw']);
   const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 
   const BYO_CLIENTS = {
@@ -633,12 +633,88 @@
         }
       }
 
+      function runShowrunnerPreset() {
+        takeInteractiveControl();
+        setPresetActive('scene');
+        clearTimeout(actionbarTimer);
+        actionbarEl?.classList.remove('is-visible');
+        const client = BYO_CLIENTS[activeClient];
+        pendingInfo = {
+          ok: true,
+          tier: 'operator',
+          tool: 'stage_event_scene',
+          verb: 'stage_event_scene',
+          tokens: ['stage_event_scene'],
+          command: 'stage_event_scene("Blood Moon Defense", 60s, 4 beats, mod:cataclysm)',
+          isScene: true
+        };
+        if (tierBadgeEl) {
+          tierBadgeEl.textContent = 'LIVE SHOWRUNNER · 0-TOKEN RUN';
+          tierBadgeEl.className = 'sandbox-tier-pill is-op';
+        }
+        if (gateBadgeEl) gateBadgeEl.textContent = t('WAITING', 'CHỜ DUYỆT');
+        if (approveBtn) approveBtn.hidden = false;
+        if (rejectBtn) rejectBtn.hidden = false;
+        if (resetBtn) resetBtn.hidden = true;
+        setStamp('none');
+        setBeats(2, false);
+        if (theater) theater.dataset.beat = '2';
+        setDualReaction('manic', 'STORYBOARD', 'smug', 'MOD CHECK', 'sora');
+        typeKineticCommand('stage_event_scene("Blood Moon", 4 beats, mobGriefing=false)');
+        applyViewport({ tps: '19.9', mspt: '11.8' }, false);
+        renderTranscript([
+          ['14:38:01', 'MCP', 'mcp', `${client.id} [Shiro] -> tools/call get_server_capabilities {}`],
+          ['14:38:01', 'OK', 'ok', 'Fabric 1.21.4 · mods: [cataclysm, cobblemon] · allowed: [cataclysm]'],
+          ['14:38:02', 'MCP', 'mcp', `${client.id} [Sora] -> tools/call stage_event_scene { title: "Blood Moon", beats: 4, guardMobGriefing: true }`],
+          ['14:38:02', 'GATE', 'gate', 'BossBar sune:blood_moon + safe tellraw + tagged summons verified · SHA-256 bound'],
+          ['14:38:02', 'GATE', 'gate', t('1 prompt drafted · Paused for 1 Hanko stamp before 0-token Connector playback', 'AI nghĩ 1 lần · Chờ 1 dấu Hanko trước khi Connector tự diễn 0 token')]
+        ]);
+        if (captionEl) captionEl.textContent = t(
+          '* I drafted a 60s Blood Moon event using your server’s Cataclysm mod! Stamp once and Connector runs all 4 beats locally at 0 AI tokens.',
+          '* Mình soạn xong sự kiện Huyết Nguyệt 60s dùng mod Cataclysm trên server! Đóng dấu 1 lần là Connector tự diễn cả 4 nhịp cục bộ với 0 token AI.'
+        );
+        if (statusNoteEl) {
+          statusNoteEl.classList.remove('is-sealed');
+          statusNoteEl.textContent = t('mobGriefing guard ON · 1-click Shiro rollback ready.', 'Đã khóa phá block (mobGriefing OFF) · Sẵn sàng hoàn tác 1 chạm bởi Shiro.');
+        }
+      }
+
       function approvePending() {
         if (!pendingInfo) return false;
         takeInteractiveControl();
         const info = pendingInfo;
         const client = BYO_CLIENTS[activeClient];
         const meta = tierMeta(info.tier, t);
+        if (info.isScene) {
+          pendingInfo = null;
+          if (theater) theater.dataset.beat = '3';
+          setStamp('approved');
+          setBeats(3, false);
+          if (gateBadgeEl) gateBadgeEl.textContent = t('RUNNING', 'ĐANG DIỄN');
+          if (approveBtn) approveBtn.hidden = true;
+          if (rejectBtn) rejectBtn.hidden = true;
+          if (resetBtn) resetBtn.hidden = false;
+          setDualReaction('happy', '0 TOKENS', 'happy', 'GUARD ON', 'sora');
+          applyViewport({ scene: 'rain', rain: true, tps: '19.9', mspt: '12.2', timeLabel: 'BOSSBAR · BLOOD MOON' }, true);
+          pushChat('[Sora] Blood Moon rises! BossBar sune:blood_moon active', 'ok');
+          showActionbar('✦ Sune [Sora]: Blood Moon Defense · 0 AI tokens · Rollback ready');
+          renderTranscript([
+            ['14:38:04', 'HANKO', 'hanko', '承認 Storyboard stamped by Owner (SHA-256 verified)'],
+            ['14:38:04', 'RCON', 'rcon', '> gamerule mobGriefing false · bossbar add sune:blood_moon · weather thunder'],
+            ['14:38:07', 'RCON', 'rcon', '> tellraw @a [Sora] · summon cataclysm:ignis {Tags:["sune_scene_a1b2"]}'],
+            ['14:38:07', 'OK', 'ok', 'Local SceneRunner active (0 AI tokens) · Shiro rollback_scene ready']
+          ]);
+          if (captionEl) captionEl.textContent = t(
+            '* Blood Moon is live! BossBar, storm, and tagged Cataclysm boss are running locally on your Host Connector with 0 extra AI tokens.',
+            '* Huyết Nguyệt bắt đầu! BossBar, sấm sét và boss Cataclysm gắn tag tự dọn đang chạy cục bộ trên Host Connector với 0 token AI.'
+          );
+          if (statusNoteEl) {
+            statusNoteEl.classList.remove('is-sealed');
+            statusNoteEl.textContent = t('Active locally · Click Revoke Sora (401) or Replay to reset.', 'Đang diễn cục bộ · Bấm Thu hồi Sora (401) hoặc Chạy lại để đặt lại.');
+          }
+          playChime('approved');
+          return true;
+        }
         const { next, reply, chat, actionbar, actor } = simulateExecution(info, worldState, t);
         pendingInfo = null;
         if (theater) theater.dataset.beat = '3';
@@ -731,6 +807,7 @@
             });
             if (clientTag) clientTag.textContent = `MCP JSON-RPC // ${BYO_CLIENTS[nextClient].id}`;
             if (activePreset === 'eyes') runAiEyesPreset();
+            else if (activePreset === 'scene') runShowrunnerPreset();
             else if (activePreset === 'revoke') runRevokePreset();
             else if (pendingInfo) proposeCustomCommand('/' + pendingInfo.command, activePreset);
           }
@@ -740,6 +817,7 @@
         if (presetBtn) {
           const key = presetBtn.dataset.tryPreset;
           if (key === 'eyes') runAiEyesPreset();
+          else if (key === 'scene') runShowrunnerPreset();
           else if (key === 'revoke') runRevokePreset();
           else if (key === 'night') proposeCustomCommand('/time set night', 'night');
           else if (key === 'rain') proposeCustomCommand('/weather rain', 'rain');

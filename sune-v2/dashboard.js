@@ -264,8 +264,64 @@
         ['stop', 'Sealed (封印): Destructive verbs', 'Niêm phong (封印): Lệnh phá hoại', '/stop, /restart, /op, /execute, namespaces, ;, /fill > 4,096'],
         ['delete', 'Sealed (封印): File deletion', 'Niêm phong (封印): Xóa tệp host', 'delete_files() / restore_backup()']
       ];
+      if (!Array.isArray(m.allowedMods)) m.allowedMods = ['cataclysm', 'cobblemon'];
+      if (!m.demoSceneState) m.demoSceneState = 'pending';
+      const demoMods = [
+        ['cataclysm', "L_Ender's Cataclysm", true],
+        ['cobblemon', 'Cobblemon', false],
+        ['mowziesmobs', "Mowzie's Mobs", true]
+      ];
+      const modCards = demoMods.map(([slug, label, warn]) => {
+        const on = m.allowedMods.includes(slug);
+        return `<label class="ss-mod-chip${on ? ' is-on' : ''}"><input type="checkbox" data-dash-mod="${slug}" ${on ? 'checked' : ''}><span><code>${slug}</code> · ${e(label)}${warn ? ` <small class="ss-mod-warn">${t('Boss grief guard', 'Cảnh báo phá block')}</small>` : ''}</span></label>`;
+      }).join('');
+      const sceneBeats = [
+        ['0s', t('Open sune:blood_moon BossBar + storm', 'Mở thanh BossBar sune:blood_moon + trời bão'), '/bossbar add sune:blood_moon {"text":"Blood Moon"}'],
+        ['3s', t('Narrate arrival via safe tellraw', 'Dẫn chuyện bằng tellraw an toàn'), '/tellraw @a [{"text":"[Sora] ","color":"light_purple"},{"text":"Hold the village!"}]'],
+        ['8s', t('Spawn wave with cleanup tag', 'Triệu hồi đợt quái gắn tag tự dọn'), m.allowedMods.includes('cataclysm') ? '/summon cataclysm:ignis ~ ~2 ~' : '/summon minecraft:zombie ~ ~2 ~'],
+        ['60s', t('Auto-restore weather & mobGriefing', 'Tự khôi phục thời tiết & mobGriefing'), '/weather clear · /gamerule mobGriefing true']
+      ];
+      const sceneBadge = m.demoSceneState === 'running'
+        ? `<span class="badge online">${t('Active on Connector (0 AI tokens)', 'Đang diễn trên Connector (0 token AI)')}</span>`
+        : m.demoSceneState === 'rolled_back'
+          ? `<span class="badge">${t('Rolled back by Shiro', 'Shiro đã hoàn tác')}</span>`
+          : `<span class="hanko-seal"><span class="hanko-kanji">承認</span><span>${t('Awaiting Hanko', 'Chờ duyệt Hanko')}</span></span>`;
+      const showrunnerPanel = `<section class="ss-demo-showrunner" data-demo-showrunner>
+        <div class="dash-section-heading">
+          <div class="live-operation-head-left">
+            <img class="ss-dash-avatar is-sora" src="assets/characters/pixel/sora/sora_px_happy.png" alt="Sora" width="44" height="44" decoding="async">
+            <div>
+              <h2>${t('AI Live Showrunner · Pending Storyboard', 'AI Live Showrunner · Kịch bản chờ duyệt')}</h2>
+              <p class="dash-description">${t('Sora drafted 1 JSON SceneBlueprint (1 prompt). After approval, Host Connector runs all beats locally at 0 AI tokens.', 'Sora soạn 1 JSON SceneBlueprint (1 lượt gọi). Sau khi duyệt, Host Connector tự chạy toàn bộ nhịp cục bộ với 0 token AI.')}</p>
+            </div>
+          </div>
+          ${sceneBadge}
+        </div>
+        <div class="ss-storyboard-card">
+          <div class="ss-storyboard-head">
+            <strong>${t('Blood Moon Village Defense', 'Phòng thủ Làng Huyết Nguyệt')}</strong>
+            <div class="dash-server-badges">
+              <span class="badge">BOSS</span>
+              <span class="badge">60s · 4 ${t('beats', 'nhịp')}</span>
+              <span class="badge online">${t('mobGriefing Guard ON', 'Khóa phá block: BẬT')}</span>
+              ${m.allowedMods.includes('cataclysm') ? '<span class="badge">mod:cataclysm</span>' : '<span class="badge">vanilla</span>'}
+            </div>
+          </div>
+          <div class="ss-storyboard-beats">${sceneBeats.map(([sec, cap, cmd]) => `<div class="ss-storyboard-beat"><span class="mono ss-beat-time">${sec}</span><div class="ss-beat-detail"><strong>${e(cap)}</strong><code>${e(cmd)}</code></div></div>`).join('')}</div>
+        </div>
+        <div class="ss-demo-showrunner-actions">
+          ${m.demoSceneState === 'pending' ? btn(i('check') + t('Approve Storyboard (Hanko)', 'Duyệt Kịch bản (Hanko)'), 'demo-approve-scene', 'primary') : ''}
+          ${m.demoSceneState === 'running' ? btn(i('shield') + t('Stop & Rollback Scene (Shiro)', 'Dừng & Hoàn tác 1 chạm (Shiro)'), 'demo-rollback-scene', 'primary') : ''}
+          ${m.demoSceneState !== 'pending' ? btn(i('refresh') + t('Reset Storyboard', 'Đặt lại Kịch bản'), 'demo-reset-scene', 'secondary') : ''}
+        </div>
+        <div class="field">
+          <label>${t('Detected Server Mods · Allowlist (Fabric 1.21.4)', 'Mod phát hiện trên Server · Danh sách cho phép (Fabric 1.21.4)')}</label>
+          <div class="ss-mod-allowlist">${modCards}</div>
+        </div>
+      </section>`;
       content = head(t('Three-tier boundaries with permanent sealing.', 'Phân quyền 3 tầng kèm lớp niêm phong vĩnh viễn.'), btn(i('check') + t('Save policies', 'Lưu chính sách'), 'save-policies', 'primary')) +
         `<div class="dash-permission-context"><div><strong>BYO-AI Agent (Demo)</strong><span>${t('OAuth 2.1 MCP · Scoped to this server', 'OAuth 2.1 MCP · Giới hạn cho máy chủ này')}</span><div class="ss-dash-dual-chips"><span class="ss-dash-mini-chip is-sora"><img src="assets/characters/pixel/sora/sora_px_happy.png" alt="" width="24" height="24" aria-hidden="true">Sora · Builder</span><span class="ss-dash-mini-chip is-shiro"><img src="assets/characters/pixel/shiro/shiro_px_smug.png" alt="" width="24" height="24" aria-hidden="true">Shiro · Steward</span></div></div><div><small>${t('SERVER ACCESS', 'QUYỀN MÁY CHỦ')}</small><strong>${e(s.name)}</strong></div><span class="hanko-seal"><span class="hanko-kanji">権限</span><span>${t('3-tier Hanko', 'Hanko 3 tầng')}</span></span></div>` +
+        showrunnerPanel +
         `<section class="dash-auto-approve-card panel"><div><strong>${t('Tier-1 Auto-Approve (Demo Console)', 'Tự động duyệt Tầng 1 (Console demo)')}</strong><p class="dash-description">${t('When enabled, Tier 1 world commands (/time, /weather, /say, /save-all) execute immediately without a Hanko dialog. Tier 2, Tier 3, and Sealed commands remain protected.', 'Khi bật, lệnh Tầng 1 (/time, /weather, /say, /save-all) chạy ngay không cần hộp thoại duyệt. Tầng 2, Tầng 3 và lệnh niêm phong vẫn được bảo vệ.')}</p></div><button type="button" class="dash-toggle ${m.autoApproveTier1 ? 'is-on' : ''}" data-dash-action="toggle-auto-approve" role="switch" aria-checked="${m.autoApproveTier1}" aria-label="${t('Toggle Tier-1 Auto-Approve', 'Bật tắt Tự động duyệt Tầng 1')}"><span></span></button></section>` +
         `<div class="dash-policy-list"><div class="dash-policy-head"><span>${t('TIER / TOOL', 'TẦNG / CÔNG CỤ')}</span><span>${t('MCP METHOD & SCOPE', 'PHƯƠNG THỨC MCP & PHẠM VI')}</span><span>${t('POLICY', 'CHÍNH SÁCH')}</span></div>${policies.map(p => {
           const locked = ['stop', 'delete'].includes(p[0]);
@@ -504,6 +560,22 @@
           api.toast(t('3-tier policies saved in this demo.', 'Đã lưu chính sách 3 tầng trong bản demo.'));
           redraw();
           break;
+        case 'demo-approve-scene':
+          m.demoSceneState = 'running';
+          pushLog(state, s(), 'SUCCESS', 'stage_event_scene("Blood Moon Village Defense") · Hanko stamped · Connector running 4 beats locally (0 AI tokens)', 'Hanko 承認');
+          api.toast(t('Storyboard approved! Host Connector is running the 60s event locally (0 AI tokens).', 'Đã duyệt Kịch bản! Host Connector đang diễn sự kiện 60s cục bộ (0 token AI).'));
+          redraw();
+          break;
+        case 'demo-rollback-scene':
+          m.demoSceneState = 'rolled_back';
+          pushLog(state, s(), 'INFO', 'rollback_scene() by Shiro · bossbar removed · tagged mobs cleared · weather clear · mobGriefing restored', 'Shiro');
+          api.toast(t('Scene stopped and rolled back cleanly by Shiro.', 'Shiro đã dừng khẩn cấp và hoàn tác thế giới sạch sẽ.'));
+          redraw();
+          break;
+        case 'demo-reset-scene':
+          m.demoSceneState = 'pending';
+          redraw();
+          break;
         case 'cycle-theme': api.setTheme(state.theme === 'light' ? 'dark' : state.theme === 'dark' ? 'system' : 'light'); break;
         case 'language': api.setLang(state.lang === 'en' ? 'vi' : 'en'); break;
       }
@@ -514,6 +586,14 @@
     root.querySelectorAll('[data-dash-theme]').forEach(el => el.addEventListener('click', () => api.setTheme(el.dataset.dashTheme)));
     root.querySelectorAll('[data-dash-language]').forEach(el => el.addEventListener('change', () => api.setLang(el.value)));
     root.querySelectorAll('[data-dash-policy]').forEach(el => el.addEventListener('change', () => { policiesFor(state, s().id)[el.dataset.dashPolicy] = el.value; }));
+    root.querySelectorAll('[data-dash-mod]').forEach(el => el.addEventListener('change', () => {
+      const slug = el.dataset.dashMod;
+      if (!Array.isArray(m.allowedMods)) m.allowedMods = [];
+      if (el.checked && !m.allowedMods.includes(slug)) m.allowedMods.push(slug);
+      if (!el.checked) m.allowedMods = m.allowedMods.filter(item => item !== slug);
+      pushLog(state, s(), 'INFO', `Mod allowlist updated: [${m.allowedMods.join(', ') || 'vanilla only'}]`, 'Policy');
+      redraw();
+    }));
     root.querySelectorAll('[data-dash-filter]').forEach(el => el.addEventListener('click', () => { m.filter = el.dataset.dashFilter; redraw(); }));
     root.querySelectorAll('[data-dash-console-filter]').forEach(el => el.addEventListener('click', () => { m.consoleFilter = el.dataset.dashConsoleFilter; redraw(); }));
     root.querySelectorAll('[data-dash-player-menu]').forEach(el => el.addEventListener('click', () => { m.menu = m.menu === el.dataset.dashPlayerMenu ? null : el.dataset.dashPlayerMenu; redraw(); }));

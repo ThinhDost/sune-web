@@ -285,7 +285,7 @@
       const presetBar = `<div class="try-preset-bar" role="group" aria-label="${t('Try live Minecraft scenarios','Thử kịch bản Minecraft trực tiếp')}">
         ${[
           ['night',t('Night sky','Đổi trời đêm'),'T1'],
-          ['rain',t('Call rain','Gọi mưa bão'),'T1'],
+          ['scene',t('Live Event','Sự kiện AI'),'SCENE'],
           ['eyes',t('Lag check (AI Eyes)','Soi lag (AI Eyes)'),'READ'],
           ['kick',t('Kick griefer','Kick kẻ phá'),'T2'],
           ['sealed',t('Test /fill 531k','Thử phá /fill'),'封印'],
