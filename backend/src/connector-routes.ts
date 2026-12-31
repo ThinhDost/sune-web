@@ -27,7 +27,7 @@ const sampleSchema=object({
   recentLogs:{anyOf:[{type:'null'},{type:'array',maxItems:30,items:logEntrySchema}]},
   capabilities:{anyOf:[{type:'null'},serverCapsSchema]}
 },['playersOnline','maxPlayers','players']);
-const schema={version:{const:1},sequence:{type:'string',pattern:'^[1-9][0-9]{0,18}$'},deploymentId:uuid,connectionState:{enum:['connected','unreachable']},observedAt:{type:['string','null'],format:'date-time'},writeTools:{type:'array',maxItems:5,uniqueItems:true,items:{enum:['send_message','save_world','run_command','stage_event_scene','rollback_scene']}},commandTiers:{type:'array',maxItems:3,uniqueItems:true,items:{enum:['world','moderation','operator']}},sample:{anyOf:[{type:'null'},sampleSchema]}};
+const schema={version:{const:1},sequence:{type:'string',pattern:'^[1-9][0-9]{0,18}$'},deploymentId:uuid,connectionState:{enum:['connected','unreachable']},observedAt:{type:['string','null'],format:'date-time'},writeTools:{type:'array',maxItems:6,uniqueItems:true,items:{enum:['send_message','save_world','run_command','stage_event_scene','rollback_scene','stage_schematic']}},commandTiers:{type:'array',maxItems:3,uniqueItems:true,items:{enum:['world','moderation','operator']}},sample:{anyOf:[{type:'null'},sampleSchema]}};
 const failures={'4xx':errorSchema,'5xx':errorSchema};
 const identity={connectorId:uuid,connectionId:uuid,deploymentId:uuid,bindingVersion:{type:'integer',minimum:1},generation:{type:'integer',minimum:1},expiresAt:date,pollSeconds:{const:10}};
 function bearer(authorization:string|undefined) {

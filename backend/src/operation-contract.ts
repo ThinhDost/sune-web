@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
+import { validateSchematicBlueprint, type SchematicBlueprint } from './schematic-compiler.js';
 
 // Shared, dependency-free contract: Worker, Node API and host connector use it.
-export type WriteTool='send_message'|'save_world'|'run_command'|'stage_event_scene'|'rollback_scene';
+export type WriteTool='send_message'|'save_world'|'run_command'|'stage_event_scene'|'rollback_scene'|'stage_schematic';
 export type CommandTier='world'|'moderation'|'operator';
 export type AgentRole='observer'|'steward'|'moderator'|'builder'|'full'|'custom';
 export type SceneTheme='festival'|'boss'|'mystery'|'rescue'|'custom';
@@ -17,10 +18,10 @@ export type SceneBlueprint={
   beats:SceneBeat[];
 };
 export type RollbackSceneArguments={sceneId:string;reason?:string};
-export type WriteArguments={message:string;target:{kind:'broadcast'}}|{command:string}|SceneBlueprint|RollbackSceneArguments|Record<string,never>;
+export type WriteArguments={message:string;target:{kind:'broadcast'}}|{command:string}|SceneBlueprint|RollbackSceneArguments|SchematicBlueprint|Record<string,never>;
 export type OperationJob={operationId:string;connectorId:string;connectionId:string;deploymentId:string;serverId:string;
   bindingVersion:number;policyRevision:number;tool:WriteTool;arguments:WriteArguments;payloadHash:string;expiresAt:string;actorLabel?:string};
-export const writeTools:WriteTool[]=['send_message','save_world','run_command','stage_event_scene','rollback_scene'];
+export const writeTools:WriteTool[]=['send_message','save_world','run_command','stage_event_scene','rollback_scene','stage_schematic'];
 export const commandTiers:CommandTier[]=['world','moderation','operator'];
 export const MAX_FILL_VOLUME=4096;
 export const MAX_SCENE_BEATS=24;
@@ -251,6 +252,7 @@ export function canonicalArguments(tool:WriteTool,input:unknown):WriteArguments 
   }
   if(tool==='stage_event_scene')return canonicalSceneBlueprint(args);
   if(tool==='rollback_scene')return canonicalRollbackScene(args);
+  if(tool==='stage_schematic')return validateSchematicBlueprint(args);
   if(tool!=='send_message' || Object.keys(args).sort().join(',')!=='message,target' || typeof args.message!=='string' ||
     [...args.message].length<1 || [...args.message].length>300 || controlPattern.test(args.message) ||
     !args.target || typeof args.target!=='object' || Array.isArray(args.target) || Object.keys(args.target).join(',')!=='kind' ||

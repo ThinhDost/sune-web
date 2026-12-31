@@ -6,7 +6,7 @@ import { ApiError } from './security.js';
 import { adminAccess,idempotencyKey,revisionHeader } from './lifecycle.js';
 import { listOperations,getOperation,decideOperation,updateApprovalPolicy,pollOperation,startOperation,finishOperation,type OperationOutcome } from './operations.js';
 
-export const operationSchema=object({id:uuid,serverId:uuid,instanceId:uuid,tool:{enum:['send_message','save_world','run_command','stage_event_scene','rollback_scene']},arguments:{type:'object',additionalProperties:true},
+export const operationSchema=object({id:uuid,serverId:uuid,instanceId:uuid,tool:{enum:['send_message','save_world','run_command','stage_event_scene','rollback_scene','stage_schematic']},arguments:{type:'object',additionalProperties:true},
   payloadHash:{type:'string',pattern:'^[a-f0-9]{64}$'},bindingVersion:{type:'integer'},policyRevision:{type:'integer'},
   state:{enum:['pending','approved','rejected','canceled','executing','succeeded','failed','unknown','expired']},revision:{type:'integer'},
   requesterId:uuid,clientId:text,actorLabel:{type:['string','null']},approverId:{type:['string','null'],format:'uuid'},createdAt:{type:'string',format:'date-time'},expiresAt:{type:'string',format:'date-time'},

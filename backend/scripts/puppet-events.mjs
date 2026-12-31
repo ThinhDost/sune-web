@@ -69,5 +69,16 @@ export function planPuppetReaction(ev) {
       followUpChat: '401. Sora đã bị ngắt tức thì. Mình (Shiro) tiếp quản và giữ thế giới an toàn.'
     };
   }
+  if (ev.kind === 'schematic.staged') {
+    const title = ev.title || 'New Schematic';
+    return {
+      speaker: 'sora',
+      motion: 'jump_wave',
+      particle: 'minecraft:end_rod ~ ~1.5 ~ 0.6 0.6 0.6 0.04 20 force',
+      chat: `Bản vẽ "${title}" đã xuất xong (.litematic/.schem/.nbt) và thả thẳng vào máy chủ rồi đó!`,
+      followUpSpeaker: 'shiro',
+      followUpChat: 'Mình đã xác thực Hanko và kiểm tra Mod Allowlist cho bản vẽ này.'
+    };
+  }
   return null;
 }

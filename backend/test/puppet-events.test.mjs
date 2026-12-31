@@ -52,4 +52,14 @@ test('planPuppetReaction maps scene.started, scene.rolled_back, scene.completed,
   assert.equal(revokedPlan?.motion, 'panic_vanish');
   assert.equal(revokedPlan?.followUpSpeaker, 'shiro');
   assert.equal(revokedPlan?.disconnectSora, true);
+
+  const stagedPlan = planPuppetReaction({
+    kind: 'schematic.staged',
+    title: 'Moonshadow Torii Sanctuary',
+    actor: 'Sora'
+  });
+  assert.equal(stagedPlan?.speaker, 'sora');
+  assert.equal(stagedPlan?.motion, 'jump_wave');
+  assert.ok(stagedPlan?.chat.includes('Moonshadow Torii Sanctuary'));
+  assert.equal(stagedPlan?.followUpSpeaker, 'shiro');
 });

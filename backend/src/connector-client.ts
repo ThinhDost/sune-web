@@ -9,6 +9,8 @@ import { executeRconOperation,runRawRconCommand,sendRconFeedback } from './rcon-
 import { commandTiers,validateJob,type CommandTier,type OperationJob,type RollbackSceneArguments,type SceneBlueprint } from './operation-contract.js';
 import { scanServerCapabilities } from './server-capabilities.js';
 import { SceneRunner } from './scene-runner.js';
+import { writeStagedSchematicFiles } from './schematic-writer.js';
+import type { SchematicBlueprint } from './schematic-compiler.js';
 import type { OperationOutcome } from './operations.js';
 
 type Identity={connectorId:string;connectionId:string;deploymentId:string;bindingVersion:number;generation:number;expiresAt:string;pollSeconds:10};
@@ -119,7 +121,7 @@ async function load(file:string) {
   }
   return settings;
 }
-async function approvedOperation(file:string,settings:ConnectorSettings,signal:AbortSignal,sceneRunner:SceneRunner):Promise<boolean> {
+async function approvedOperation(file:string,settings:ConnectorSettings,signal:AbortSignal,sceneRunner:SceneRunner,serverDir?:string,eventsLogPath?:string):Promise<boolean> {
   const path='/api/v1/connectors/'+settings.connectorId;
   if(!settings.pendingOperation && settings.allowApprovedWrites===true) {
     const value=await request(settings.origin,path+'/jobs/poll',signal,settings.credential,{deploymentId:settings.deploymentId});
@@ -152,11 +154,31 @@ async function approvedOperation(file:string,settings:ConnectorSettings,signal:A
         : {state:'failed',code:'RCON_NOT_SENT'};
     } else if(pending.job.tool==='rollback_scene') {
       pending.outcome=await sceneRunner.rollbackScene(pending.job.arguments as RollbackSceneArguments,pending.job.actorLabel);
+    } else if(pending.job.tool==='stage_schematic') {
+      if(!tiers.includes('operator')) {
+        pending.outcome={state:'failed',code:'RCON_NOT_SENT'};
+      } else {
+        try {
+          const targetRoot=serverDir ?? dirname(file);
+          const staged=await writeStagedSchematicFiles(targetRoot,pending.job.arguments as SchematicBlueprint,{
+            ...(eventsLogPath?{eventsLogPath}:{}),
+            ...(pending.job.actorLabel?{actorLabel:pending.job.actorLabel}:{})
+          });
+          pending.outcome={state:'succeeded',code:'RCON_CONFIRMED'};
+          const hint=staged.loadHints[0] ?? `sune_${staged.slug}.litematic`;
+          await sendRconFeedback(
+            {host:settings.rconHost,port:settings.rconPort,password:settings.rconPassword},
+            `[Sune Schematic] ${staged.title} (${staged.totalBlocks} blocks) -> ${hint}`
+          ).catch(()=>{});
+        } catch {
+          pending.outcome={state:'failed',code:'RCON_REJECTED'};
+        }
+      }
     } else {
       pending.outcome=await executeRconOperation({host:settings.rconHost,port:settings.rconPort,password:settings.rconPassword},pending.job.tool,pending.job.arguments,tiers);
     }
     pending.phase='receipt';await save(file,settings);
-    if(settings.inGameFeedback===true && pending.outcome.state==='succeeded' && pending.job.tool!=='send_message') {
+    if(settings.inGameFeedback===true && pending.outcome?.state==='succeeded' && pending.job.tool!=='send_message' && pending.job.tool!=='stage_schematic') {
       const cmdLabel=pending.job.tool==='save_world'?'save-all'
         :pending.job.tool==='stage_event_scene'?(pending.job.arguments as SceneBlueprint).title
         :pending.job.tool==='rollback_scene'?'rollback scene'
@@ -221,9 +243,9 @@ async function run(file:string,options:Options) {
         if(options.signal.aborted)break;
         if(settings.allowApprovedWrites===true) {
           const tiers=configuredCommandTiers(settings);
-          const extraTools:Array<'run_command'|'stage_event_scene'|'rollback_scene'>=[];
+          const extraTools:Array<'run_command'|'stage_event_scene'|'rollback_scene'|'stage_schematic'>=[];
           if(tiers.length)extraTools.push('run_command');
-          if(tiers.includes('operator'))extraTools.push('stage_event_scene');
+          if(tiers.includes('operator'))extraTools.push('stage_event_scene','stage_schematic');
           if(tiers.includes('world'))extraTools.push('rollback_scene');
           report.writeTools=['send_message','save_world',...extraTools];
           if(tiers.length)report.commandTiers=tiers;
@@ -231,7 +253,7 @@ async function run(file:string,options:Options) {
         let hasJobs:string|null=null;
         await request(settings.origin,'/api/v1/connectors/'+settings.connectorId+'/reports',options.signal,settings.credential,report,headers=>{hasJobs=headers.get('x-sune-has-jobs');});
         const shouldCheckJobs=Boolean(settings.pendingOperation) || (settings.allowApprovedWrites===true && report.connectionState==='connected' && hasJobs!=='0');
-        if(shouldCheckJobs && await approvedOperation(file,settings,options.signal,sceneRunner))delay=2000;
+        if(shouldCheckJobs && await approvedOperation(file,settings,options.signal,sceneRunner,serverDir,eventsLogPath))delay=2000;
         failures=0;
       }catch(error) {
         if(options.signal.aborted)break;

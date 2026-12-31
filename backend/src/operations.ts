@@ -8,6 +8,7 @@ import { serverAccess,policyDTO } from './reads.js';
 import { agentAccess,type AgentProps } from './agent-access.js';
 import { connectorIdentity,lockedConnector } from './connector.js';
 import { canonicalArguments,classifyMinecraftCommand,extractModNamespaces,jobHash,operationGroup,sanitizeActorLabel,uuidPattern,type CommandTier,type SceneBlueprint,type WriteTool,type OperationJob } from './operation-contract.js';
+import { extractSchematicModNamespaces,type SchematicBlueprint } from './schematic-compiler.js';
 import { extractAllowedModsFromRules } from './server-capabilities.js';
 
 type Row=pg.QueryResultRow;
@@ -16,15 +17,19 @@ const notFound=()=>new ApiError(404,'NOT_FOUND','Resource not found');
 const modSlugPattern=/^[a-z][a-z0-9_-]{1,31}$/;
 function requiredTier(tool:WriteTool,args:unknown):CommandTier {
   if(tool==='run_command')return classifyMinecraftCommand((args as {command?:unknown})?.command).tier;
-  if(tool==='stage_event_scene')return 'operator';
+  if(tool==='stage_event_scene' || tool==='stage_schematic')return 'operator';
   return 'world';
 }
 function missingModNamespaces(tool:WriteTool,args:unknown,rules:Record<string,unknown>|null|undefined):string[] {
-  if(tool!=='stage_event_scene')return [];
-  const bp=args as SceneBlueprint;
-  const needed=new Set<string>(bp.modNamespaces ?? []);
-  for(const beat of bp.beats ?? []) {
-    for(const ns of extractModNamespaces(beat.command))needed.add(ns);
+  const needed=new Set<string>();
+  if(tool==='stage_event_scene') {
+    const bp=args as SceneBlueprint;
+    for(const ns of bp.modNamespaces ?? [])needed.add(ns);
+    for(const beat of bp.beats ?? []) {
+      for(const ns of extractModNamespaces(beat.command))needed.add(ns);
+    }
+  } else if(tool==='stage_schematic') {
+    for(const ns of extractSchematicModNamespaces(args as SchematicBlueprint))needed.add(ns);
   }
   if(!needed.size)return [];
   const allowed=new Set(extractAllowedModsFromRules(rules));
@@ -83,7 +88,7 @@ async function authority(client:pg.PoolClient,row:Row,approved:boolean) {
   try {
     const tier=requiredTier(row.tool as WriteTool,row.arguments);
     const grantTierOk=Array.isArray(grant?.allowed_tiers) && grant.allowed_tiers.includes(tier);
-    const needsConnectorTier=row.tool==='run_command' || row.tool==='stage_event_scene';
+    const needsConnectorTier=row.tool==='run_command' || row.tool==='stage_event_scene' || row.tool==='stage_schematic';
     const connectorTierOk=!needsConnectorTier || (Array.isArray(report?.body?.commandTiers) && report.body.commandTiers.includes(tier));
     const modsOk=missingModNamespaces(row.tool as WriteTool,row.arguments,policy?.rules).length===0;
     tierAllowed=grantTierOk && connectorTierOk && modsOk;

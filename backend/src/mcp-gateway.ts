@@ -28,7 +28,7 @@ export async function mcpGateway(request:Request,pool:pg.Pool,config:Config,inst
       const policyAllowed=tool.name==='run_command'?(current.rules.commands==='approval' || current.rules.moderate==='approval'):current.rules[tool.group]===(write?'approval':'allow');
       const roleAllowed=!write || (
         tool.name==='run_command'?current.grant_allowed_tiers.length>0:
-        tool.name==='stage_event_scene'?current.grant_allowed_tiers.includes('operator'):
+        (tool.name==='stage_event_scene' || tool.name==='stage_schematic')?current.grant_allowed_tiers.includes('operator'):
         current.grant_allowed_tiers.includes('world')
       );
       const capabilityAvailable=(operationRead || capsRead)
@@ -41,6 +41,8 @@ export async function mcpGateway(request:Request,pool:pg.Pool,config:Config,inst
         ?'Propose a declarative time-coded Minecraft event SceneBlueprint (1..24 beats, 10..300s, max 12 summons) executed locally by the Host Connector with zero AI tokens after one human Hanko approval. Call get_server_capabilities first to discover installed mods and allowed mod namespaces.'
         :tool.name==='rollback_scene'
         ?'Propose an emergency stop and world restoration for an active or recent event sceneId (clears sune:* bossbars, removes tagged scene entities, restores mobGriefing and weather). Available to both Steward and Builder roles.'
+        :tool.name==='stage_schematic'
+        ?'Propose a compact parametric Minecraft SchematicBlueprint (size up to 96x64x96, max 250k volume, 1..96 architectural ops such as box, hollow_box, cylinder, dome, arch, pitched_roof, pagoda_roof, torii_gate, staircase, spiral_stairs, battlements, pillar_ring, lantern_line, carve with mirrorX/mirrorZ/repeatY). After one Hanko approval, Host Connector compiles real .litematic, .schem, and .nbt files directly into the server schematic folders.'
         :write?'Propose '+tool.name+' for this server. Requires mcp:write. Returns an operation awaiting human approval on Sune; does not execute immediately. Supply a UUID requestId and reuse it only when retrying this exact proposal.'
         :operationRead?'Read the state of your own operation. Unknown means it may have run; do not automatically propose it again.'
         :capsRead?'Read server loader (vanilla/paper/fabric/forge/neoforge), Minecraft version, installed mods/plugins, curated event props, and owner-approved mod namespaces.'
@@ -63,6 +65,16 @@ export async function mcpGateway(request:Request,pool:pg.Pool,config:Config,inst
             beats:z.array(z.strictObject({atSec:z.number().int().min(0).max(300),command:z.string().min(1).max(250),caption:z.string().min(1).max(80).optional()})).min(1).max(24)
           }):
           tool.name==='rollback_scene'?z.strictObject({requestId:z.uuid(),sceneId:z.uuid(),reason:z.string().min(1).max(120).optional()}):
+          tool.name==='stage_schematic'?z.strictObject({
+            requestId:z.uuid(),
+            slug:z.string().min(2).max(48),
+            title:z.string().min(1).max(64),
+            description:z.string().max(160).optional(),
+            theme:z.enum(['sakura','nordic','blood_moon','classic','custom']).optional(),
+            size:z.tuple([z.number().int().min(3).max(96),z.number().int().min(3).max(64),z.number().int().min(3).max(96)]),
+            palette:z.record(z.string(),z.string()),
+            ops:z.array(z.record(z.string(),z.unknown())).min(1).max(96)
+          }):
           tool.name==='send_message'?z.strictObject({requestId:z.uuid(),message:z.string().min(1).max(300),target:z.strictObject({kind:z.literal('broadcast')})}):z.strictObject({}),
         annotations:{readOnlyHint:tool.readOnly,destructiveHint:false,openWorldHint:false}},async(args)=>{
         let lease:CapacityLease|undefined;
