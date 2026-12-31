@@ -403,14 +403,20 @@
       const ctx = canvas.getContext('2d');
       if (!ctx || !current) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const padL = 34, padT = 30, padR = 16, padB = 16;
+      const minPadL = 34, padT = 28, padR = 16, padB = 16;
       const parentW = Math.max(280, (canvas.parentElement?.clientWidth || 640) - 2);
-      const idealCell = Math.floor((parentW - padL - padR) / Math.max(1, current.width));
-      // Keep cells readable for low-tech counting (at least 18px; shell scrolls cleanly for megastructures).
-      const cell = Math.max(18, Math.min(34, idealCell));
-      const cssW = Math.max(parentW, padL + current.width * cell + padR);
-      const cssH = Math.max(260, padT + current.length * cell + padB);
-      layout = { padL, padT, cell };
+      const parentH = Math.max(300, (canvas.parentElement?.clientHeight || 458) - 2);
+      const fitByW = Math.floor((parentW - minPadL - padR) / Math.max(1, current.width));
+      const fitByH = Math.floor((parentH - padT - padB) / Math.max(1, current.length));
+      // Fit small/medium builds completely with zero scrollbar; keep readable >=18px cells for megastructures.
+      const cell = Math.max(18, Math.min(34, fitByW, fitByH));
+      const gridW = current.width * cell;
+      const gridH = current.length * cell;
+      const cssW = Math.max(parentW, minPadL + gridW + padR);
+      const cssH = Math.max(parentH, padT + gridH + padB);
+      const padL = Math.max(minPadL, Math.floor((cssW - gridW) / 2));
+      const offsetY = Math.max(padT, Math.floor((cssH - gridH) / 2));
+      layout = { padL, padT: offsetY, cell };
 
       canvas.style.width = `${cssW}px`;
       canvas.style.height = `${cssH}px`;
@@ -424,10 +430,9 @@
       ctx.fillStyle = isDark ? '#14171d' : '#f4efe6';
       ctx.fillRect(0, 0, cssW, cssH);
 
-      const gridW = current.width * cell;
-      const gridH = current.length * cell;
+      const topY = offsetY;
       ctx.fillStyle = isDark ? '#1a1f28' : '#fbf8f2';
-      ctx.fillRect(padL, padT, gridW, gridH);
+      ctx.fillRect(padL, topY, gridW, gridH);
 
       const at = (x, y, z) => {
         if (y < 0 || y >= current.height) return 0;
@@ -441,19 +446,18 @@
             const belowIdx = at(x, layerY - 1, z);
             if (belowIdx === 0) continue;
             ctx.fillStyle = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(28,25,23,0.07)';
-            ctx.fillRect(padL + x * cell + 1, padT + z * cell + 1, cell - 2, cell - 2);
+            ctx.fillRect(padL + x * cell + 1, topY + z * cell + 1, cell - 2, cell - 2);
           }
         }
       }
 
-      // Draw active layer blocks using real transparent Minecraft block sprites.
       for (let z = 0; z < current.length; z++) {
         for (let x = 0; x < current.width; x++) {
           const pIdx = at(x, layerY, z);
           if (pIdx === 0) continue;
           const blockState = current.palette[pIdx];
           const px = padL + x * cell;
-          const py = padT + z * cell;
+          const py = topY + z * cell;
           const tint = blockHex(blockState);
           ctx.fillStyle = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(28,25,23,0.05)';
           ctx.fillRect(px + 1, py + 1, cell - 2, cell - 2);
@@ -468,13 +472,12 @@
         }
       }
 
-      // Draw 1-block gridlines and bolder 5-block ruler lines for fast manual counting.
       for (let x = 0; x <= current.width; x++) {
         const gx = padL + x * cell + 0.5;
         const major = x % 5 === 0 || x === current.width;
         ctx.beginPath();
-        ctx.moveTo(gx, padT);
-        ctx.lineTo(gx, padT + gridH);
+        ctx.moveTo(gx, topY);
+        ctx.lineTo(gx, topY + gridH);
         ctx.strokeStyle = major
           ? (isDark ? 'rgba(255,255,255,0.28)' : 'rgba(28,25,23,0.32)')
           : (isDark ? 'rgba(255,255,255,0.09)' : 'rgba(28,25,23,0.1)');
@@ -482,7 +485,7 @@
         ctx.stroke();
       }
       for (let z = 0; z <= current.length; z++) {
-        const gz = padT + z * cell + 0.5;
+        const gz = topY + z * cell + 0.5;
         const major = z % 5 === 0 || z === current.length;
         ctx.beginPath();
         ctx.moveTo(padL, gz);
@@ -494,7 +497,6 @@
         ctx.stroke();
       }
 
-      // Axis coordinate numbers (1-indexed for natural builder counting).
       ctx.fillStyle = isDark ? '#a8b3c2' : '#57534e';
       ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.textAlign = 'center';
@@ -502,19 +504,19 @@
       const labelStep = cell >= 22 ? 1 : 2;
       for (let x = 0; x < current.width; x++) {
         if ((x + 1) === 1 || (x + 1) % 5 === 0 || x % labelStep === 0) {
-          ctx.fillText(String(x + 1), padL + x * cell + cell / 2, padT - 12);
+          ctx.fillText(String(x + 1), padL + x * cell + cell / 2, topY - 12);
         }
       }
       ctx.textAlign = 'right';
       for (let z = 0; z < current.length; z++) {
         if ((z + 1) === 1 || (z + 1) % 5 === 0 || z % labelStep === 0) {
-          ctx.fillText(String(z + 1), padL - 7, padT + z * cell + cell / 2);
+          ctx.fillText(String(z + 1), padL - 7, topY + z * cell + cell / 2);
         }
       }
 
       if (selectedCell) {
         const sx = padL + selectedCell.x * cell;
-        const sz = padT + selectedCell.z * cell;
+        const sz = topY + selectedCell.z * cell;
         ctx.strokeStyle = isDark ? '#ff9eb5' : '#b83623';
         ctx.lineWidth = 2.4;
         ctx.strokeRect(sx + 1, sz + 1, cell - 2, cell - 2);

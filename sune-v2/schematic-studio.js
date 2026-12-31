@@ -128,6 +128,8 @@
     const is2D = studioState.viewMode === '2d';
     const activeLayerNum = studioState.sliceY === null ? compiled.height : studioState.sliceY + 1;
     const isSlicing = studioState.sliceY !== null;
+    const atBottom = isSlicing && studioState.sliceY <= 0;
+    const atTop = isSlicing && studioState.sliceY >= compiled.height - 1;
 
     const bomRows = activeMaterialRows(compiled);
     const checked = readCheckedSet(compiled.slug, activeTheme);
@@ -181,7 +183,7 @@
 
           <div class="ss-schem-canvas-shell${is2D ? ' is-2d' : ''}">
             ${is2D
-              ? `<div class="ss-schem-2d-scroll"><canvas class="ss-schem-canvas is-2d" width="760" height="475" tabindex="0" data-schem-canvas aria-label="${e(t(`Top-down 2D grid for Layer ${activeLayerNum}. Click any block cell to inspect details.`, `Sơ đồ lưới 2D nhìn từ trên xuống của Tầng ${activeLayerNum}. Ấn vào bất kỳ ô block nào để xem chi tiết.`))}"></canvas></div>`
+              ? `<div class="ss-schem-2d-scroll"><canvas class="ss-schem-canvas is-2d" width="760" height="460" tabindex="0" data-schem-canvas aria-label="${e(t(`Top-down 2D grid for Layer ${activeLayerNum}. Click any block cell to inspect details.`, `Sơ đồ lưới 2D nhìn từ trên xuống của Tầng ${activeLayerNum}. Ấn vào bất kỳ ô block nào để xem chi tiết.`))}"></canvas></div>`
               : `<canvas class="ss-schem-canvas" width="760" height="475" tabindex="0" data-schem-canvas aria-label="${e(t('Interactive 3D schematic preview. Drag to rotate, click any block to inspect, scroll to zoom, or use arrow keys.', 'Khung xem trước 3D tương tác. Kéo chuột để xoay, ấn vào block để xem thông tin, cuộn để phóng to hoặc dùng phím mũi tên.'))}"></canvas>`}
             <div class="ss-block-popover" data-schem-popover hidden role="dialog" aria-label="${t('Selected block details', 'Thông tin block đã chọn')}"></div>
             ${!is2D ? `<div class="ss-schem-camera-bar" role="toolbar" aria-label="${t('3D camera controls', 'Điều khiển góc nhìn 3D')}">
@@ -190,7 +192,7 @@
               <button type="button" class="button ghost" data-schem-cam="zoom-in" aria-label="${t('Zoom in', 'Phóng to')}">+</button>
               <button type="button" class="button ghost" data-schem-cam="zoom-out" aria-label="${t('Zoom out', 'Thu nhỏ')}">−</button>
               <button type="button" class="button ghost" data-schem-cam="reset">${t('Reset', 'Đặt lại')}</button>
-            </div>` : `<div class="ss-schem-2d-legend"><span>${t(`Top-down LEGO guide · Layer ${activeLayerNum}/${compiled.height} · Faint squares mark the layer below`, `Sơ đồ đếm ô từ trên xuống · Tầng ${activeLayerNum}/${compiled.height} · Ô mờ là nền tầng dưới`)}</span></div>`}
+            </div>` : `<div class="ss-schem-2d-legend"><span data-schem-2d-legend>${t(`Top-down LEGO guide · Layer ${activeLayerNum}/${compiled.height} · Faint squares mark the layer below`, `Sơ đồ đếm ô từ trên xuống · Tầng ${activeLayerNum}/${compiled.height} · Ô mờ là nền tầng dưới`)}</span></div>`}
           </div>
 
           <div class="ss-schem-controls-row">
@@ -199,8 +201,8 @@
                 <label for="ss-schem-layer-range">${isSlicing ? `${t('Layer Y', 'Tầng Y')}: ${activeLayerNum} / ${compiled.height}` : `${t('View', 'Chế độ xem')}: ${t('Full 3D', 'Toàn bộ 3D')} (${compiled.height} ${t('layers', 'tầng')})`}</label>
                 <div class="ss-schem-layer-btns">
                   ${!is2D ? `<button type="button" class="button secondary${!isSlicing ? ' is-selected' : ''}" data-schem-layer-mode="all">${t('Full 3D', 'Toàn khối')}</button>` : ''}
-                  <button type="button" class="button secondary" data-schem-layer-step="-1" aria-label="${t('Previous layer', 'Tầng dưới')}">−1</button>
-                  <button type="button" class="button secondary" data-schem-layer-step="1" aria-label="${t('Next layer', 'Tầng trên')}">+1</button>
+                  <button type="button" class="button secondary" data-schem-layer-step="-1" ${atBottom ? 'disabled' : ''} aria-label="${t('Previous layer', 'Tầng dưới')}">−1</button>
+                  <button type="button" class="button secondary" data-schem-layer-step="1" ${atTop ? 'disabled' : ''} aria-label="${t('Next layer', 'Tầng trên')}">+1</button>
                 </div>
               </div>
               <input id="ss-schem-layer-range" class="ss-schem-range" type="range" min="1" max="${compiled.height}" value="${activeLayerNum}" data-schem-layer-slider>
@@ -224,8 +226,11 @@
               <button type="button" class="button secondary" data-schem-export="nbt">${t('Download .nbt', 'Tải .nbt')}<small>Create / Vanilla</small></button>
               <button type="button" class="button secondary" data-schem-export="schem">${t('Download .schem', 'Tải .schem')}<small>WorldEdit / FAWE</small></button>
             </div>
-            ${studioState.lastExport ? `<p class="ss-schem-export-status mono" role="status">${e(studioState.lastExport)}</p>` : ''}
-            ${studioState.stagedSlug === compiled.slug ? `<div class="ss-schem-staged-note" role="status"><strong>${t('Hanko Stamped · Ready on Server', 'Đã đóng dấu Hanko · Sẵn sàng trên Server')}</strong><code class="mono">//schem load sune_${e(compiled.slug)} &amp;&amp; //paste</code></div>` : ''}
+            <p class="ss-schem-export-status mono" data-schem-export-status role="status" ${studioState.lastExport ? '' : 'hidden'}>${e(studioState.lastExport || '')}</p>
+            <div class="ss-schem-staged-note" data-schem-staged-note role="status" ${studioState.stagedSlug === compiled.slug ? '' : 'hidden'}>
+              <strong>${t('Hanko Stamped · Ready on Server', 'Đã đóng dấu Hanko · Sẵn sàng trên Server')}</strong>
+              <code class="mono">//schem load sune_${e(compiled.slug)} &amp;&amp; //paste</code>
+            </div>
 
             <details class="ss-schem-howto" open>
               <summary>${t('Quick 3-step guide for Survival players', 'Hướng dẫn 3 bước cho người mới (Litematica)')}</summary>
@@ -248,14 +253,14 @@
             <div class="ss-schem-bom-head">
               <div>
                 <h3>${t('Survival Material List', 'Bảng Nguyên Liệu Sinh Tồn')}</h3>
-                <p class="ss-bom-progress mono" data-bom-progress>${t(`Collected ${checkedCount} / ${bomRows.length} types`, `Đã gom ${checkedCount} / ${bomRows.length} loại`)}</p>
-              </div>
-              <div class="ss-bom-head-actions">
-                ${checkedCount > 0 ? `<button type="button" class="button ghost ss-bom-reset" data-bom-reset>${t('Reset', 'Bỏ tick')}</button>` : ''}
-                <div class="dash-tabs" role="tablist">
-                  <button type="button" class="${studioState.bomScope === 'all' ? 'is-active' : ''}" data-schem-bom="all">${t('All', 'Toàn bộ')}</button>
-                  <button type="button" class="${studioState.bomScope === 'layer' ? 'is-active' : ''}" data-schem-bom="layer">${t('Layer', 'Tầng')} ${activeLayerNum}</button>
+                <div class="ss-bom-progress-row">
+                  <p class="ss-bom-progress mono" data-bom-progress>${t(`Collected ${checkedCount} / ${bomRows.length} types`, `Đã gom ${checkedCount} / ${bomRows.length} loại`)}</p>
+                  <button type="button" class="ss-bom-reset-link" data-bom-reset ${checkedCount > 0 ? '' : 'hidden'}>${t('Reset', 'Bỏ tick')}</button>
                 </div>
+              </div>
+              <div class="dash-tabs" role="tablist">
+                <button type="button" class="${studioState.bomScope === 'all' ? 'is-active' : ''}" data-schem-bom="all">${t('All', 'Toàn bộ')}</button>
+                <button type="button" class="${studioState.bomScope === 'layer' ? 'is-active' : ''}" data-schem-bom="layer">${t('Layer', 'Tầng')} ${activeLayerNum}</button>
               </div>
             </div>
             <div class="ss-bom-list" data-schem-bom-list>
@@ -288,9 +293,9 @@
     const t = api.t;
     const e = api.escape;
     const redraw = options.redraw;
-    const blueprint = getActiveBlueprint();
-    const activeTheme = studioState.themeOverride || blueprint.theme || 'sakura';
-    const compiled = engine.compile(blueprint);
+    let blueprint = getActiveBlueprint();
+    let activeTheme = studioState.themeOverride || blueprint.theme || 'sakura';
+    let compiled = engine.compile(blueprint);
 
     const hidePopover = () => {
       if (popover) {
@@ -372,31 +377,85 @@
         onBlockClick: showPopover
       });
 
-    const onEsc = ev => {
+    // Update layer, BOM, and theme controls strictly in-place to avoid page scroll jumps and camera resets.
+    const syncBomUI = () => {
+      const list = root.querySelector('[data-schem-bom-list]');
+      const prevScroll = list ? list.scrollTop : 0;
+      if (list) {
+        list.innerHTML = renderMaterialRows(compiled, activeTheme, t, e);
+        list.scrollTop = prevScroll;
+        list.querySelectorAll('[data-bom-check]').forEach(box => {
+          box.addEventListener('change', () => {
+            const id = box.dataset.bomCheck;
+            const set = readCheckedSet(compiled.slug, activeTheme);
+            if (box.checked) set.add(id);
+            else set.delete(id);
+            writeCheckedSet(compiled.slug, activeTheme, set);
+            syncBomUI();
+          });
+        });
+      }
+      const rows = activeMaterialRows(compiled);
+      const checked = readCheckedSet(compiled.slug, activeTheme);
+      const cnt = rows.filter(r => checked.has(r.blockId)).length;
+      const prog = root.querySelector('[data-bom-progress]');
+      if (prog) prog.textContent = t(`Collected ${cnt} / ${rows.length} types`, `Đã gom ${cnt} / ${rows.length} loại`);
+      const resetBtn = root.querySelector('[data-bom-reset]');
+      if (resetBtn) resetBtn.hidden = cnt === 0;
+      root.querySelectorAll('[data-schem-bom]').forEach(btn => {
+        btn.classList.toggle('is-active', btn.dataset.schemBom === studioState.bomScope);
+      });
+    };
+
+    const syncLayerUI = () => {
+      const isSlicing = studioState.sliceY !== null;
+      const activeLayerNum = isSlicing ? studioState.sliceY + 1 : compiled.height;
+      const slider = root.querySelector('[data-schem-layer-slider]');
+      if (slider) {
+        slider.max = String(compiled.height);
+        slider.value = String(activeLayerNum);
+      }
+      const lbl = root.querySelector('label[for="ss-schem-layer-range"]');
+      if (lbl) {
+        lbl.textContent = isSlicing
+          ? `${t('Layer Y', 'Tầng Y')}: ${activeLayerNum} / ${compiled.height}`
+          : `${t('View', 'Chế độ xem')}: ${t('Full 3D', 'Toàn bộ 3D')} (${compiled.height} ${t('layers', 'tầng')})`;
+      }
+      const legend = root.querySelector('[data-schem-2d-legend]');
+      if (legend) {
+        legend.textContent = t(`Top-down LEGO guide · Layer ${activeLayerNum}/${compiled.height} · Faint squares mark the layer below`, `Sơ đồ đếm ô từ trên xuống · Tầng ${activeLayerNum}/${compiled.height} · Ô mờ là nền tầng dưới`);
+      }
+      const layerTab = root.querySelector('[data-schem-bom="layer"]');
+      if (layerTab) layerTab.textContent = `${t('Layer', 'Tầng')} ${activeLayerNum}`;
+      const allBtn = root.querySelector('[data-schem-layer-mode="all"]');
+      if (allBtn) allBtn.classList.toggle('is-selected', !isSlicing);
+      const prevBtn = root.querySelector('[data-schem-layer-step="-1"]');
+      const nextBtn = root.querySelector('[data-schem-layer-step="1"]');
+      if (prevBtn) prevBtn.disabled = isSlicing && studioState.sliceY <= 0;
+      if (nextBtn) nextBtn.disabled = isSlicing && studioState.sliceY >= compiled.height - 1;
+    };
+
+    const applyLayerChange = nextY => {
+      hidePopover();
+      studioState.sliceY = nextY;
+      viewer.setLayer(nextY);
+      syncLayerUI();
+      syncBomUI();
+    };
+
+    syncBomUI();
+
+    const onKeyDown = ev => {
       if (ev.key === 'Escape' && popover && !popover.hidden) {
         hidePopover();
         viewer.clearSelection();
       }
     };
-    document.addEventListener('keydown', onEsc);
-
-    const bindChecklistEvents = () => {
-      root.querySelectorAll('[data-bom-check]').forEach(box => {
-        box.addEventListener('change', () => {
-          const id = box.dataset.bomCheck;
-          const set = readCheckedSet(compiled.slug, activeTheme);
-          if (box.checked) set.add(id);
-          else set.delete(id);
-          writeCheckedSet(compiled.slug, activeTheme, set);
-          redraw();
-        });
-      });
-    };
-    bindChecklistEvents();
+    document.addEventListener('keydown', onKeyDown);
 
     root.querySelector('[data-bom-reset]')?.addEventListener('click', () => {
       writeCheckedSet(compiled.slug, activeTheme, new Set());
-      redraw();
+      syncBomUI();
     });
 
     root.querySelector('[data-schem-copy-path]')?.addEventListener('click', () => {
@@ -425,6 +484,7 @@
 
     root.querySelectorAll('[data-schem-preset]').forEach(btn => {
       btn.addEventListener('click', () => {
+        if (btn.dataset.schemPreset === studioState.presetId) return;
         studioState.presetId = btn.dataset.schemPreset;
         studioState.themeOverride = null;
         studioState.sliceY = studioState.viewMode === '2d' ? 0 : null;
@@ -436,9 +496,22 @@
 
     root.querySelectorAll('[data-schem-theme]').forEach(btn => {
       btn.addEventListener('click', () => {
-        studioState.themeOverride = btn.dataset.schemTheme;
+        const nextTheme = btn.dataset.schemTheme;
+        studioState.themeOverride = nextTheme;
         studioState.lastExport = null;
-        redraw();
+        blueprint = getActiveBlueprint();
+        activeTheme = nextTheme;
+        compiled = engine.compile(blueprint);
+        hidePopover();
+        viewer.setCompiled(compiled);
+        root.querySelectorAll('[data-schem-theme]').forEach(chip => {
+          const isOn = chip.dataset.schemTheme === nextTheme;
+          chip.classList.toggle('is-active', isOn);
+          chip.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+        });
+        const statusEl = root.querySelector('[data-schem-export-status]');
+        if (statusEl) { statusEl.hidden = true; statusEl.textContent = ''; }
+        syncBomUI();
       });
     });
 
@@ -457,46 +530,23 @@
     const slider = root.querySelector('[data-schem-layer-slider]');
     if (slider) {
       slider.addEventListener('input', () => {
-        hidePopover();
         const y = Math.max(0, Math.min(compiled.height - 1, Number(slider.value) - 1));
-        studioState.sliceY = y;
-        viewer.setLayer(y);
-        const lbl = root.querySelector('label[for="ss-schem-layer-range"]');
-        if (lbl) lbl.textContent = `${t('Layer Y', 'Tầng Y')}: ${y + 1} / ${compiled.height}`;
-        const legend = root.querySelector('.ss-schem-2d-legend span');
-        if (legend) legend.textContent = t(`Top-down LEGO guide · Layer ${y + 1}/${compiled.height} · Faint squares mark the layer below`, `Sơ đồ đếm ô từ trên xuống · Tầng ${y + 1}/${compiled.height} · Ô mờ là nền tầng dưới`);
-        const layerTab = root.querySelector('[data-schem-bom="layer"]');
-        if (layerTab) layerTab.textContent = `${t('Layer', 'Tầng')} ${y + 1}`;
-        const allBtn = root.querySelector('[data-schem-layer-mode="all"]');
-        if (allBtn) allBtn.classList.remove('is-selected');
-        if (studioState.bomScope === 'layer') {
-          const list = root.querySelector('[data-schem-bom-list]');
-          if (list) {
-            list.innerHTML = renderMaterialRows(compiled, activeTheme, t, e);
-            bindChecklistEvents();
-          }
-          const rows = activeMaterialRows(compiled);
-          const done = readCheckedSet(compiled.slug, activeTheme);
-          const cnt = rows.filter(r => done.has(r.blockId)).length;
-          const prog = root.querySelector('[data-bom-progress]');
-          if (prog) prog.textContent = t(`Collected ${cnt} / ${rows.length} types`, `Đã gom ${cnt} / ${rows.length} loại`);
-        }
+        applyLayerChange(y);
       });
     }
 
     root.querySelector('[data-schem-layer-mode="all"]')?.addEventListener('click', () => {
-      studioState.sliceY = null;
       studioState.bomScope = 'all';
-      redraw();
+      applyLayerChange(null);
     });
 
     root.querySelectorAll('[data-schem-layer-step]').forEach(btn => {
       btn.addEventListener('click', () => {
         const delta = Number(btn.dataset.schemLayerStep) || 0;
         const cur = studioState.sliceY === null ? (delta > 0 ? 0 : compiled.height - 1) : studioState.sliceY + delta;
-        studioState.sliceY = Math.max(0, Math.min(compiled.height - 1, cur));
+        const clamped = Math.max(0, Math.min(compiled.height - 1, cur));
         studioState.bomScope = 'layer';
-        redraw();
+        applyLayerChange(clamped);
       });
     });
 
@@ -504,9 +554,10 @@
       btn.addEventListener('click', () => {
         studioState.bomScope = btn.dataset.schemBom;
         if (studioState.bomScope === 'layer' && studioState.sliceY === null) {
-          studioState.sliceY = 0;
+          applyLayerChange(0);
+          return;
         }
-        redraw();
+        syncBomUI();
       });
     });
 
@@ -523,8 +574,12 @@
           const filename = `sune_${compiled.slug}.${ext}`;
           triggerDownload(blob, filename);
           studioState.lastExport = `${filename} (${blob.size.toLocaleString()} bytes)`;
+          const statusEl = root.querySelector('[data-schem-export-status]');
+          if (statusEl) {
+            statusEl.textContent = studioState.lastExport;
+            statusEl.hidden = false;
+          }
           api.toast(t(`Exported ${filename} (${blob.size.toLocaleString()} bytes).`, `Đã xuất file ${filename} (${blob.size.toLocaleString()} bytes).`));
-          redraw();
         } catch {
           api.toast(t('Could not encode schematic file in this browser.', 'Không thể xuất file schematic trên trình duyệt này.'));
         } finally {
@@ -537,8 +592,9 @@
       if (options.isDemo) {
         studioState.stagedSlug = compiled.slug;
         if (typeof options.onDemoStage === 'function') options.onDemoStage(compiled);
+        const noteEl = root.querySelector('[data-schem-staged-note]');
+        if (noteEl) noteEl.hidden = false;
         api.toast(t(`Hanko stamped: sune_${compiled.slug}.schem dropped to server schematics/.`, `Đã đóng dấu Hanko: sune_${compiled.slug}.schem đã thả vào thư mục schematics/ của server.`));
-        redraw();
       } else {
         const promptText = `Use Sune MCP tool stage_schematic to build "${compiled.title}" (${compiled.width}x${compiled.height}x${compiled.length}) on my server and drop .schem/.litematic/.nbt into the server directory.`;
         navigator.clipboard?.writeText(promptText).catch(() => {});
@@ -547,7 +603,7 @@
     });
 
     return () => {
-      document.removeEventListener('keydown', onEsc);
+      document.removeEventListener('keydown', onKeyDown);
       viewer.destroy();
     };
   }
