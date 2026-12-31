@@ -12,6 +12,7 @@
     ['servers', 'server', 'Servers', 'Máy chủ'],
     ['players', 'users', 'Players', 'Người chơi'],
     ['console', 'terminal', 'Console', 'Bảng điều khiển'],
+    ['schematics', 'eye', 'Schematics', 'Bản vẽ 3D'],
     ['mcp', 'globe', 'MCP Servers', 'MCP Servers'],
     ['permissions', 'shield', 'Permissions', 'Quyền truy cập'],
     ['automations', 'zap', 'Playbooks', 'Bộ lệnh AI'],
@@ -21,7 +22,7 @@
   ];
 
   const navGroups = [
-    { en: 'WORLD', vi: 'THẾ GIỚI', keys: ['overview', 'servers', 'players', 'console'] },
+    { en: 'WORLD', vi: 'THẾ GIỚI', keys: ['overview', 'servers', 'players', 'console', 'schematics'] },
     { en: 'AI CONTROL', vi: 'ĐIỀU KHIỂN AI', keys: ['mcp', 'permissions', 'automations', 'logs'] },
     { en: 'SYSTEM', vi: 'HỆ THỐNG', keys: ['status', 'settings'] }
   ];
@@ -251,6 +252,12 @@
       content = head(t('Copy tested BYO-AI prompts or simulate a maintenance workflow.', 'Sao chép prompt mẫu cho AI hoặc chạy thử quy trình bảo trì.'), `<a class="button secondary" href="#/docs/playbooks">${t('Full playbooks docs', 'Xem tài liệu bộ Prompt')}</a>`) +
         `<div class="dash-automation-layout"><section class="dash-workflow panel"><div class="dash-section-heading"><div><span class="eyebrow">${t('SERVER WORKFLOW', 'QUY TRÌNH MÁY CHỦ')}</span><h2>${t('Save & notify when empty', 'Lưu & thông báo khi vắng người')}</h2></div><button class="dash-toggle ${m.automation ? 'is-on' : ''}" data-dash-action="toggle-automation" role="switch" aria-checked="${m.automation}" aria-label="${t('Enable automation', 'Bật tự động hóa')}"><span></span></button></div><p>${t('“Check players and save chunks before scheduled maintenance.”', '“Kiểm tra người chơi và lưu thế giới trước khi bảo trì.”')}</p><div class="dash-workflow-step"><span>01</span><div><small>${t('MCP READ', 'ĐỌC MCP')}</small><strong class="mono">get_online_players()</strong><p>${s.players.length} ${t('players online', 'người chơi trực tuyến')}</p></div><span class="badge online">${t('Checked', 'Đã kiểm tra')}</span></div><div class="dash-workflow-step"><span>02</span><div><small>${t('CONDITION', 'ĐIỀU KIỆN')}</small><strong class="mono">players_online = 0</strong><p>${t('Wait until the server is empty.', 'Chờ đến khi máy chủ không còn người chơi.')}</p></div><span class="badge warning">${t(m.automation ? 'Waiting' : 'Paused', m.automation ? 'Đang chờ' : 'Tạm dừng')}</span></div><div class="dash-workflow-step"><span>03</span><div><small>${t('HANKO APPROVAL', 'DUYỆT HANKO')}</small><strong class="mono">save_world()</strong><p>${t('Owner stamps SHA-256 payload before execution.', 'Chủ sở hữu đóng dấu SHA-256 trước khi chạy.')}</p></div><span class="hanko-seal"><span class="hanko-kanji">承認</span></span></div><div class="dash-workflow-footer">${btn(t('Test workflow', 'Thử quy trình'), 'run-automation', 'primary')}<span>${t('Demo execution only', 'Chỉ thực thi demo')}</span></div></section><aside><div class="eyebrow">${t('BYO-AI PLAYBOOKS', 'BỘ PROMPT BYO-AI')}</div><h2>${t('One prompt, governed by Sune.', 'Một câu lệnh, có rào chắn Sune.')}</h2><p>${t('Copy any playbook below into Antigravity, Claude, Codex, or Cursor, or click Test in Console to run its target command through the 3-tier gate here.', 'Sao chép prompt bất kỳ bên dưới vào Antigravity, Claude, Codex hoặc Cursor, hoặc bấm Thử trong Console để chạy ngay qua bộ lọc 3 tầng.')}</p><div class="dash-note">${i('shield')}<p>${t('Permanently sealed commands (/stop, /op, /execute, /fill > 4,096) are always blocked.', 'Các lệnh niêm phong vĩnh viễn (/stop, /op, /execute, /fill > 4.096) luôn bị chặn.')}</p></div>${link('permissions', t('Review 3-tier policies', 'Xem chính sách 3 tầng'), 'dash-text-link')}</aside></div>` +
         `<section class="dash-playbooks-section"><h2>${t('Ready-to-copy Minecraft playbooks', 'Bộ prompt Minecraft dùng ngay')}</h2><div class="dash-playbooks-grid">${playbookCards}</div></section>`;
+    }
+
+    if (route === 'schematics') {
+      content = window.SuneSchematicStudio
+        ? window.SuneSchematicStudio.renderStudio(api, { isDemo: true })
+        : `<section class="dash-empty"><h2>${t('Schematic Studio loading', 'Đang tải Studio Bản vẽ 3D')}</h2></section>`;
     }
 
     if (route === 'permissions') {
@@ -745,9 +752,20 @@
       }, 900);
     }
 
+    const schematicCleanup = window.SuneSchematicStudio
+      ? window.SuneSchematicStudio.bindStudio(root, api, {
+        isDemo: true,
+        redraw,
+        onDemoStage: compiled => {
+          pushLog(state, s(), 'SUCCESS', `stage_schematic("${compiled.title}", ${compiled.totalBlocks} blocks) · Hanko stamped · //schem load sune_${compiled.slug}`, 'Hanko 承認');
+        }
+      })
+      : () => {};
+
     return () => {
       accountDisposed = true;
       mcpCleanup();
+      schematicCleanup();
       clearTimeout(operationTimer);
       const nextRoute = location.hash.slice(1).split('?')[0];
       if (m.operation?.serverId === companionServerId && (nextRoute !== boundRoute || state.selectedServerId !== companionServerId)) {

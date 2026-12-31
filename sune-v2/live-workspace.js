@@ -134,7 +134,7 @@
     return null;
   }
   const liveNavGroups=[
-    {en:'WORLD',vi:'THẾ GIỚI',keys:['overview','servers','players','console']},
+    {en:'WORLD',vi:'THẾ GIỚI',keys:['overview','servers','players','console','schematics']},
     {en:'AI CONTROL',vi:'ĐIỀU KHIỂN AI',keys:['mcp','permissions','automations','logs']},
     {en:'SYSTEM',vi:'HỆ THỐNG',keys:['status','settings']}
   ];
@@ -240,6 +240,11 @@
     if(item.tool==='rollback_scene' && item.arguments){
       return `<div class="ss-storyboard-card is-rollback"><strong>${t('Emergency Scene Rollback','Dừng & Hoàn tác Sự kiện')}</strong><p class="mono">sceneId: ${e(item.arguments.sceneId||'-')}${item.arguments.reason?' · '+e(item.arguments.reason):''}</p></div>`;
     }
+    if(item.tool==='stage_schematic' && item.arguments && Array.isArray(item.arguments.size)){
+      const bp=item.arguments;
+      const mods=[...new Set(Object.values(bp.palette||{}).map(v=>String(v||'').split(':')[0]).filter(ns=>ns && ns!=='minecraft'))];
+      return `<div class="ss-storyboard-card ss-hanko-schematic" data-hanko-schematic="${e(item.id)}"><div class="ss-hanko-schematic-row"><canvas class="ss-hanko-mini-canvas" width="220" height="150" data-hanko-canvas="${e(item.id)}" aria-label="${e(bp.title||'Schematic 3D preview')}"></canvas><div class="ss-hanko-schematic-meta"><strong>${e(bp.title||'Schematic')}</strong><div class="dash-server-badges"><span class="badge">${bp.size[0]}×${bp.size[1]}×${bp.size[2]}</span><span class="badge">${Array.isArray(bp.ops)?bp.ops.length:0} ${t('ops','khối lệnh')}</span>${mods.map(mod=>`<span class="badge">mod:${e(mod)}</span>`).join('')}</div><small>${t('Approving writes real .schem, .litematic and .nbt files into the server schematic folders.','Duyệt sẽ ghi file thật .schem, .litematic và .nbt vào thư mục schematics của máy chủ.')}</small></div></div></div>`;
+    }
     const preview=item.tool==='run_command' && item.arguments?.command?'/'+item.arguments.command:JSON.stringify(item.arguments,null,2);
     return `<pre>${e(preview)}</pre>`;
   }
@@ -251,8 +256,8 @@
     const curatedMap=new Map((Array.isArray(caps?.curatedProps)?caps.curatedProps:[]).map(p=>[p.namespace,p]));
     const allModSlugs=[...new Set([...installedMods,...allowedMods])].sort();
     const tierSummary=`<div class="mcp-tool"><div><strong>${t('Host command tiers','Tầng lệnh mở trên Host Connector')}</strong><small>${t('Configured locally in settings.json (allowedCommandTiers). Dangerous commands like stop, op and execute stay permanently sealed.','Cấu hình cục bộ trong settings.json (allowedCommandTiers). Các lệnh nguy hiểm như stop, op, execute luôn bị niêm phong vĩnh viễn.')}</small></div><div class="dash-server-badges">${[['world','WORLD'],['moderation','MODERATION'],['operator','OPERATOR']].map(([k,label])=>`<span class="badge ${tiers.includes(k)?'online':''}">${label}${tiers.includes(k)?' ✓':''}</span>`).join('')}</div></div>`;
-    const modSection=allModSlugs.length?`<div class="field ss-mod-allowlist-field"><label>${t('Allowed Mod Namespaces (AI Live Showrunner)','Namespace Mod được phép (AI Live Showrunner)')}</label><div class="ss-mod-allowlist">${allModSlugs.map(slug=>{const prop=curatedMap.get(slug);const on=allowedMods.includes(slug);return `<label class="ss-mod-chip${on?' is-on':''}"><input type="checkbox" name="allowedMods" value="${e(slug)}" ${on?'checked':''} ${m.busy?'disabled':''}><span><code>${e(slug)}</code>${prop?.griefWarning?` <small class="ss-mod-warn">${t('Boss grief guard','Cảnh báo phá block')}</small>`:''}</span></label>`;}).join('')}</div><small>${t('Loader detected','Nền tảng phát hiện')}: <code>${e(caps?.loader||'vanilla')}</code>${caps?.mcVersion?` (${e(caps.mcVersion)})`:''}</small></div>`:'';
-    const policyFields=[['messages','Send messages','Gửi thông báo'],['commands','World & Showrunner commands (save_world, run_command, stage_event_scene, rollback_scene)','Lệnh thế giới & Showrunner (save_world, run_command, stage_event_scene, rollback_scene)'],...(policy?.rules?.moderate!==undefined?[['moderate','Moderation commands (kick, ban, whitelist)','Lệnh kiểm duyệt (kick, ban, whitelist)']]:[])];
+    const modSection=allModSlugs.length?`<div class="field ss-mod-allowlist-field"><label>${t('Allowed Mod Namespaces (Showrunner & Schematics)','Namespace Mod được phép (Showrunner & Schematics)')}</label><div class="ss-mod-allowlist">${allModSlugs.map(slug=>{const prop=curatedMap.get(slug);const on=allowedMods.includes(slug);return `<label class="ss-mod-chip${on?' is-on':''}"><input type="checkbox" name="allowedMods" value="${e(slug)}" ${on?'checked':''} ${m.busy?'disabled':''}><span><code>${e(slug)}</code>${prop?.griefWarning?` <small class="ss-mod-warn">${t('Boss grief guard','Cảnh báo phá block')}</small>`:''}</span></label>`;}).join('')}</div><small>${t('Loader detected','Nền tảng phát hiện')}: <code>${e(caps?.loader||'vanilla')}</code>${caps?.mcVersion?` (${e(caps.mcVersion)})`:''}</small></div>`:'';
+    const policyFields=[['messages','Send messages','Gửi thông báo'],['commands','World, Showrunner & Schematic commands (save_world, run_command, stage_event_scene, rollback_scene, stage_schematic)','Lệnh thế giới, Showrunner & Schematic (save_world, run_command, stage_event_scene, rollback_scene, stage_schematic)'],...(policy?.rules?.moderate!==undefined?[['moderate','Moderation commands (kick, ban, whitelist)','Lệnh kiểm duyệt (kick, ban, whitelist)']]:[])];
     const controls=policy?.rules && admin(m)?`<form class="live-policy-form" data-live-form="policies"><h2>${t('Changes that require approval','Thay đổi cần phê duyệt')}</h2>${policyFields.map(([group,en,vi])=>`<div class="field"><label for="live-policy-${group}">${t(en,vi)}</label><select class="input" id="live-policy-${group}" name="${group}" ${m.busy?'disabled':''}>${[['block','Blocked','Bị chặn'],['approval','Approval required','Cần phê duyệt']].map(([value,en,vi])=>`<option value="${value}" ${policy.rules[group]===value?'selected':''}>${t(en,vi)}</option>`).join('')}</select></div>`).join('')}${modSection}<button class="button secondary" ${m.busy?'disabled':''}>${t('Save policy','Lưu chính sách')}</button><p>${t('The host must enable approved writes. Your Agent also needs separate OAuth write consent. Changing a policy invalidates earlier approvals.','Host cần bật thao tác có phê duyệt. Agent cũng cần được cấp thêm quyền ghi qua OAuth. Đổi chính sách làm mất hiệu lực phê duyệt cũ.')}</p></form>`:'';
     const autoCard=admin(m)&&m.selected?`<div class="live-auto-approve${autoOn?' is-active':''}"><div class="live-auto-approve-body"><div class="live-auto-approve-head"><h2>${t('Auto-Approve Mode (Live Session)','Chế độ Tự động Duyệt (Phiên trực tiếp)')}</h2><span class="badge ${autoOn?'online':''}">${autoOn?t('Active · Auto-approval','Đang bật · Tự động duyệt'):t('Off · Manual review','Đang tắt · Duyệt thủ công')}</span></div><p>${t('Keep this Sune tab open while playing: every request still passes through Sune Cloud with full audit logging, and pending operations for this server are approved automatically without leaving Minecraft.','Giữ tab Sune Web này mở khi đang trong game: mọi lệnh vẫn đi qua Sune Cloud và ghi nhật ký đầy đủ, đồng thời các yêu cầu chờ duyệt của máy chủ này sẽ được duyệt tự động ngay lập tức mà không cần thoát game.')}</p></div><div class="live-auto-approve-actions">${button(api,autoOn?t('Disable Auto-Approve','Tắt Tự động Duyệt'):t('Enable Auto-Approve','Bật Tự động Duyệt'),'toggle-auto-approve',m.busy?'disabled':'',autoOn?'secondary':'primary')}</div></div>`:'';
     const activeGrants=m.grants.filter(grant=>m.instances.some(instance=>instance.id===grant.instanceId && instance.serverId===m.selected));
@@ -285,6 +290,7 @@
       return `<div class="dash-server-grid">${cards||`<p class="dash-empty">${t('No Minecraft hosts connected yet.','Chưa có host Minecraft được kết nối.')}</p>`}</div><div class="dash-server-footer-actions"><a class="button primary" href="#/connect">${api.icon('plus',16)}${t('Connect a host','Kết nối host')}</a></div>`;
     }
     if(route==='settings')return `<section><h2>${e(workspace(m)?.name)}</h2><p>${t('Your role','Vai trò của bạn')}: ${e(workspace(m)?.role)}</p><a class="button secondary" href="#/signin">${t('Account and sign out','Tài khoản và đăng xuất')}</a></section>`;
+    if(route==='schematics' && window.SuneSchematicStudio)return window.SuneSchematicStudio.renderStudio(api,{isDemo:false});
     if(!current(m))return `<p>${t('Connect a Minecraft host to begin.','Kết nối host Minecraft để bắt đầu.')}</p><a class="button primary" href="#/connect">${t('Add a connection','Thêm kết nối')}</a>`;
     if(['overview','status'].includes(route))return metrics(m,api)+(route==='overview'?players(m,api):'');
     if(route==='players')return players(m,api);
@@ -405,8 +411,19 @@
     const input=event=>{if(event.target.id==='live-server-name')m.connect.name=event.target.value;};
     const keydown=event=>{if(event.key==='Escape' && m.sidebar){m.sidebar=false;redraw(api);root.querySelector('.dash-menu-button')?.focus();}if(event.key==='Tab' && m.sidebar && matchMedia('(max-width:767px)').matches){const items=[...root.querySelectorAll('.dash-sidebar a,.dash-sidebar select')];if(event.shiftKey && document.activeElement===items[0]){event.preventDefault();items.at(-1).focus();}else if(!event.shiftKey && document.activeElement===items.at(-1)){event.preventDefault();items[0].focus();}}};
     if(m.sidebar && matchMedia('(max-width:767px)').matches)root.querySelector('.dash-navigation a.is-active')?.focus();
+    const schematicCleanup=window.SuneSchematicStudio
+      ? window.SuneSchematicStudio.bindStudio(root,api,{isDemo:false,redraw:()=>redraw(api)})
+      : ()=>{};
+    if(window.SuneSchematicEngine && window.SuneSchematicViewer && m.detail?.operations?.items){
+      root.querySelectorAll('[data-hanko-canvas]').forEach(canvas=>{
+        const op=m.detail.operations.items.find(item=>item.id===canvas.dataset.hankoCanvas);
+        if(op && op.arguments && Array.isArray(op.arguments.size)){
+          try{window.SuneSchematicViewer.renderMiniPreview(canvas,window.SuneSchematicEngine.compile(op.arguments));}catch(_){}
+        }
+      });
+    }
     root.addEventListener('click',click);root.addEventListener('change',change);root.addEventListener('submit',submit);root.addEventListener('input',input);root.addEventListener('keydown',keydown);document.addEventListener('visibilitychange',onVisibility);
-    return ()=>{disposed=true;clearTimeout(timer);shell?.();root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('submit',submit);root.removeEventListener('input',input);root.removeEventListener('keydown',keydown);document.removeEventListener('visibilitychange',onVisibility);if(location.hash.split('?')[0]!=='#/connect')m.connect.enrollment=null;};
+    return ()=>{disposed=true;clearTimeout(timer);shell?.();schematicCleanup();root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('submit',submit);root.removeEventListener('input',input);root.removeEventListener('keydown',keydown);document.removeEventListener('visibilitychange',onVisibility);if(location.hash.split('?')[0]!=='#/connect')m.connect.enrollment=null;};
   }
   window.addEventListener('sune:session-ended',()=>{const state=window.SunePreview?.state;if(state?.live){clear(state.live);state.live.phase='anonymous';redraw(window.SunePreview.api);}});
   window.SuneLive={render,renderConnect,bind};
