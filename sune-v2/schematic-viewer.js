@@ -39,6 +39,8 @@
     soul_lantern: '#4fd5e0'
   };
 
+  const BUNDLED_ICONS = new Set(Object.keys(BLOCK_COLORS));
+
   function blockHex(blockState) {
     const clean = String(blockState || 'minecraft:stone').replace(/\[.*$/, '');
     const shortName = clean.includes(':') ? clean.split(':')[1] : clean;
@@ -62,8 +64,45 @@
     return `rgb(${r},${g},${b})`;
   }
 
+  function getBlockIconUrl(blockState) {
+    const clean = String(blockState || 'minecraft:stone').replace(/\[.*$/, '');
+    const [ns, name] = clean.includes(':') ? clean.split(':') : ['minecraft', clean];
+    if (ns === 'minecraft' && BUNDLED_ICONS.has(name)) {
+      return `assets/minecraft/blocks/${name}.png`;
+    }
+    const base = blockHex(blockState);
+    const top = encodeURIComponent(shadeHex(base, 1.1));
+    const left = encodeURIComponent(shadeHex(base, 0.85));
+    const right = encodeURIComponent(shadeHex(base, 0.68));
+    return `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><polygon points='16,3 29,10 16,17 3,10' fill='${top}'/><polygon points='3,10 16,17 16,29 3,22' fill='${left}'/><polygon points='29,10 16,17 16,29 29,22' fill='${right}'/></svg>`;
+  }
+
+  function pointInQuad(px, py, pts) {
+    let pos = 0, neg = 0;
+    for (let i = 0; i < 4; i++) {
+      const [x1, y1] = pts[i];
+      const [x2, y2] = pts[(i + 1) % 4];
+      const cross = (x2 - x1) * (py - y1) - (y2 - y1) * (px - x1);
+      if (cross > 0) pos++;
+      else if (cross < 0) neg++;
+      if (pos > 0 && neg > 0) return false;
+    }
+    return true;
+  }
+
+  function hitTestVoxel(px, py, v) {
+    const { sx: x, sy: y, halfW, halfH, colH } = v;
+    if (px < x - halfW || px > x + halfW || py < y - halfH || py > y + halfH + colH) return false;
+    const top = [[x, y - halfH], [x + halfW, y], [x, y + halfH], [x - halfW, y]];
+    if (pointInQuad(px, py, top)) return true;
+    const left = [[x - halfW, y], [x, y + halfH], [x, y + halfH + colH], [x - halfW, y + colH]];
+    if (pointInQuad(px, py, left)) return true;
+    const right = [[x + halfW, y], [x, y + halfH], [x, y + halfH + colH], [x + halfW, y + colH]];
+    return pointInQuad(px, py, right);
+  }
+
   function extractSurfaceVoxels(compiled, maxY) {
-    const { width, height, length, blocks, palette } = compiled;
+    const { width, height, length, blocks, palette, roleByPaletteIndex } = compiled;
     const capY = maxY === null || maxY === undefined ? height - 1 : Math.min(height - 1, Math.max(0, maxY));
     const at = (x, y, z) => {
       if (x < 0 || x >= width || y < 0 || y > capY || z < 0 || z >= length) return 0;
@@ -80,18 +119,20 @@
             at(x, y + 1, z) && at(x, y - 1, z) &&
             at(x, y, z + 1) && at(x, y, z - 1);
           if (hidden) continue;
-          const hex = blockHex(palette[pIdx]);
-          const isGlass = palette[pIdx].includes('glass');
-          voxels.push({ x, y, z, hex, isGlass });
+          const blockState = palette[pIdx];
+          const hex = blockHex(blockState);
+          const isGlass = blockState.includes('glass');
+          const role = (roleByPaletteIndex && roleByPaletteIndex[pIdx]) || 'block';
+          voxels.push({ x, y, z, blockState, role, hex, isGlass });
         }
       }
     }
     return voxels;
   }
 
-  function drawVoxelScene(canvas, compiled, camera, sliceY) {
+  function drawVoxelScene(canvas, compiled, camera, sliceY, selectedVoxel) {
     const ctx = canvas.getContext('2d');
-    if (!ctx || !compiled) return;
+    if (!ctx || !compiled) return [];
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cssW = Math.max(200, canvas.clientWidth || 640);
     const cssH = Math.max(160, canvas.clientHeight || 400);
@@ -126,7 +167,6 @@
       return { sx: originX + rx * scale, sy: originY - ry * scale, depth };
     };
 
-    // Draw subtle ground footprint outline so dimensions are immediately legible.
     const corners = [
       project(0, 0, 0), project(compiled.width, 0, 0),
       project(compiled.width, 0, compiled.length), project(0, 0, compiled.length)
@@ -142,24 +182,26 @@
     ctx.stroke();
 
     const voxels = extractSurfaceVoxels(compiled, sliceY);
-    const projected = voxels.map(v => {
-      const p = project(v.x + 0.5, v.y + 0.5, v.z + 0.5);
-      return { ...v, sx: p.sx, sy: p.sy, depth: p.depth };
-    });
-    projected.sort((a, b) => a.depth - b.depth);
-
     const halfW = Math.max(1.4, scale * 0.54);
     const halfH = Math.max(1.2, scale * 0.34);
     const colH = Math.max(1.8, scale * 0.68);
+    const projected = voxels.map(v => {
+      const p = project(v.x + 0.5, v.y + 0.5, v.z + 0.5);
+      return { ...v, sx: p.sx, sy: p.sy, depth: p.depth, halfW, halfH, colH };
+    });
+    projected.sort((a, b) => a.depth - b.depth);
+
     const slicing = sliceY !== null && sliceY !== undefined;
+    let selectedDraw = null;
 
     for (let i = 0; i < projected.length; i++) {
       const v = projected[i];
       const dimmed = slicing && v.y < sliceY;
+      const isSelected = selectedVoxel && v.x === selectedVoxel.x && v.y === selectedVoxel.y && v.z === selectedVoxel.z;
+      if (isSelected) selectedDraw = v;
       ctx.globalAlpha = v.isGlass ? (dimmed ? 0.24 : 0.62) : (dimmed ? 0.32 : 1);
 
       const x = v.sx, y = v.sy;
-      // Top diamond face
       ctx.beginPath();
       ctx.moveTo(x, y - halfH);
       ctx.lineTo(x + halfW, y);
@@ -169,7 +211,6 @@
       ctx.fillStyle = shadeHex(v.hex, 1.08);
       ctx.fill();
 
-      // Left face
       ctx.beginPath();
       ctx.moveTo(x - halfW, y);
       ctx.lineTo(x, y + halfH);
@@ -179,7 +220,6 @@
       ctx.fillStyle = shadeHex(v.hex, 0.84);
       ctx.fill();
 
-      // Right face
       ctx.beginPath();
       ctx.moveTo(x + halfW, y);
       ctx.lineTo(x, y + halfH);
@@ -195,21 +235,66 @@
         ctx.stroke();
       }
     }
+
+    if (selectedDraw) {
+      ctx.globalAlpha = 1;
+      const { sx: x, sy: y } = selectedDraw;
+      ctx.beginPath();
+      ctx.moveTo(x, y - halfH);
+      ctx.lineTo(x + halfW, y);
+      ctx.lineTo(x + halfW, y + colH);
+      ctx.lineTo(x, y + halfH + colH);
+      ctx.lineTo(x - halfW, y + colH);
+      ctx.lineTo(x - halfW, y);
+      ctx.closePath();
+      ctx.strokeStyle = isDark ? '#ff9eb5' : '#b83623';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x - halfW, y);
+      ctx.lineTo(x, y + halfH);
+      ctx.lineTo(x + halfW, y);
+      ctx.moveTo(x, y + halfH);
+      ctx.lineTo(x, y + halfH + colH);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+    }
+
     ctx.globalAlpha = 1;
+    return projected;
   }
 
   function mount(canvas, compiled, initialOptions) {
     let current = compiled;
     let sliceY = initialOptions && initialOptions.sliceY !== undefined ? initialOptions.sliceY : null;
+    const onBlockClick = initialOptions && typeof initialOptions.onBlockClick === 'function' ? initialOptions.onBlockClick : null;
     const camera = { yaw: Math.PI / 4, pitch: 0.46, zoom: 1.05 };
-    let dragging = false, lastX = 0, lastY = 0;
+    let selectedVoxel = null;
+    let lastProjected = [];
+    let dragging = false, downX = 0, downY = 0, lastX = 0, lastY = 0;
 
-    const render = () => drawVoxelScene(canvas, current, camera, sliceY);
+    const render = () => {
+      lastProjected = drawVoxelScene(canvas, current, camera, sliceY, selectedVoxel);
+    };
+
+    const pickAt = (clientX, clientY) => {
+      const rect = canvas.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      for (let i = lastProjected.length - 1; i >= 0; i--) {
+        if (hitTestVoxel(px, py, lastProjected[i])) {
+          return { voxel: lastProjected[i], localX: px, localY: py, width: rect.width, height: rect.height };
+        }
+      }
+      return { voxel: null, localX: px, localY: py, width: rect.width, height: rect.height };
+    };
 
     const onDown = e => {
+      if (e.button !== undefined && e.button !== 0) return;
       dragging = true;
-      lastX = e.clientX;
-      lastY = e.clientY;
+      downX = lastX = e.clientX;
+      downY = lastY = e.clientY;
       canvas.setPointerCapture?.(e.pointerId);
     };
     const onMove = e => {
@@ -218,13 +303,23 @@
       const dy = e.clientY - lastY;
       lastX = e.clientX;
       lastY = e.clientY;
-      camera.yaw += dx * 0.01;
-      camera.pitch = Math.max(0.12, Math.min(1.25, camera.pitch + dy * 0.008));
-      render();
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) >= 4) {
+        camera.yaw += dx * 0.01;
+        camera.pitch = Math.max(0.12, Math.min(1.25, camera.pitch + dy * 0.008));
+        render();
+      }
     };
     const onUp = e => {
+      if (!dragging) return;
       dragging = false;
       canvas.releasePointerCapture?.(e.pointerId);
+      // Treat short pointer taps (< 5px movement) as 3D block inspection clicks instead of orbit drags.
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) < 5 && onBlockClick) {
+        const hit = pickAt(e.clientX, e.clientY);
+        selectedVoxel = hit.voxel ? { x: hit.voxel.x, y: hit.voxel.y, z: hit.voxel.z } : null;
+        render();
+        onBlockClick(hit.voxel, hit);
+      }
     };
     const onWheel = e => {
       e.preventDefault();
@@ -238,7 +333,7 @@
       else if (e.key === 'ArrowDown') { e.preventDefault(); camera.pitch = Math.max(0.12, camera.pitch - 0.1); render(); }
       else if (e.key === '+' || e.key === '=') { e.preventDefault(); camera.zoom = Math.min(2.4, camera.zoom * 1.12); render(); }
       else if (e.key === '-') { e.preventDefault(); camera.zoom = Math.max(0.55, camera.zoom * 0.89); render(); }
-      else if (e.key === 'r' || e.key === 'R') { camera.yaw = Math.PI / 4; camera.pitch = 0.46; camera.zoom = 1.05; render(); }
+      else if (e.key === 'r' || e.key === 'R') { camera.yaw = Math.PI / 4; camera.pitch = 0.46; camera.zoom = 1.05; selectedVoxel = null; render(); }
     };
     const onResize = () => render();
 
@@ -256,11 +351,12 @@
     render();
 
     return {
-      setCompiled(next) { current = next; render(); },
-      setLayer(nextY) { sliceY = nextY; render(); },
+      setCompiled(next) { current = next; selectedVoxel = null; render(); },
+      setLayer(nextY) { sliceY = nextY; selectedVoxel = null; render(); },
+      clearSelection() { selectedVoxel = null; render(); },
       rotateBy(deltaYaw) { camera.yaw += deltaYaw; render(); },
       zoomBy(factor) { camera.zoom = Math.max(0.55, Math.min(2.4, camera.zoom * factor)); render(); },
-      resetCamera() { camera.yaw = Math.PI / 4; camera.pitch = 0.46; camera.zoom = 1.05; render(); },
+      resetCamera() { camera.yaw = Math.PI / 4; camera.pitch = 0.46; camera.zoom = 1.05; selectedVoxel = null; render(); },
       destroy() {
         canvas.removeEventListener('pointerdown', onDown);
         canvas.removeEventListener('pointermove', onMove);
@@ -275,8 +371,8 @@
   }
 
   function renderMiniPreview(canvas, compiled) {
-    drawVoxelScene(canvas, compiled, { yaw: Math.PI / 4, pitch: 0.48, zoom: 1.02 }, null);
+    drawVoxelScene(canvas, compiled, { yaw: Math.PI / 4, pitch: 0.48, zoom: 1.02 }, null, null);
   }
 
-  window.SuneSchematicViewer = { mount, renderMiniPreview };
+  window.SuneSchematicViewer = { mount, renderMiniPreview, getBlockIconUrl };
 }());
