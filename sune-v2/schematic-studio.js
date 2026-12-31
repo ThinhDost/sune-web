@@ -1,9 +1,12 @@
 (function () {
   'use strict';
 
+  const LITEMATICA_PATH = '%appdata%\\.minecraft\\schematics';
+
   const studioState = {
     presetId: 'sakura_cottage',
     themeOverride: null,
+    viewMode: '3d',
     sliceY: null,
     bomScope: 'all',
     lastExport: null,
@@ -19,6 +22,26 @@
     if (!engine) return null;
     const base = engine.PRESETS[studioState.presetId] || engine.PRESETS.sakura_cottage;
     return studioState.themeOverride ? engine.applyTheme(base, studioState.themeOverride) : base;
+  }
+
+  function checklistKey(slug, theme) {
+    return `sune.schem.bom.${slug}.${theme || 'default'}`;
+  }
+
+  function readCheckedSet(slug, theme) {
+    try {
+      const raw = localStorage.getItem(checklistKey(slug, theme));
+      const parsed = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function writeCheckedSet(slug, theme, set) {
+    try {
+      localStorage.setItem(checklistKey(slug, theme), JSON.stringify([...set]));
+    } catch {}
   }
 
   function stripProps(blockState) {
@@ -47,17 +70,25 @@
     return `<img class="ss-block-thumb" src="${url}" width="${size}" height="${size}" alt="" aria-hidden="true" loading="lazy" decoding="async">`;
   }
 
-  function renderMaterialRows(compiled, t, e) {
+  function activeMaterialRows(compiled) {
     const useLayer = studioState.bomScope === 'layer' && studioState.sliceY !== null;
-    const rows = useLayer
+    return useLayer
       ? (compiled.layers[studioState.sliceY]?.materials || [])
       : compiled.materials;
+  }
+
+  function renderMaterialRows(compiled, activeTheme, t, e) {
+    const rows = activeMaterialRows(compiled);
     if (!rows.length) {
       return `<p class="ss-schem-empty">${t('No blocks on this layer. Drag the Layer Y slider to another height.', 'Không có block ở tầng này. Kéo thanh Layer Y sang độ cao khác.')}</p>`;
     }
-    return rows.map(item => `
-      <div class="ss-bom-row">
+    const checked = readCheckedSet(compiled.slug, activeTheme);
+    return rows.map(item => {
+      const done = checked.has(item.blockId);
+      return `
+      <label class="ss-bom-row${done ? ' is-done' : ''}">
         <div class="ss-bom-main">
+          <input class="ss-bom-check" type="checkbox" data-bom-check="${e(item.blockId)}" ${done ? 'checked' : ''} aria-label="${e(t(`Mark ${formatBlockName(item.blockId)} collected`, `Đánh dấu đã gom ${formatBlockName(item.blockId)}`))}">
           ${blockIconHtml(item.blockId, 36)}
           <div class="ss-bom-block">
             <strong>${e(formatBlockName(item.blockId))}</strong>
@@ -68,8 +99,9 @@
           <strong class="mono">${item.count.toLocaleString()}</strong>
           <small>${e(formatStacks(item.count, t))}</small>
         </div>
-      </div>
-    `).join('');
+      </label>
+    `;
+    }).join('');
   }
 
   function renderStudio(api, options) {
@@ -84,19 +116,27 @@
     if (studioState.sliceY !== null && studioState.sliceY >= compiled.height) {
       studioState.sliceY = compiled.height - 1;
     }
+    if (studioState.viewMode === '2d' && studioState.sliceY === null) {
+      studioState.sliceY = 0;
+    }
 
     const presetList = Object.values(engine.PRESETS);
     const themeList = Object.values(engine.THEMES);
     const activeTheme = studioState.themeOverride || blueprint.theme || 'sakura';
     const totalShulkers = Math.max(1, Math.ceil(compiled.totalBlocks / (64 * 27)));
     const isDemo = Boolean(options && options.isDemo);
+    const is2D = studioState.viewMode === '2d';
     const activeLayerNum = studioState.sliceY === null ? compiled.height : studioState.sliceY + 1;
     const isSlicing = studioState.sliceY !== null;
+
+    const bomRows = activeMaterialRows(compiled);
+    const checked = readCheckedSet(compiled.slug, activeTheme);
+    const checkedCount = bomRows.filter(item => checked.has(item.blockId)).length;
 
     return `
       <div class="dash-page-head">
         <div>
-          <p class="dash-description">${t('Parametric 3D architect for Minecraft. Preview megastructures in 3D, click any block to inspect it, slice layer by layer, and export real .litematic, .nbt, or .schem files.', 'Kiến trúc sư 3D tham số cho Minecraft. Xem trước công trình đồ sộ dạng 3D, ấn vào bất kỳ block nào để soi thông tin, cắt lát từng tầng và xuất file thật .litematic, .nbt hoặc .schem.')}</p>
+          <p class="dash-description">${t('Parametric 3D architect for Minecraft. Preview megastructures in 3D, switch to 2D LEGO layer grids for zero-mod Survival building, check off farmed materials, and export real .litematic, .nbt, or .schem files.', 'Kiến trúc sư 3D tham số cho Minecraft. Xem trước công trình 3D, chuyển sang Sơ đồ 2D kiểu lắp LEGO để xây sinh tồn không cần mod, đánh dấu nguyên liệu đã farm và xuất file thật .litematic, .nbt hoặc .schem.')}</p>
         </div>
         <div class="dash-head-actions">
           <button type="button" class="button primary" data-schem-action="stage-server">
@@ -126,23 +166,31 @@
               <h2>${e(t(compiled.title, compiled.titleVi))}</h2>
               <p class="ss-schem-sub">${e(t(compiled.description, compiled.descriptionVi))}</p>
             </div>
-            <div class="ss-schem-meta-pills">
-              <span class="badge">${compiled.width}×${compiled.height}×${compiled.length}</span>
-              <span class="badge online">${compiled.totalBlocks.toLocaleString()} ${t('blocks', 'khối')}</span>
-              <span class="badge">~${totalShulkers} ${t('Shulker', 'Shulker')}</span>
+            <div class="ss-schem-stage-tools">
+              <div class="dash-tabs ss-view-mode-tabs" role="tablist" aria-label="${t('Preview mode', 'Chế độ xem bản vẽ')}">
+                <button type="button" class="${!is2D ? 'is-active' : ''}" data-schem-view="3d" role="tab" aria-selected="${!is2D}">${t('3D View', 'Mô hình 3D')}</button>
+                <button type="button" class="${is2D ? 'is-active' : ''}" data-schem-view="2d" role="tab" aria-selected="${is2D}">${t('2D Layer Grid', 'Sơ đồ 2D từng tầng')}</button>
+              </div>
+              <div class="ss-schem-meta-pills">
+                <span class="badge">${compiled.width}×${compiled.height}×${compiled.length}</span>
+                <span class="badge online">${compiled.totalBlocks.toLocaleString()} ${t('blocks', 'khối')}</span>
+                <span class="badge">~${totalShulkers} ${t('Shulker', 'Shulker')}</span>
+              </div>
             </div>
           </div>
 
-          <div class="ss-schem-canvas-shell">
-            <canvas class="ss-schem-canvas" width="760" height="475" tabindex="0" data-schem-canvas aria-label="${e(t('Interactive 3D schematic preview. Drag to rotate, click any block to inspect, scroll to zoom, or use arrow keys.', 'Khung xem trước 3D tương tác. Kéo chuột để xoay, ấn vào block để xem thông tin, cuộn để phóng to hoặc dùng phím mũi tên.'))}"></canvas>
+          <div class="ss-schem-canvas-shell${is2D ? ' is-2d' : ''}">
+            ${is2D
+              ? `<div class="ss-schem-2d-scroll"><canvas class="ss-schem-canvas is-2d" width="760" height="475" tabindex="0" data-schem-canvas aria-label="${e(t(`Top-down 2D grid for Layer ${activeLayerNum}. Click any block cell to inspect details.`, `Sơ đồ lưới 2D nhìn từ trên xuống của Tầng ${activeLayerNum}. Ấn vào bất kỳ ô block nào để xem chi tiết.`))}"></canvas></div>`
+              : `<canvas class="ss-schem-canvas" width="760" height="475" tabindex="0" data-schem-canvas aria-label="${e(t('Interactive 3D schematic preview. Drag to rotate, click any block to inspect, scroll to zoom, or use arrow keys.', 'Khung xem trước 3D tương tác. Kéo chuột để xoay, ấn vào block để xem thông tin, cuộn để phóng to hoặc dùng phím mũi tên.'))}"></canvas>`}
             <div class="ss-block-popover" data-schem-popover hidden role="dialog" aria-label="${t('Selected block details', 'Thông tin block đã chọn')}"></div>
-            <div class="ss-schem-camera-bar" role="toolbar" aria-label="${t('3D camera controls', 'Điều khiển góc nhìn 3D')}">
+            ${!is2D ? `<div class="ss-schem-camera-bar" role="toolbar" aria-label="${t('3D camera controls', 'Điều khiển góc nhìn 3D')}">
               <button type="button" class="button ghost" data-schem-cam="left" aria-label="${t('Rotate left', 'Xoay trái')}">↺</button>
               <button type="button" class="button ghost" data-schem-cam="right" aria-label="${t('Rotate right', 'Xoay phải')}">↻</button>
               <button type="button" class="button ghost" data-schem-cam="zoom-in" aria-label="${t('Zoom in', 'Phóng to')}">+</button>
               <button type="button" class="button ghost" data-schem-cam="zoom-out" aria-label="${t('Zoom out', 'Thu nhỏ')}">−</button>
               <button type="button" class="button ghost" data-schem-cam="reset">${t('Reset', 'Đặt lại')}</button>
-            </div>
+            </div>` : `<div class="ss-schem-2d-legend"><span>${t(`Top-down LEGO guide · Layer ${activeLayerNum}/${compiled.height} · Faint squares mark the layer below`, `Sơ đồ đếm ô từ trên xuống · Tầng ${activeLayerNum}/${compiled.height} · Ô mờ là nền tầng dưới`)}</span></div>`}
           </div>
 
           <div class="ss-schem-controls-row">
@@ -150,7 +198,7 @@
               <div class="ss-schem-layer-head">
                 <label for="ss-schem-layer-range">${isSlicing ? `${t('Layer Y', 'Tầng Y')}: ${activeLayerNum} / ${compiled.height}` : `${t('View', 'Chế độ xem')}: ${t('Full 3D', 'Toàn bộ 3D')} (${compiled.height} ${t('layers', 'tầng')})`}</label>
                 <div class="ss-schem-layer-btns">
-                  <button type="button" class="button secondary${!isSlicing ? ' is-selected' : ''}" data-schem-layer-mode="all">${t('Full 3D', 'Toàn khối')}</button>
+                  ${!is2D ? `<button type="button" class="button secondary${!isSlicing ? ' is-selected' : ''}" data-schem-layer-mode="all">${t('Full 3D', 'Toàn khối')}</button>` : ''}
                   <button type="button" class="button secondary" data-schem-layer-step="-1" aria-label="${t('Previous layer', 'Tầng dưới')}">−1</button>
                   <button type="button" class="button secondary" data-schem-layer-step="1" aria-label="${t('Next layer', 'Tầng trên')}">+1</button>
                 </div>
@@ -170,7 +218,7 @@
         <aside class="ss-schem-side-col">
           <div class="ss-schem-export-block">
             <h3>${t('Export Real Schematic Files', 'Xuất file Schematic Minecraft thật')}</h3>
-            <p class="ss-schem-sub">${t('Compiled locally in your browser (0 GPU cost). Drop .litematic into Litematica to build in Survival without Alt-Tabbing to YouTube.', 'Biên dịch trực tiếp ngay trên trình duyệt (0 phí GPU). Bỏ file .litematic vào mod Litematica để xây sinh tồn trong game, không cần Alt-Tab xem YouTube.')}</p>
+            <p class="ss-schem-sub">${t('Compiled locally in your browser (0 GPU cost). Drop .litematic into Litematica, or use 2D Layer Grid with zero mods.', 'Biên dịch trực tiếp ngay trên trình duyệt (0 phí GPU). Dùng .litematic với mod Litematica, hoặc bật Sơ đồ 2D nếu không cài mod.')}</p>
             <div class="ss-schem-export-grid">
               <button type="button" class="button primary" data-schem-export="litematic">${t('Download .litematic', 'Tải .litematic')}<small>Litematica</small></button>
               <button type="button" class="button secondary" data-schem-export="nbt">${t('Download .nbt', 'Tải .nbt')}<small>Create / Vanilla</small></button>
@@ -178,18 +226,40 @@
             </div>
             ${studioState.lastExport ? `<p class="ss-schem-export-status mono" role="status">${e(studioState.lastExport)}</p>` : ''}
             ${studioState.stagedSlug === compiled.slug ? `<div class="ss-schem-staged-note" role="status"><strong>${t('Hanko Stamped · Ready on Server', 'Đã đóng dấu Hanko · Sẵn sàng trên Server')}</strong><code class="mono">//schem load sune_${e(compiled.slug)} &amp;&amp; //paste</code></div>` : ''}
+
+            <details class="ss-schem-howto" open>
+              <summary>${t('Quick 3-step guide for Survival players', 'Hướng dẫn 3 bước cho người mới (Litematica)')}</summary>
+              <ol class="ss-howto-steps">
+                <li>${t('Download the .litematic file above (requires Fabric + MaLiLib + Litematica).', 'Bấm tải file .litematic ở trên (cần mod Fabric + MaLiLib + Litematica).')}</li>
+                <li>
+                  ${t('Copy this folder path, paste it into Windows File Explorer, and drop the file inside:', 'Sao chép đường dẫn này, dán vào thanh địa chỉ File Explorer rồi thả file vừa tải vào:')}
+                  <div class="ss-howto-copy-row">
+                    <code class="mono">${e(LITEMATICA_PATH)}</code>
+                    <button type="button" class="button secondary ss-howto-copy-btn" data-schem-copy-path>${i('copy', 14)}<span>${t('Copy', 'Chép')}</span></button>
+                  </div>
+                </li>
+                <li>${t('In Minecraft, press M -> Load Schematics, then use PageUp / PageDown to step layers without Alt-Tabbing.', 'Trong game nhấn phím M -> Load Schematics, dùng PageUp / PageDown để đổi từng tầng ngay trong game.')}</li>
+              </ol>
+              <p class="ss-howto-nomod">${t('No mods installed? Switch to 2D Layer Grid on the left to count blocks layer by layer like LEGO instructions.', 'Không muốn cài mod? Bấm sang tab Sơ đồ 2D từng tầng bên trái để đếm ô xây trực tiếp như sách lắp LEGO.')}</p>
+            </details>
           </div>
 
           <div class="ss-schem-bom-block">
             <div class="ss-schem-bom-head">
-              <h3>${t('Survival Material List', 'Bảng Nguyên Liệu Sinh Tồn')}</h3>
-              <div class="dash-tabs" role="tablist">
-                <button type="button" class="${studioState.bomScope === 'all' ? 'is-active' : ''}" data-schem-bom="all">${t('All', 'Toàn bộ')}</button>
-                <button type="button" class="${studioState.bomScope === 'layer' ? 'is-active' : ''}" data-schem-bom="layer">${t('Layer', 'Tầng')} ${activeLayerNum}</button>
+              <div>
+                <h3>${t('Survival Material List', 'Bảng Nguyên Liệu Sinh Tồn')}</h3>
+                <p class="ss-bom-progress mono" data-bom-progress>${t(`Collected ${checkedCount} / ${bomRows.length} types`, `Đã gom ${checkedCount} / ${bomRows.length} loại`)}</p>
+              </div>
+              <div class="ss-bom-head-actions">
+                ${checkedCount > 0 ? `<button type="button" class="button ghost ss-bom-reset" data-bom-reset>${t('Reset', 'Bỏ tick')}</button>` : ''}
+                <div class="dash-tabs" role="tablist">
+                  <button type="button" class="${studioState.bomScope === 'all' ? 'is-active' : ''}" data-schem-bom="all">${t('All', 'Toàn bộ')}</button>
+                  <button type="button" class="${studioState.bomScope === 'layer' ? 'is-active' : ''}" data-schem-bom="layer">${t('Layer', 'Tầng')} ${activeLayerNum}</button>
+                </div>
               </div>
             </div>
             <div class="ss-bom-list" data-schem-bom-list>
-              ${renderMaterialRows(compiled, t, e)}
+              ${renderMaterialRows(compiled, activeTheme, t, e)}
             </div>
           </div>
         </aside>
@@ -218,7 +288,9 @@
     const t = api.t;
     const e = api.escape;
     const redraw = options.redraw;
-    const compiled = engine.compile(getActiveBlueprint());
+    const blueprint = getActiveBlueprint();
+    const activeTheme = studioState.themeOverride || blueprint.theme || 'sakura';
+    const compiled = engine.compile(blueprint);
 
     const hidePopover = () => {
       if (popover) {
@@ -239,6 +311,7 @@
         ? `${mat.count.toLocaleString()} ${t('total', 'tổng')} (${formatStacks(mat.count, t)})`
         : '';
       const iconUrl = viewerLib.getBlockIconUrl(voxel.blockState);
+      const showSliceAction = studioState.viewMode !== '2d';
 
       popover.innerHTML = `
         <div class="ss-block-pop-head">
@@ -250,21 +323,21 @@
           <button type="button" class="ss-block-pop-close" data-pop-close aria-label="${t('Close block info', 'Đóng thông tin block')}">×</button>
         </div>
         <div class="ss-block-pop-meta mono">
-          <span>X: ${voxel.x} · Y: ${voxel.y} (${t('Layer', 'Tầng')} ${voxel.y + 1}) · Z: ${voxel.z}</span>
+          <span>X: ${voxel.x + 1} · Y: ${voxel.y + 1} (${t('Layer', 'Tầng')} ${voxel.y + 1}) · Z: ${voxel.z + 1}</span>
           ${countLine ? `<span>${e(voxel.role)} · ${e(countLine)}</span>` : `<span>${e(voxel.role)}</span>`}
         </div>
-        <button type="button" class="button secondary ss-block-pop-slice" data-pop-slice="${voxel.y}">
-          ${t(`Inspect Layer ${voxel.y + 1}`, `Cắt tới Tầng ${voxel.y + 1}`)}
-        </button>
+        ${showSliceAction ? `<button type="button" class="button secondary ss-block-pop-slice" data-pop-slice="${voxel.y}">
+          ${t(`Inspect Layer ${voxel.y + 1} in 2D Grid`, `Mở Sơ đồ 2D Tầng ${voxel.y + 1}`)}
+        </button>` : ''}
       `;
       popover.hidden = false;
 
-      // Clamp popover inside the canvas shell so clicks near borders never clip.
       const pad = 12;
       const popW = popover.offsetWidth || 260;
       const popH = popover.offsetHeight || 136;
-      const shellW = hit.width || canvas.clientWidth || 640;
-      const shellH = hit.height || canvas.clientHeight || 400;
+      const shell = canvas.closest('.ss-schem-canvas-shell');
+      const shellW = (shell && shell.clientWidth) || hit.width || canvas.clientWidth || 640;
+      const shellH = (shell && shell.clientHeight) || hit.height || canvas.clientHeight || 400;
       let left = hit.localX + 14;
       let top = hit.localY - popH - 12;
       if (left + popW + pad > shellW) left = hit.localX - popW - 14;
@@ -281,6 +354,7 @@
       popover.querySelector('[data-pop-slice]')?.addEventListener('click', btnEv => {
         const y = Number(btnEv.currentTarget.dataset.popSlice);
         if (Number.isInteger(y)) {
+          studioState.viewMode = '2d';
           studioState.sliceY = y;
           studioState.bomScope = 'layer';
           redraw();
@@ -288,10 +362,15 @@
       });
     };
 
-    const viewer = viewerLib.mount(canvas, compiled, {
-      sliceY: studioState.sliceY,
-      onBlockClick: showPopover
-    });
+    const viewer = studioState.viewMode === '2d'
+      ? viewerLib.mount2DBlueprint(canvas, compiled, {
+        sliceY: studioState.sliceY ?? 0,
+        onBlockClick: showPopover
+      })
+      : viewerLib.mount(canvas, compiled, {
+        sliceY: studioState.sliceY,
+        onBlockClick: showPopover
+      });
 
     const onEsc = ev => {
       if (ev.key === 'Escape' && popover && !popover.hidden) {
@@ -301,12 +380,55 @@
     };
     document.addEventListener('keydown', onEsc);
 
+    const bindChecklistEvents = () => {
+      root.querySelectorAll('[data-bom-check]').forEach(box => {
+        box.addEventListener('change', () => {
+          const id = box.dataset.bomCheck;
+          const set = readCheckedSet(compiled.slug, activeTheme);
+          if (box.checked) set.add(id);
+          else set.delete(id);
+          writeCheckedSet(compiled.slug, activeTheme, set);
+          redraw();
+        });
+      });
+    };
+    bindChecklistEvents();
+
+    root.querySelector('[data-bom-reset]')?.addEventListener('click', () => {
+      writeCheckedSet(compiled.slug, activeTheme, new Set());
+      redraw();
+    });
+
+    root.querySelector('[data-schem-copy-path]')?.addEventListener('click', () => {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(LITEMATICA_PATH).then(
+          () => api.toast(t('Copied %appdata%\\.minecraft\\schematics path.', 'Đã sao chép đường dẫn %appdata%\\.minecraft\\schematics.')),
+          () => api.toast(t('Path: %appdata%\\.minecraft\\schematics', 'Đường dẫn: %appdata%\\.minecraft\\schematics'))
+        );
+      } else {
+        api.toast(t('Path: %appdata%\\.minecraft\\schematics', 'Đường dẫn: %appdata%\\.minecraft\\schematics'));
+      }
+    });
+
+    root.querySelectorAll('[data-schem-view]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextMode = btn.dataset.schemView;
+        if (nextMode === studioState.viewMode) return;
+        studioState.viewMode = nextMode;
+        if (nextMode === '2d') {
+          if (studioState.sliceY === null) studioState.sliceY = 0;
+          studioState.bomScope = 'layer';
+        }
+        redraw();
+      });
+    });
+
     root.querySelectorAll('[data-schem-preset]').forEach(btn => {
       btn.addEventListener('click', () => {
         studioState.presetId = btn.dataset.schemPreset;
         studioState.themeOverride = null;
-        studioState.sliceY = null;
-        studioState.bomScope = 'all';
+        studioState.sliceY = studioState.viewMode === '2d' ? 0 : null;
+        studioState.bomScope = studioState.viewMode === '2d' ? 'layer' : 'all';
         studioState.lastExport = null;
         redraw();
       });
@@ -341,13 +463,23 @@
         viewer.setLayer(y);
         const lbl = root.querySelector('label[for="ss-schem-layer-range"]');
         if (lbl) lbl.textContent = `${t('Layer Y', 'Tầng Y')}: ${y + 1} / ${compiled.height}`;
+        const legend = root.querySelector('.ss-schem-2d-legend span');
+        if (legend) legend.textContent = t(`Top-down LEGO guide · Layer ${y + 1}/${compiled.height} · Faint squares mark the layer below`, `Sơ đồ đếm ô từ trên xuống · Tầng ${y + 1}/${compiled.height} · Ô mờ là nền tầng dưới`);
         const layerTab = root.querySelector('[data-schem-bom="layer"]');
         if (layerTab) layerTab.textContent = `${t('Layer', 'Tầng')} ${y + 1}`;
         const allBtn = root.querySelector('[data-schem-layer-mode="all"]');
         if (allBtn) allBtn.classList.remove('is-selected');
         if (studioState.bomScope === 'layer') {
           const list = root.querySelector('[data-schem-bom-list]');
-          if (list) list.innerHTML = renderMaterialRows(compiled, t, e);
+          if (list) {
+            list.innerHTML = renderMaterialRows(compiled, activeTheme, t, e);
+            bindChecklistEvents();
+          }
+          const rows = activeMaterialRows(compiled);
+          const done = readCheckedSet(compiled.slug, activeTheme);
+          const cnt = rows.filter(r => done.has(r.blockId)).length;
+          const prog = root.querySelector('[data-bom-progress]');
+          if (prog) prog.textContent = t(`Collected ${cnt} / ${rows.length} types`, `Đã gom ${cnt} / ${rows.length} loại`);
         }
       });
     }
