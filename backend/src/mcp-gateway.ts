@@ -12,6 +12,7 @@ import { ApiError } from './security.js';
 import { tools } from './registry.js';
 import { proposeOperation,getOperation } from './operations.js';
 import { writeTools,operationGroup,type WriteTool } from './operation-contract.js';
+import { SUNE_MCP_INSTRUCTIONS,buildArchitectPrompt,buildShowrunnerPrompt } from './mcp-prompts.js';
 
 export async function mcpGateway(request:Request,pool:pg.Pool,config:Config,instanceId:string,props:AgentProps,clientId:string,tokenScopes:string[]=['mcp:read']) {
   if(request.headers.has('origin') && request.headers.get('origin')!==config.origin) return Response.json({error:'Origin rejected'},{status:403});
@@ -22,7 +23,24 @@ export async function mcpGateway(request:Request,pool:pg.Pool,config:Config,inst
       {status:403,headers:{'cache-control':'no-store','WWW-Authenticate':`Bearer error="insufficient_scope", scope="mcp:read mcp:write", resource_metadata="${config.origin}/.well-known/oauth-protected-resource/mcp/${instanceId}"`}});
   }
   const handler=createMcpHandler(()=>{
-    const server=new McpServer({name:'Sune',version:'0.4.0'},{jsonSchemaValidator:new CfWorkerJsonSchemaValidator()});
+    const server=new McpServer({name:'Sune',version:'0.4.0'},{jsonSchemaValidator:new CfWorkerJsonSchemaValidator(),instructions:SUNE_MCP_INSTRUCTIONS});
+    server.registerPrompt('sune_architect',{
+      title:'Sune Minecraft Architect',
+      description:'Full parametric building guide, strict layering order, and verified few-shot JSON for stage_schematic.',
+      argsSchema:z.object({
+        request:z.string().max(300).optional(),
+        mode:z.enum(['survival','showoff']).optional(),
+        theme:z.enum(['sakura','nordic','blood_moon','classic']).optional()
+      })
+    },(args)=>({messages:[{role:'user' as const,content:{type:'text' as const,text:buildArchitectPrompt(args)}}]}));
+    server.registerPrompt('sune_showrunner',{
+      title:'Sune AI Live Showrunner',
+      description:'Full time-coded event directing guide, safety guards, and verified few-shot JSON for stage_event_scene.',
+      argsSchema:z.object({
+        request:z.string().max(300).optional(),
+        durationSec:z.string().max(8).optional()
+      })
+    },(args)=>({messages:[{role:'user' as const,content:{type:'text' as const,text:buildShowrunnerPrompt(args)}}]}));
     for(const tool of tools.filter(tool=>tool.readOnly || writeTools.includes(tool.name as WriteTool))) {
       const write=writeTools.includes(tool.name as WriteTool),operationRead=tool.name==='get_operation',capsRead=tool.name==='get_server_capabilities';
       const policyAllowed=tool.name==='run_command'?(current.rules.commands==='approval' || current.rules.moderate==='approval'):current.rules[tool.group]===(write?'approval':'allow');

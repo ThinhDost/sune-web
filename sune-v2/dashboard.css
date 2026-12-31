@@ -1338,6 +1338,17 @@ html[data-theme="dark"] #app .ss-mod-warn{
   font-size:12px;
   line-height:1.45;
 }
+:root #app .ss-skill-points{
+  margin:8px 0 10px;
+  padding-left:18px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  line-height:1.45;
+}
+:root #app .ss-skill-points strong{
+  color:var(--dash-ink);
+}
 @media (max-width: 640px){
   :root #app .ss-schem-stage-tools{
     align-items:flex-start;

@@ -247,6 +247,19 @@
               </ol>
               <p class="ss-howto-nomod">${t('No mods installed? Switch to 2D Layer Grid on the left to count blocks layer by layer like LEGO instructions.', 'Không muốn cài mod? Bấm sang tab Sơ đồ 2D từng tầng bên trái để đếm ô xây trực tiếp như sách lắp LEGO.')}</p>
             </details>
+
+            <details class="ss-schem-howto ss-schem-agent-skill">
+              <summary>${t('AI Agent Skill & MCP Prompts (Claude / Cursor / Codex)', 'Skill & MCP Prompts cho AI Agent (Claude / Cursor / Codex)')}</summary>
+              <ul class="ss-skill-points">
+                <li><strong>${t('Auto MCP Instructions:', 'Tự động gửi MCP Instructions:')}</strong> ${t('Sune sends core blueprint & mod allowlist rules automatically when your AI connects.', 'Sune tự động gửi luật kiến trúc và mod allowlist ngay khi AI kết nối MCP.')}</li>
+                <li><strong>${t('MCP Prompts:', 'MCP Prompts:')}</strong> ${t('Invoke /sune_architect or /sune_showrunner in your MCP client to load full few-shot JSON templates.', 'Gọi /sune_architect hoặc /sune_showrunner trong MCP client để nạp mẫu JSON chuẩn.')}</li>
+                <li><strong>${t('Portable SKILL.md:', 'File SKILL.md cài rời:')}</strong> ${t('Drop into .agents/skills/sune-minecraft-architect/ for local coding agents.', 'Đặt vào .agents/skills/sune-minecraft-architect/ cho agent hỗ trợ Skill.')}</li>
+              </ul>
+              <div class="ss-howto-copy-row">
+                <a class="button secondary ss-howto-copy-btn" href="assets/skills/sune-minecraft-architect/SKILL.md" download="SKILL.md" data-schem-download-skill>${i('download', 14)}<span>${t('Download SKILL.md', 'Tải SKILL.md')}</span></a>
+                <button type="button" class="button secondary ss-howto-copy-btn" data-schem-copy-skill>${i('copy', 14)}<span>${t('Copy Skill text', 'Chép nội dung Skill')}</span></button>
+              </div>
+            </details>
           </div>
 
           <div class="ss-schem-bom-block">
@@ -466,6 +479,43 @@
         );
       } else {
         api.toast(t('Path: %appdata%\\.minecraft\\schematics', 'Đường dẫn: %appdata%\\.minecraft\\schematics'));
+      }
+    });
+
+    root.querySelector('[data-schem-copy-skill]')?.addEventListener('click', async ev => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      try {
+        const res = await fetch('assets/skills/sune-minecraft-architect/SKILL.md');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = await res.text();
+        let copied = false;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          try {
+            await navigator.clipboard.writeText(text);
+            copied = true;
+          } catch { /* Fall back to textarea copy below. */ }
+        }
+        if (!copied) {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try { copied = document.execCommand('copy'); } catch { copied = false; }
+          ta.remove();
+        }
+        if (copied) {
+          api.toast(t('Copied sune-minecraft-architect SKILL.md to clipboard.', 'Đã sao chép nội dung SKILL.md vào clipboard.'));
+        } else {
+          api.toast(t('Loaded SKILL.md; use Download SKILL.md button to save.', 'Đã tải SKILL.md; hãy dùng nút Tải SKILL.md để lưu.'));
+        }
+      } catch {
+        api.toast(t('Could not load SKILL.md right now.', 'Không thể tải nội dung SKILL.md lúc này.'));
+      } finally {
+        btn.disabled = false;
       }
     });
 
