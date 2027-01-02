@@ -39,6 +39,7 @@
 **/.wrangler/
 **/.DS_Store
 /sune-preview/.pages-build/
+/sune-v2/.pages-build/
 /backend/dist/
 /backend/.local/
 !/backend/.env.example

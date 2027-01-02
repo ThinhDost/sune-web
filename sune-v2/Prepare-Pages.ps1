@@ -41,9 +41,9 @@ if (Test-Path -LiteralPath $pagesOutputRoot) {
 
 $pagesRootFiles = @(Get-ChildItem -LiteralPath $pagesSourceRoot -File |
   Where-Object { $_.Extension -in '.html', '.css', '.js' })
-$pagesAssetExtensions = @('.js', '.mjs', '.css', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.cur', '.woff', '.woff2', '.ttf', '.otf', '.txt', '.mp3', '.m4a', '.ogg', '.wav', '.flac')
+$pagesAssetExtensions = @('.js', '.mjs', '.css', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.cur', '.woff', '.woff2', '.ttf', '.otf', '.txt', '.json', '.mp3', '.m4a', '.ogg', '.wav', '.flac')
 $pagesAssetFiles = @(Get-ChildItem -LiteralPath (Join-Path $pagesSourceRoot 'assets') -File -Recurse |
-  Where-Object { $_.Extension -in $pagesAssetExtensions })
+  Where-Object { ($_.Extension -in $pagesAssetExtensions) -or ($_.Name -ieq 'SKILL.md') })
 $pagesFiles = @($pagesRootFiles) + @($pagesAssetFiles)
 if (-not ($pagesRootFiles.Name -contains 'index.html')) { throw 'index.html is missing.' }
 if ($pagesFiles.Count + 3 -gt 20000) { throw 'Cloudflare Pages file count limit exceeded.' }
