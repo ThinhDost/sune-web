@@ -31,9 +31,9 @@
           ['run_command (/kick, /ban, /stop, /op)', t('BLOCKED · Role & Seal', 'CHẶN · Vai trò & Niêm phong'), 'deny']
         ],
         poses: [
-          { label: t('Wave', 'Chào'), img: 'assets/characters/sora-hero-wave.webp', w: 736, h: 1152, alt: t('Sora waving cheerfully in full-body anime art', 'Sora vẫy tay hào hứng toàn thân') },
-          { label: t('Ready', 'Sẵn sàng'), img: 'assets/characters/sora-hero.webp', w: 491, h: 1040, alt: t('Sora standing ready in full-body anime art', 'Sora đứng sẵn sàng toàn thân') },
-          { label: t('Alert', 'Cảnh báo'), img: 'assets/characters/sora-hero-panic.webp', w: 544, h: 1152, alt: t('Sora reacting with panic when blocked by the Hanko gate', 'Sora hốt hoảng khi bị cổng Hanko chặn') }
+          { label: t('Wave', 'Chào'), img: 'assets/characters/sora-hero-wave.webp', w: 692, h: 1148, alt: t('Sora waving cheerfully in full-body anime art', 'Sora vẫy tay hào hứng toàn thân') },
+          { label: t('Ready', 'Sẵn sàng'), img: 'assets/characters/sora-hero.webp', w: 576, h: 1149, alt: t('Sora standing ready in full-body anime art', 'Sora đứng sẵn sàng toàn thân') },
+          { label: t('Alert', 'Cảnh báo'), img: 'assets/characters/sora-hero-panic.webp', w: 509, h: 1148, alt: t('Sora reacting with panic when blocked by the Hanko gate', 'Sora hốt hoảng khi bị cổng Hanko chặn') }
         ]
       },
       shiro: {
@@ -56,9 +56,9 @@
           ['run_command (/kick, /ban, /stop, /op)', t('BLOCKED · Role & Seal', 'CHẶN · Vai trò & Niêm phong'), 'deny']
         ],
         poses: [
-          { label: t('Smug', 'Tự tin'), img: 'assets/characters/shiro-hero-smug.webp', w: 614, h: 1130, alt: t('Shiro smiling smugly in full-body anime art', 'Shiro mỉm cười tự tin toàn thân') },
-          { label: t('Calm', 'Điềm tĩnh'), img: 'assets/characters/shiro-hero.webp', w: 565, h: 1040, alt: t('Shiro standing calmly in full-body anime art', 'Shiro đứng điềm tĩnh toàn thân') },
-          { label: t('Steady', 'Vững vàng'), img: 'assets/characters/shiro-hero-steady.webp', w: 613, h: 1129, alt: t('Shiro standing steadily monitoring server health', 'Shiro đứng vững vàng theo dõi máy chủ') }
+          { label: t('Smug', 'Tự tin'), img: 'assets/characters/shiro-hero-smug.webp', w: 566, h: 1041, alt: t('Shiro smiling smugly in full-body anime art', 'Shiro mỉm cười tự tin toàn thân') },
+          { label: t('Calm', 'Điềm tĩnh'), img: 'assets/characters/shiro-hero.webp', w: 566, h: 1041, alt: t('Shiro standing calmly in full-body anime art', 'Shiro đứng điềm tĩnh toàn thân') },
+          { label: t('Steady', 'Vững vàng'), img: 'assets/characters/shiro-hero-steady.webp', w: 566, h: 1041, alt: t('Shiro standing steadily monitoring server health', 'Shiro đứng vững vàng theo dõi máy chủ') }
         ]
       }
     };
@@ -94,8 +94,8 @@
           sora: {
             mood: t('Excited', 'Hào hứng'),
             poseImg: 'assets/characters/sora-hero-wave.webp',
-            poseW: 736,
-            poseH: 1152,
+            poseW: 692,
+            poseH: 1148,
             poseAlt: t('Sora waving enthusiastically to welcome you to the server', 'Sora vẫy tay hào hứng chào bạn vào máy chủ'),
             voiceClip: 'assets/characters/voices/sora-online.mp3',
             pxIdle: 'assets/characters/pixel/sora/sora_px_happy.png',
@@ -105,8 +105,8 @@
           shiro: {
             mood: t('Calm', 'Điềm tĩnh'),
             poseImg: 'assets/characters/shiro-hero.webp',
-            poseW: 565,
-            poseH: 1040,
+            poseW: 566,
+            poseH: 1041,
             poseAlt: t('Shiro standing calmly ready to monitor server status', 'Shiro đứng điềm tĩnh theo dõi trạng thái máy chủ'),
             voiceClip: 'assets/characters/voices/shiro-online.mp3',
             pxIdle: 'assets/characters/pixel/shiro/shiro_px_tired.png',
@@ -125,8 +125,8 @@
           sora: {
             mood: t('Mischievous', 'Nghịch ngợm'),
             poseImg: 'assets/characters/sora-hero.webp',
-            poseW: 491,
-            poseH: 1040,
+            poseW: 576,
+            poseH: 1149,
             poseAlt: t('Sora grinning mischievously while proposing a bold command', 'Sora cười tinh nghịch khi định thử lệnh táo bạo'),
             voiceClip: 'assets/characters/voices/sora-hanko.mp3',
             pxIdle: 'assets/characters/pixel/sora/sora_px_manic.png',
@@ -136,8 +136,8 @@
           shiro: {
             mood: t('Smug', 'Tự tin'),
             poseImg: 'assets/characters/shiro-hero-smug.webp',
-            poseW: 614,
-            poseH: 1130,
+            poseW: 566,
+            poseH: 1041,
             poseAlt: t('Shiro folding her arms with a confident smug smile at the Hanko gate', 'Shiro khoanh tay mỉm cười tự tin trước cổng duyệt Hanko'),
             voiceClip: 'assets/characters/voices/shiro-hanko.mp3',
             pxIdle: 'assets/characters/pixel/shiro/shiro_px_smug.png',
@@ -156,8 +156,8 @@
           sora: {
             mood: t('Panicked', 'Hoảng hốt'),
             poseImg: 'assets/characters/sora-hero-panic.webp',
-            poseW: 544,
-            poseH: 1152,
+            poseW: 509,
+            poseH: 1148,
             poseAlt: t('Sora raising both hands in panic after receiving 401 Unauthorized', 'Sora giơ hai tay hoảng hốt khi bị thu hồi quyền 401'),
             voiceClip: 'assets/characters/voices/sora-revoke.mp3',
             pxIdle: 'assets/characters/pixel/sora/sora_px_panic.png',
@@ -167,8 +167,8 @@
           shiro: {
             mood: t('Steady', 'Vững vàng'),
             poseImg: 'assets/characters/shiro-hero-steady.webp',
-            poseW: 613,
-            poseH: 1129,
+            poseW: 566,
+            poseH: 1041,
             poseAlt: t('Shiro smiling warmly while keeping the world saved and steady', 'Shiro mỉm cười nhẹ giữ thế giới an toàn và ổn định'),
             voiceClip: 'assets/characters/voices/shiro-revoke.mp3',
             pxIdle: 'assets/characters/pixel/shiro/shiro_px_happy.png',
@@ -817,8 +817,8 @@
               <div class="chronicle-closing-companion reveal">
                 <div class="ss-closing-stage">
                   <div class="ss-closing-duo">
-                    <img class="ss-closing-figure is-sora" src="assets/characters/sora-hero-wave.webp" alt="${t('Sora waving happily','Sora vẫy tay hào hứng')}" width="736" height="1152" loading="lazy" decoding="async">
-                    <img class="ss-closing-figure is-shiro" src="assets/characters/shiro-hero-smug.webp" alt="${t('Shiro smiling calmly','Shiro mỉm cười điềm tĩnh')}" width="614" height="1130" loading="lazy" decoding="async">
+                    <img class="ss-closing-figure is-sora" src="assets/characters/sora-hero-wave.webp" alt="${t('Sora waving happily','Sora vẫy tay hào hứng')}" width="692" height="1148" loading="lazy" decoding="async">
+                    <img class="ss-closing-figure is-shiro" src="assets/characters/shiro-hero-smug.webp" alt="${t('Shiro smiling calmly','Shiro mỉm cười điềm tĩnh')}" width="566" height="1041" loading="lazy" decoding="async">
                   </div>
                   <p class="ss-closing-deltarune">${t('* Hey... want to play together?','* Này… chơi chung nhé?')}</p>
                 </div>
